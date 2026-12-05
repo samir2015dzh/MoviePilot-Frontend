@@ -1361,7 +1361,7 @@ describe('AccountSettingSystem', () => {
   })
 
   it('round-trips all advanced system switches with independent boolean update settings', async () => {
-    const { pinia } = await renderSettings()
+    await renderSettings()
     const dialog = await openAdvancedTab('系统')
     for (const label of [
       '用户辅助认证',
@@ -1369,7 +1369,6 @@ describe('AccountSettingSystem', () => {
       '分享订阅数据',
       '上报插件安装数据',
       '上报安装版本统计',
-      '社区勋章',
       '大内存模式',
       '数据库WAL模式',
       '自动检查版本更新',
@@ -1393,11 +1392,8 @@ describe('AccountSettingSystem', () => {
         PLUGIN_STATISTIC_SHARE: false,
         SUBSCRIBE_STATISTIC_SHARE: false,
         USAGE_STATISTIC_SHARE: false,
-        COMMUNITY_MEDALS_ENABLE: false,
       }),
     )
-    // 社区勋章开关保存后立即同步到全局设置，头像菜单不必重新登录即可隐藏入口。
-    expect(useGlobalSettingsStore(pinia).globalSettings.COMMUNITY_MEDALS_ENABLED).toBe(false)
   })
 
   it.each([true, false])('loads the lab knowledge switch %s and saves its opposite', async enabled => {

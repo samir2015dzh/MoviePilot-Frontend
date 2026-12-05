@@ -4,10 +4,10 @@ import { nativeGlobalActions } from '@/native/registry'
 import { useAuthStore, useUserStore } from '@/stores'
 import { flushPromises } from '@vue/test-utils'
 import { computed, toValue } from 'vue'
-import { fireEvent, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ community: vi.fn(), get: vi.fn(), confirm: vi.fn(), routerPush: vi.fn() }))
+const mocks = vi.hoisted(() => ({ get: vi.fn(), confirm: vi.fn(), routerPush: vi.fn() }))
 vi.mock('@/api', () => ({ default: { get: mocks.get, post: vi.fn().mockResolvedValue(null) } }))
 vi.mock('@/router', () => ({ default: { push: mocks.routerPush } }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => ({ createConfirm: mocks.confirm }) }))
@@ -17,21 +17,18 @@ beforeEach(() => {
   mocks.get.mockClear()
   mocks.routerPush.mockReset()
   mocks.confirm.mockReset().mockResolvedValue(true)
-  mocks.community.mockResolvedValue({ state: 'ready', user_id: 123, medals: [{ key: 'tester' }] })
   mocks.get.mockImplementation((path: string) => {
-    if (path === 'github/community') return mocks.community()
     if (path === 'system/update/status') return Promise.resolve({ updates: [] })
     return Promise.resolve({ value: '' })
   })
 })
 
-/** 在原 UserProfile 作用域读取面板，确保异步资格与 store 更新不会冻结为旧快照。 */
+/** 在原 UserProfile 作用域读取面板，确保 store 更新不会冻结为旧快照。 */
 async function renderProfile(level = 1, superUser = true) {
   const result = await renderWithProviders(UserProfile, {
     stubActions: false,
     initialState: {
       user: { superUser, userID: 7, userName: '演示用户', level },
-      globalSettings: { data: { COMMUNITY_MEDALS_ENABLED: true } },
     },
   })
   const action = nativeGlobalActions.value.get('profile')!
@@ -78,17 +75,15 @@ describe('原生用户菜单与网页状态同步', () => {
     expect(titles.some(title => /主题|玻璃|附加样式|CSS/i.test(title ?? ''))).toBe(false)
   })
 
-  it('已认证账号隐藏认证入口，勋章资格异步完成后立即出现在原顺序中', async () => {
+  it('已认证账号隐藏认证入口，其余入口保持原顺序', async () => {
     const { entries, action } = await renderProfile(2)
     expect(toValue(action.title)).toBe('用户')
     expect(action.panel!()!.title).toBe('用户')
-    await waitFor(() => expect(entries.value.some(item => item.id === 'medals')).toBe(true))
     expect(entries.value.map(item => item.id)).toEqual([
       'profile',
       'settings',
       'language',
       'help',
-      'medals',
       'about',
       'restart',
       'logout',
@@ -102,27 +97,13 @@ describe('原生用户菜单与网页状态同步', () => {
     ).toBe(false)
   })
 
-  it('认证等级和身份变化使用最新 store，普通用户不继承管理员勋章或认证入口', async () => {
+  it('认证等级和身份变化使用最新 store，普通用户不继承管理员设置或认证入口', async () => {
     const { entries, pinia } = await renderProfile()
     expect(entries.value.some(item => item.id === 'auth')).toBe(true)
     const user = useUserStore(pinia)
     user.setLevel(2)
     expect(entries.value.some(item => item.id === 'auth')).toBe(false)
     user.setSuperUser(false)
-    expect(entries.value.map(item => item.id)).not.toContain('medals')
     expect(entries.value.map(item => item.id)).not.toContain('settings')
-  })
-
-  it('从原生打开时执行与网页头像菜单相同的勋章静默复核', async () => {
-    const { action } = await renderProfile(2)
-    await waitFor(() => expect(mocks.community).toHaveBeenCalled())
-    mocks.community.mockClear()
-    const time = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 61_000)
-    try {
-      await action.panel!()!.onOpen!()
-      expect(mocks.community).toHaveBeenCalledTimes(1)
-    } finally {
-      time.mockRestore()
-    }
   })
 })

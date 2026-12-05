@@ -318,14 +318,14 @@ describe('AgentAssistantWidget agent host', () => {
     const layer = () => document.body.querySelector<HTMLElement>('[data-agent-pet-stage]')!
     const entry = () => document.body.querySelector<HTMLElement>('[data-agent-assistant-entry]')!
 
-    const releaseShowcase = suspendAgentPet()
+    const releaseOverlay = suspendAgentPet()
     const releaseOther = suspendAgentPet()
     await nextTick()
     expect(layer().style.display).toBe('none')
     expect(entry().style.display).toBe('none')
     // 形象组件仍挂载，归还后原样出现。
     expect(document.body.querySelector('[data-stage-pet]')).not.toBeNull()
-    releaseShowcase()
+    releaseOverlay()
     await nextTick()
     expect(layer().style.display).toBe('none')
     releaseOther()

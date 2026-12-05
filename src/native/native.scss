@@ -81,13 +81,6 @@ html[data-native-chrome='active'] {
     opacity: 1 !important;
   }
 
-  .medal-showcase .medal-showcase__close {
-    // 以已避开原生顶栏的弹窗为定位参考，避免再按整个屏幕偏移。
-    position: absolute;
-    inset-block-start: 12px;
-    inset-inline-end: 12px;
-  }
-
   .v-dialog--fullscreen > .v-overlay__content > .v-card,
   .v-bottom-sheet > .v-bottom-sheet__content.v-overlay__content > .v-card {
     padding-block-end: var(--native-bottom);
@@ -182,8 +175,7 @@ html[data-native-chrome='active'][data-native-sheet] {
     > .v-overlay__scrim,
     [data-native-sheet-header],
     [data-native-sheet-heading],
-    [data-native-dialog-close],
-    .medal-showcase__veil {
+    [data-native-dialog-close] {
       display: none !important;
     }
 
@@ -206,7 +198,6 @@ html[data-native-chrome='active'][data-native-sheet] {
     }
 
     > .v-overlay__content > .v-card,
-    > .v-overlay__content > .medal-showcase,
     > .agent-assistant-shell {
       inline-size: 100% !important;
       block-size: 100% !important;

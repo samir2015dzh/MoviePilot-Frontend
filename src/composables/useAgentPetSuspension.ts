@@ -1,7 +1,7 @@
 import { computed, getCurrentScope, onScopeDispose, ref, toValue, watch, type MaybeRefOrGetter } from 'vue'
 
 /**
- * 助手形象的暂时隐藏：全屏浮层（如社区勋章展台）打开时请求隐藏右下角的助手形象与气泡，关闭时归还。
+ * 助手形象的暂时隐藏：全屏浮层打开时请求隐藏右下角的助手形象与气泡，关闭时归还。
  *
  * 契约：
  * - 由宿主（AgentAssistantWidget）统一执行隐藏，插件不需要也不应该感知；隐藏只是不显示，
