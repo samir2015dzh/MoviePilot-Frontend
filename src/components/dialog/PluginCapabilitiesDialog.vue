@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import type { Plugin } from '@/api/types'
-import {
-  getPluginRuntimeCapabilities,
-  type PluginRuntimeActionCapability,
-  type PluginRuntimeCapabilities,
-} from '@/api/pluginCapabilities'
+import { getPluginRuntimeCapabilities, type PluginRuntimeCapabilities } from '@/api/pluginCapabilities'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 
@@ -30,20 +26,10 @@ const visible = computed({
     if (!value) emit('close')
   },
 })
-const capabilities = ref<PluginRuntimeCapabilities>({ actions: [], commands: [], services: [] })
+const capabilities = ref<PluginRuntimeCapabilities>({ commands: [], services: [] })
 const loading = ref(false)
 const loadFailed = ref(false)
-const actionItems = computed(() =>
-  capabilities.value.actions.flatMap(group =>
-    group.actions.map(action => ({
-      ...action,
-      pluginName: group.plugin_name || group.plugin_id,
-    })),
-  ),
-)
-const isEmpty = computed(
-  () => !capabilities.value.commands.length && !actionItems.value.length && !capabilities.value.services.length,
-)
+const isEmpty = computed(() => !capabilities.value.commands.length && !capabilities.value.services.length)
 
 /** 读取当前插件的安全运行能力快照。 */
 async function loadCapabilities() {
@@ -56,15 +42,10 @@ async function loadCapabilities() {
   } catch (error) {
     console.error(error)
     loadFailed.value = true
-    capabilities.value = { actions: [], commands: [], services: [] }
+    capabilities.value = { commands: [], services: [] }
   } finally {
     loading.value = false
   }
-}
-
-/** 返回动作的优先展示名称。 */
-function actionTitle(action: PluginRuntimeActionCapability) {
-  return action.name || action.id
 }
 
 watch(() => props.plugin.id, loadCapabilities, { immediate: true })
@@ -108,22 +89,6 @@ watch(() => props.plugin.id, loadCapabilities, { immediate: true })
                 <VListItemTitle class="plugin-capability-section__primary">{{ command.cmd }}</VListItemTitle>
                 <VListItemSubtitle v-if="command.desc" class="plugin-capability-section__secondary">
                   {{ command.desc }}
-                </VListItemSubtitle>
-              </VListItem>
-            </VList>
-          </section>
-
-          <section v-if="actionItems.length" class="plugin-capability-section">
-            <header class="plugin-capability-section__header">
-              <VIcon icon="mdi-playlist-play" size="20" />
-              <span>{{ t('plugin.capabilityActions') }}</span>
-              <VChip size="x-small" variant="tonal">{{ actionItems.length }}</VChip>
-            </header>
-            <VList bg-color="transparent" lines="two">
-              <VListItem v-for="action in actionItems" :key="`${action.pluginName || ''}:${action.id}`">
-                <VListItemTitle class="plugin-capability-section__primary">{{ actionTitle(action) }}</VListItemTitle>
-                <VListItemSubtitle class="plugin-capability-section__secondary">
-                  {{ action.id }}<span v-if="action.pluginName"> · {{ action.pluginName }}</span>
                 </VListItemSubtitle>
               </VListItem>
             </VList>

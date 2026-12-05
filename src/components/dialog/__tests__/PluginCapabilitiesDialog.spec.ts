@@ -21,13 +21,6 @@ const plugin: Plugin = {
 
 const capabilities: PluginRuntimeCapabilities = {
   commands: [{ cmd: '/demo', desc: '执行演示命令' }],
-  actions: [
-    {
-      plugin_id: 'DemoPlugin',
-      plugin_name: '演示插件',
-      actions: [{ id: 'refresh', name: '刷新数据' }],
-    },
-  ],
   services: [{ id: 'daily', name: '每日任务', trigger: "cron[hour='1']" }],
 }
 
@@ -45,23 +38,22 @@ describe('PluginCapabilitiesDialog', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
-  it('loads and renders commands, actions and scheduled services', async () => {
+  it('loads and renders commands and scheduled services', async () => {
     mocks.getCapabilities.mockResolvedValueOnce(capabilities)
     await renderDialog()
 
     expect(await screen.findByText('演示插件运行能力')).toBeInTheDocument()
     expect(screen.getByText('/demo')).toBeInTheDocument()
     expect(screen.getByText('执行演示命令')).toBeInTheDocument()
-    expect(screen.getByText('刷新数据')).toBeInTheDocument()
     expect(screen.getByText('每日任务').closest('.v-list-item')).toHaveTextContent("daily · cron[hour='1']")
     expect(mocks.getCapabilities).toHaveBeenCalledWith('DemoPlugin')
   })
 
   it('shows an explicit empty state', async () => {
-    mocks.getCapabilities.mockResolvedValueOnce({ actions: [], commands: [], services: [] })
+    mocks.getCapabilities.mockResolvedValueOnce({ commands: [], services: [] })
     await renderDialog()
 
-    expect(await screen.findByText('该插件当前没有注册命令、动作或定时服务')).toBeInTheDocument()
+    expect(await screen.findByText('该插件当前没有注册命令或定时服务')).toBeInTheDocument()
   })
 
   it('keeps failure local and retries the same plugin', async () => {

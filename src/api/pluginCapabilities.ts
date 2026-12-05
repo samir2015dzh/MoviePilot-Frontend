@@ -7,19 +7,6 @@ export interface PluginRuntimeCommandCapability {
   plugin_id?: string
 }
 
-/** 插件动作的安全只读元数据。 */
-export interface PluginRuntimeActionCapability {
-  id: string
-  name?: string
-}
-
-/** 按插件归组的动作元数据。 */
-export interface PluginRuntimeActionGroup {
-  plugin_id?: string
-  plugin_name?: string
-  actions: PluginRuntimeActionCapability[]
-}
-
 /** 插件定时服务的安全只读元数据。 */
 export interface PluginRuntimeServiceCapability {
   id: string
@@ -30,7 +17,6 @@ export interface PluginRuntimeServiceCapability {
 /** 插件运行时公开能力快照。 */
 export interface PluginRuntimeCapabilities {
   commands: PluginRuntimeCommandCapability[]
-  actions: PluginRuntimeActionGroup[]
   services: PluginRuntimeServiceCapability[]
 }
 
@@ -60,28 +46,6 @@ function normalizePluginRuntimeCapabilities(value: unknown): PluginRuntimeCapabi
           : []
       })
     : []
-  const actions = Array.isArray(source.actions)
-    ? source.actions.flatMap(group => {
-        if (!group || typeof group !== 'object' || Array.isArray(group)) return []
-        const record = group as Record<string, unknown>
-        const items = Array.isArray(record.actions)
-          ? record.actions.flatMap(item => {
-              if (!item || typeof item !== 'object' || Array.isArray(item)) return []
-              const action = item as Record<string, unknown>
-              const id = readText(action, 'id')
-              return id ? [{ id, ...(readText(action, 'name') ? { name: readText(action, 'name') } : {}) }] : []
-            })
-          : []
-        if (!items.length) return []
-        return [
-          {
-            actions: items,
-            ...(readText(record, 'plugin_id') ? { plugin_id: readText(record, 'plugin_id') } : {}),
-            ...(readText(record, 'plugin_name') ? { plugin_name: readText(record, 'plugin_name') } : {}),
-          },
-        ]
-      })
-    : []
   const services = Array.isArray(source.services)
     ? source.services.flatMap(item => {
         if (!item || typeof item !== 'object' || Array.isArray(item)) return []
@@ -99,7 +63,7 @@ function normalizePluginRuntimeCapabilities(value: unknown): PluginRuntimeCapabi
       })
     : []
 
-  return { actions, commands, services }
+  return { commands, services }
 }
 
 /** 按插件 ID 查询运行中插件注册的安全能力元数据。 */
