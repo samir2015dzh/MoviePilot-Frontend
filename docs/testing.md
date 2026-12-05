@@ -18,7 +18,7 @@ src/
 │   ├── discover/
 │   │   ├── index.vue
 │   │   └── __tests__/index.spec.ts
-│   └── music/
+│   └── subscribe/
 │       ├── index.vue
 │       └── __tests__/index.spec.ts
 ├── stores/

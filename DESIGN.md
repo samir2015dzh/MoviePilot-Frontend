@@ -22,7 +22,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报、
 | `foreground`（`--mp-fg`）                      | `#18181B`                                       | `#F2F5FA`                                          | 标题、正文与核心读数，浅色采用柔和深石板色替代刺眼纯黑                                                                                                  |
 | `muted-foreground`（`--mp-muted-fg`）          | `#52525B`                                       | `rgba(242, 245, 250, 0.72)`                        | 卡片简介、副标题、表单说明与次要统计                                                                                                                    |
 | `faint`（`--mp-faint`）                        | `#8E8E93`                                       | `rgba(242, 245, 250, 0.46)`                        | 占位文字、弱提示与非关键元信息                                                                                                                          |
-| `on-media` / `media-scrim`                     | `#F8FAFC` / 深色渐变压暗遮罩                    | `#F8FAFC` / 深色渐变压暗遮罩                       | 仅用于真实压在影视海报、剧照或截图底图上的文字与遮罩，不随浅色主题反转为深色字；配套 `--mp-on-media-movie/tv/music/rating` 色点与星标令牌               |
+| `on-media` / `media-scrim`                     | `#F8FAFC` / 深色渐变压暗遮罩                    | `#F8FAFC` / 深色渐变压暗遮罩                       | 仅用于真实压在影视海报、剧照或截图底图上的文字与遮罩，不随浅色主题反转为深色字；配套 `--mp-on-media-movie/tv/rating` 色点与星标令牌                     |
 | `filter-pill`（`--mp-filter-pill-*`）          | `#FFFFFF` / `rgba(255,255,255,0.66)` 双棱微胶囊 | `#182235` / `rgba(15,23,42,0.54)` 烟熏微胶囊       | 探索与订阅无框筛选轨道（`AppFilterBar`）内的逐粒自衬底满圆胶囊与紧凑评分舱，零 `backdrop-filter`，选中态采用克制柔染语义前景或深色有色玻璃配中性亮字    |
 | `primary`                                      | `#8D51F9`（12 色可选）                          | `#8D51F9`（12 色可选）                             | 主操作按钮、激活导航、选中态与焦点环                                                                                                                    |
 | `success` / `warning` / `info` / `destructive` | `#248A3D` / `#D97706` / `#007AFF` / `#DC2626`   | `#69C59A` / `#E4B863` / `#7C9CC4` / `#FF7B7B`      | 运行正常与星级或已完成、需要注意、中性状态标签、失败与卸载删除，配套 `*-soft` 浅底与 `*-border` 描边用于全站胶囊徽标                                    |
@@ -55,7 +55,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报、
 
 全站页面与 32 类业务卡片统一归入七种表面原型，后续新增或调优页面必须复用对应原型，不在全局主题文件里追加私有选择器
 
-1. **海报与封面媒体卡**（`MediaCard`、`PosterCard`、`BackdropCard`、`PlayingBackdropCard` 等全铺实图卡；双栏横向信息卡 `MusicCard` 沿用常规一级 `card` 表面） 实图加载完成后通过 `data-glass-optical-mode="excluded"` 退出玻璃背景采样（骨架与无图占位保持玻璃材质），底部叠 `media-scrim` 渐变遮罩，文字固定使用 `on-media`。
+1. **海报与封面媒体卡**（`MediaCard`、`PosterCard`、`BackdropCard`、`PlayingBackdropCard` 等全铺实图卡） 实图加载完成后通过 `data-glass-optical-mode="excluded"` 退出玻璃背景采样（骨架与无图占位保持玻璃材质），底部叠 `media-scrim` 渐变遮罩，文字固定使用 `on-media`。
 2. **影像底图运维卡**（`SubscribeCard`、`DownloadingCard`、`LibraryCard` 等） 剧照加载成功时走 `media-scrim`、`on-media` 与烟熏毛玻璃镜头徽标，未加载或无图态回退到标准 `card` 与语义前景。
 3. **品牌色与全彩主题卡**（`PluginCard`、`PluginAppCard`、`WorkflowTaskCard`、`WorkflowShareCard`） 插件卡保持整卡一体材质（浅色局部图标柔光、深色透光渐变，创作者铭牌栏靠留白与字阶分层）；无图标的工作流双卡采用饱满彩色渐变卡身配 `on-media` 浅白文字。
 4. **彩色配置摘要卡**（存储、下载器、媒体服务器、通知、规则组卡片） 沿用 `.app-card-colorful` 紧凑摘要骨架与统一内边距。

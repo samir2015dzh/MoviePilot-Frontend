@@ -15,8 +15,7 @@
 | `revoke`   | `owner`、UUID `registrationId` | 先核对当前账号，再移除自己的单个登记                            |
 | `open`     | `owner`、`content`             | 重新核对当前账号和权限，通过原 Router 打开固定内容页            |
 
-`content` 只接受 `overview`、`downloads`、`imports`、`movieSubscriptions`、`tvSubscriptions`
-和 `musicSubscriptions`。弹层打开时不执行跳转；路由守卫仍决定访问是否成功。
+`content` 只接受 `overview`、`downloads`、`imports`、`movieSubscriptions` 和 `tvSubscriptions`。弹层打开时不执行跳转；路由守卫仍决定访问是否成功。
 已在目标页时也返回成功，不刷新页面或追加重复历史；守卫拒绝、取消及其他失败仍返回失败。
 这些请求不能指定任意 URL、HTTP 方法、主登录凭据、权限或业务命令。
 

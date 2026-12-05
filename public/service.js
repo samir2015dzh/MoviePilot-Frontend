@@ -18,7 +18,7 @@ app.use(express.static(__dirname))
 app.use(
   '/api',
   proxy(`${proxyConfig.URL}:${proxyConfig.PORT}`, {
-    // 后端生成播放、字幕和歌词的绝对地址时必须保留用户访问的域名与端口。
+    // 后端生成播放和字幕的绝对地址时必须保留用户访问的域名与端口。
     preserveHostHdr: true,
     // 路径加上 /api 前缀
     proxyReqPathResolver: req => {

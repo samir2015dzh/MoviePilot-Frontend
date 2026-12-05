@@ -50,7 +50,7 @@ async function editSubscription(subscriptionId: number) {
 | ------------------------------------------------------------------------- | ----------------------------------- | -------- |
 | `api`、`catalogs.*`、`environment`、`preferences`、`events`、`navigation` | 支持                                | 支持     |
 | `ui.toast`、`ui.dialog`、`ui.confirm`                                     | 支持                                | 不提供   |
-| `subscription.create`、`subscription.create.music`                        | 支持                                | 不提供   |
+| `subscription.create`                                                     | 支持                                | 不提供   |
 | `subscription.manage` 及各动作                                            | 支持                                | 不提供   |
 | `media.*`、`resources.*`、`files.*`、`workflows`                          | 支持                                | 不提供   |
 | `shell.button`                                                            | 仅 AppPage                          | 不提供   |
@@ -70,7 +70,7 @@ async function editSubscription(subscriptionId: number) {
 
 ## 订阅交互
 
-`sdk.subscriptions.create(media)` 接受统一 `media_source + media_id`，复用电影订阅、电视剧选季及音乐订阅流程。音乐必须传 `type: '音乐'` 和 `music_type: 'album' | 'recording'`，专辑可附带 `total_tracks`；艺术家不能直接订阅。也可使用独立能力 `sdk.subscriptions.createMusic(media)`，会额外检查音乐订阅功能权限。`success=true` 仅表示接受交互；失败返回 `INVALID_MEDIA/PERMISSION_DENIED/HOST_DISPOSED/REQUEST_FAILED`。
+`sdk.subscriptions.create(media)` 接受统一 `media_source + media_id`，复用电影订阅及电视剧选季流程。`success=true` 仅表示接受交互；失败返回 `INVALID_MEDIA/PERMISSION_DENIED/HOST_DISPOSED/REQUEST_FAILED`。
 
 `sdk.subscriptions.manage(request)` 只接受管理动作和正整数 `subscriptionId`，宿主重新读取当前用户有权访问的订阅，不信任插件传入的媒体快照或归属。
 
@@ -78,7 +78,7 @@ async function editSubscription(subscriptionId: number) {
 | ------------------ | ---------------------------------------------------- |
 | `edit`             | 编辑弹窗，保存或移除后通知变更                       |
 | `activity`         | 订阅活动弹窗                                         |
-| `detail`           | 媒体详情路由，包含音乐                               |
+| `detail`           | 媒体详情路由                                         |
 | `search`           | 原生搜索接口，沿用已排队或运行中的反馈               |
 | `pause` / `resume` | 确认后修改状态                                       |
 | `reset`            | 确认后重置，保留清除下载记录的提示                   |
@@ -98,10 +98,10 @@ async function editSubscription(subscriptionId: number) {
 
 | 入口                                                                  | 参数与行为                                                               |
 | --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `media.detail(media)`                                                 | 使用 `media_source + media_id` 进入影视或音乐原生详情，无需订阅 ID       |
-| `media.select({media_source, keyword?, musicTypes?})`                 | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
+| `media.detail(media)`                                                 | 使用 `media_source + media_id` 进入影视原生详情，无需订阅 ID             |
+| `media.select({media_source, keyword?})`                              | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
 | `media.recognize({path})`                                             | 原生文件名识别接口及识别结果弹窗                                         |
-| `resources.search({keyword?, media?, sites?})`                        | 进入原生资源搜索页，保留媒体来源、季、音乐实体类型及站点条件             |
+| `resources.search({keyword?, media?, sites?})`                        | 进入原生资源搜索页，保留媒体来源、季及站点条件                           |
 | `resources.download({title?, media?, torrent?})`                      | 原生添加下载弹窗，由用户完成确认；`torrent` 使用后端资源 payload         |
 | `files.browse()`                                                      | 进入原生文件管理页                                                       |
 | `files.select({instances?, storage?, initial?, kind?, multiple?})`    | 文件/目录选择，支持分页、单选及多选，保留云盘 `fileid/pickcode/drive_id` |
