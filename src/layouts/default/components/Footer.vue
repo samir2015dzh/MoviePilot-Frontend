@@ -50,7 +50,6 @@ const userPermissions = computed(() => {
   if (!userStore || userStore.userID === -1) {
     return {
       is_superuser: false,
-      discovery: false,
       search: false,
       subscribe: false,
       manage: false,

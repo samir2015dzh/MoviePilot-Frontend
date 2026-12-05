@@ -3,6 +3,19 @@ import api from '@/api'
 import type { PluginSidebarNavItem } from '@/api/types'
 
 /**
+ * 旧插件可能仍声明已删除的“发现”分组或权限：与后端 sidebar_nav 的归一化一致，
+ * 分组归入“开始”，权限改按“搜索”校验。侧栏、应用中心与路由守卫都读取归一化后的结果。
+ */
+export function normalizePluginSidebarNavItem(item: PluginSidebarNavItem): PluginSidebarNavItem {
+  const legacy = item as { section?: string; permission?: string | null }
+  return {
+    ...item,
+    section: legacy.section === 'discovery' ? 'start' : item.section,
+    permission: legacy.permission === 'discovery' ? 'search' : item.permission,
+  }
+}
+
+/**
  * 缓存 GET plugin/sidebar_nav 结果，供 DefaultLayout 与 appcenter 等共用，避免重复请求。
  */
 export const usePluginSidebarNavStore = defineStore('pluginSidebarNav', {
@@ -39,7 +52,7 @@ export const usePluginSidebarNavStore = defineStore('pluginSidebarNav', {
         try {
           const res = await api.get<PluginSidebarNavItem[]>('plugin/sidebar_nav', { feedback: 'silent' })
           if (generation !== this.generation) return
-          this.items = Array.isArray(res) ? res : []
+          this.items = Array.isArray(res) ? res.map(normalizePluginSidebarNavItem) : []
           this.loaded = true
           this.inflight = null
           return

@@ -42,6 +42,19 @@ describe('plugin sidebar navigation store', () => {
     apiMocks.get.mockReset()
   })
 
+  it('maps legacy discovery sections and permissions to start and search', async () => {
+    const legacyItem = { ...createNavItem({ plugin_id: 'legacy' }), section: 'discovery', permission: 'discovery' }
+    apiMocks.get.mockResolvedValueOnce([legacyItem, createNavItem({ permission: 'manage' })])
+    const store = usePluginSidebarNavStore()
+
+    await store.ensureSidebarNav()
+
+    expect(store.items).toEqual([
+      createNavItem({ plugin_id: 'legacy', section: 'start', permission: 'search' }),
+      createNavItem({ permission: 'manage' }),
+    ])
+  })
+
   it('shares one request between concurrent callers and caches an empty successful snapshot', async () => {
     const response = deferred<PluginSidebarNavItem[]>()
     apiMocks.get.mockReturnValueOnce(response.promise)

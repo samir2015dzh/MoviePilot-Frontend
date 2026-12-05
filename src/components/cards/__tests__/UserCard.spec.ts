@@ -193,7 +193,7 @@ describe('UserCard', () => {
     await renderCard({ user: { nickname: 'Direct Nickname', permissions: {} } })
 
     expect(screen.getByText('Direct Nickname')).toBeInTheDocument()
-    expect(screen.queryByText('发现')).not.toBeInTheDocument()
+    expect(screen.queryByText('搜索')).not.toBeInTheDocument()
   })
 
   it('keeps management actions available when subscription loading fails', async () => {

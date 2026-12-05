@@ -277,9 +277,6 @@ onMounted(() => {
 
         <!-- 权限显示 -->
         <div v-if="!user.is_superuser && user.permissions" class="d-flex flex-wrap gap-1 px-7 pb-3">
-          <VChip v-if="user.permissions.discovery" size="x-small" color="purple" variant="outlined" label>
-            {{ t('dialog.userAddEdit.permissions.discovery') }}
-          </VChip>
           <VChip v-if="user.permissions.search" size="x-small" color="blue" variant="outlined" label>
             {{ t('dialog.userAddEdit.permissions.search') }}
           </VChip>

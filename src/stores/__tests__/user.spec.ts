@@ -34,8 +34,8 @@ describe('user store', () => {
       avatar: '/avatar.png',
       level: 2,
       permissions: {
-        discovery: false,
-        features: { 'discovery.recommend': false },
+        search: false,
+        features: { 'search.resource': false },
       },
       superUser: false,
       userID: 7,
@@ -47,8 +47,8 @@ describe('user store', () => {
       level: 2,
       permissions: {
         ...DEFAULT_PERMISSIONS,
-        discovery: false,
-        features: { 'discovery.recommend': false },
+        search: false,
+        features: { 'search.resource': false },
       },
       superUser: false,
       userID: 7,
@@ -66,7 +66,7 @@ describe('user store', () => {
   it('resets every account field without sharing permission mutations', () => {
     const firstStore = useUserStore()
     firstStore.setPermissions({ admin: true })
-    firstStore.permissions.features!['discovery.recommend'] = false
+    firstStore.permissions.features!['search.resource'] = false
     firstStore.reset()
 
     expect(firstStore.$state).toEqual({

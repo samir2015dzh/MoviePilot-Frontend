@@ -50,7 +50,7 @@ describe('auth store', () => {
     userStore.loginUser({
       avatar: '/avatar.png',
       level: 3,
-      permissions: { admin: true, discovery: true },
+      permissions: { admin: true, search: true },
       superUser: true,
       userID: 42,
       userName: 'previous-user',

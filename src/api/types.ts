@@ -1377,8 +1377,8 @@ export interface PluginSidebarNavItem {
   nav_key: string
   title: string
   icon: string
-  section: 'start' | 'discovery' | 'subscribe' | 'organize' | 'system'
-  permission?: 'subscribe' | 'discovery' | 'search' | 'manage' | 'admin' | null
+  section: 'start' | 'subscribe' | 'organize' | 'system'
+  permission?: 'subscribe' | 'search' | 'manage' | 'admin' | null
   order: number
 }
 

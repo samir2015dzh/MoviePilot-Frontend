@@ -1,7 +1,7 @@
 import api from './index'
 
 /** 个人 MCP API 密钥可选的权限分类子集。 */
-export type McpKeyScope = 'discovery' | 'search' | 'subscribe' | 'manage'
+export type McpKeyScope = 'search' | 'subscribe' | 'manage'
 
 /** 单条个人 MCP API 密钥的脱敏元数据，不包含明文或摘要。 */
 export interface McpApiKeyInfo {

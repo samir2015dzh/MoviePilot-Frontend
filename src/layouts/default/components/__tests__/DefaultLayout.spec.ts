@@ -77,7 +77,6 @@ vi.mock('@/stores', async () => {
   mocks.userStore = reactive({
     permissions: {
       admin: false,
-      discovery: true,
       features: {},
       manage: false,
       search: true,
@@ -128,7 +127,6 @@ describe('DefaultLayout', () => {
     mocks.sidebarStore!.items = []
     mocks.userStore!.permissions = {
       admin: false,
-      discovery: true,
       features: {},
       manage: false,
       search: true,

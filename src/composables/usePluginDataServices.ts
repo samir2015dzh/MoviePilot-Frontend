@@ -40,9 +40,7 @@ export function usePluginDataServices(scope: PluginSDKScope) {
         online: online.value,
         user: Object.freeze({ id: scope.user.userID, name: scope.user.userName, isAdmin: scope.user.superUser }),
         permissions: Object.freeze(
-          Object.fromEntries(
-            (['discovery', 'search', 'subscribe', 'manage', 'admin'] as const).map(key => [key, scope.can(key)]),
-          ),
+          Object.fromEntries((['search', 'subscribe', 'manage', 'admin'] as const).map(key => [key, scope.can(key)])),
         ) as ReturnType<PluginEnvironmentServices['getSnapshot']>['permissions'],
         features: Object.freeze({ ...scope.user.permissions.features }),
       }),

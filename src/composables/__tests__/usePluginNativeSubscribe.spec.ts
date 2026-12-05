@@ -67,7 +67,6 @@ async function renderNativeSubscribeHarness(subscribePermission = true) {
     initialState: {
       user: {
         permissions: {
-          discovery: true,
           manage: false,
           search: true,
           subscribe: subscribePermission,

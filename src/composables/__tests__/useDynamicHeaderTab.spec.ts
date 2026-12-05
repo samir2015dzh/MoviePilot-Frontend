@@ -29,7 +29,7 @@ describe('useDynamicHeaderTab', () => {
 
         return {}
       },
-      template: '<div>推荐页</div>',
+      template: '<div>订阅页</div>',
     })
     const Host = defineComponent({
       components: { Page },

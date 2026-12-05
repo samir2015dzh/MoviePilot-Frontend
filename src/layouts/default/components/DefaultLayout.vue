@@ -73,9 +73,6 @@ const showAgentAssistant = computed(
 // 开始菜单项
 const startMenus = ref<NavMenu[]>([])
 
-// 发现菜单项
-const discoveryMenus = ref<NavMenu[]>([])
-
 // 订阅菜单项
 const subscribeMenus = ref<NavMenu[]>([])
 
@@ -93,7 +90,6 @@ const showHorizontalThemeNav = computed(() => {
 const horizontalNavGroups = computed(() =>
   [
     { title: t('menu.start'), icon: 'mdi-home-outline', items: startMenus.value },
-    { title: t('menu.discovery'), icon: 'mdi-compass-outline', items: discoveryMenus.value },
     { title: t('menu.subscribe'), icon: 'mdi-rss', items: subscribeMenus.value },
     { title: t('menu.organize'), icon: 'mdi-folder-play-outline', items: organizeMenus.value },
     { title: t('menu.system'), icon: 'mdi-cog-outline', items: systemMenus.value },
@@ -409,9 +405,6 @@ function appendPluginSidebarMenus() {
       case 'start':
         startMenus.value.push(navMenu)
         break
-      case 'discovery':
-        discoveryMenus.value.push(navMenu)
-        break
       case 'subscribe':
         subscribeMenus.value.push(navMenu)
         break
@@ -429,7 +422,6 @@ function appendPluginSidebarMenus() {
 /** 从当前内置菜单、权限上下文与插件快照重建所有侧栏分组。 */
 function rebuildSidebarMenus() {
   startMenus.value = getMenuList(t('menu.start'))
-  discoveryMenus.value = getMenuList(t('menu.discovery'))
   subscribeMenus.value = getMenuList(t('menu.subscribe'))
   organizeMenus.value = getMenuList(t('menu.organize'))
   systemMenus.value = getMenuList(t('menu.system'))
@@ -636,14 +628,6 @@ onMounted(async () => {
 
     <template #vertical-nav-content>
       <VerticalNavLink v-for="item in startMenus" :key="`start-${getMenuIdentity(item)}`" :item="item" />
-      <!-- 👉 发现 -->
-      <VerticalNavSectionTitle
-        v-if="discoveryMenus.length > 0"
-        :item="{
-          heading: t('menu.discovery'),
-        }"
-      />
-      <VerticalNavLink v-for="item in discoveryMenus" :key="`discovery-${getMenuIdentity(item)}`" :item="item" />
       <!-- 👉 订阅 -->
       <VerticalNavSectionTitle
         v-if="subscribeMenus.length > 0"

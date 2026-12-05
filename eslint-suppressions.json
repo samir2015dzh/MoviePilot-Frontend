@@ -436,11 +436,6 @@
       "count": 1
     }
   },
-  "src/utils/permission.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    }
-  },
   "src/utils/requestOptimizer.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5

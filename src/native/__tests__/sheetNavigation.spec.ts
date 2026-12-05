@@ -19,7 +19,7 @@ async function harness() {
     routes: ['/browse', '/resource'].map(path => ({ path, component: {}, meta: { requiresAuth: true } })),
   })
   await router.push('/browse')
-  const roots = [{ id: '/browse', path: '/browse', title: '发现', icon: 'browse' }]
+  const roots = [{ id: '/browse', path: '/browse', title: '浏览', icon: 'browse' }]
   const history = new NativeRouteHistory(router, () => roots)
   const root = document.createElement('div')
   root.className = 'v-overlay--active v-dialog'
@@ -28,7 +28,7 @@ async function harness() {
   document.body.append(root)
   const adapter = new NativeSheetAdapter(document)
   adapter.setActive(true)
-  const sheet = adapter.read('发现')!
+  const sheet = adapter.read('浏览')!
   const messages: NativeEnvelope[] = []
   const execute = vi.fn((message: NativeEnvelope) => {
     adapter.read('搜索结果')

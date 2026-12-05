@@ -204,7 +204,6 @@ async function renderDetail(options: RenderDetailOptions = {}) {
       },
       user: {
         permissions: options.permissions ?? {
-          discovery: true,
           manage: false,
           search: true,
           subscribe: true,
@@ -526,7 +525,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('hides search and subscribe actions without permissions', async () => {
     const { container } = await renderDetail({
-      permissions: { discovery: true, manage: false, search: false, subscribe: false },
+      permissions: { manage: false, search: false, subscribe: false },
     })
 
     expect(await screen.findByRole('heading', { name: /详情测试电影/ })).toBeInTheDocument()
@@ -556,7 +555,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('keeps two available auxiliary actions in a compact group without a subscribe permission', async () => {
     const { container } = await renderDetail({
-      permissions: { discovery: true, manage: false, search: true, subscribe: false },
+      permissions: { manage: false, search: true, subscribe: false },
     })
     const actions = container.querySelector('.media-actions')
     const secondary = actions?.querySelector('.media-action-secondary')
@@ -571,7 +570,7 @@ describe('MediaDetailView detail and actions', () => {
   it('renders one auxiliary action when search and subscription are unavailable', async () => {
     const { container } = await renderDetail({
       existsResponse: { data: { item: { id: 'library-playback' } }, success: true },
-      permissions: { discovery: true, manage: false, search: false, subscribe: false },
+      permissions: { manage: false, search: false, subscribe: false },
     })
     const actions = container.querySelector('.media-actions')
     const secondary = actions?.querySelector('.media-action-secondary')

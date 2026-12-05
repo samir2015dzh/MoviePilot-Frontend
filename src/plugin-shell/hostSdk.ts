@@ -210,7 +210,6 @@ export function providePluginShellSDK(options: {
         isAdmin: s.user.superUser,
       }),
       permissions: Object.freeze({
-        discovery: Boolean(perms.discovery),
         search: Boolean(perms.search),
         subscribe: Boolean(perms.subscribe),
         manage: Boolean(perms.manage),

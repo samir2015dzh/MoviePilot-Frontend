@@ -75,7 +75,6 @@ const runtimeState = ref<PluginShellRuntimeState>({
     superUser: false,
     level: 1,
     permissions: {
-      discovery: true,
       search: true,
       subscribe: true,
       manage: false,

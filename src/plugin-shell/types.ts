@@ -61,7 +61,6 @@ export interface PluginUserSnapshot {
   level: number
   avatar?: string
   permissions: {
-    discovery: boolean
     search: boolean
     subscribe: boolean
     manage: boolean

@@ -84,8 +84,7 @@ function loginResponse(overrides: Record<string, unknown> = {}) {
     avatar: 'avatar.png',
     level: 2,
     permissions: {
-      discovery: true,
-      features: { 'discovery.recommend': true },
+      features: { 'search.resource': true },
       manage: true,
       search: true,
       subscribe: true,
@@ -284,7 +283,7 @@ describe('login page orchestration', () => {
     expect(authStore.token).toBe('synthetic-token')
     expect(authStore.originalPath).toBeNull()
     expect(useUserStore().userName).toBe('alice')
-    expect(useUserStore().permissions.features).toEqual({ 'discovery.recommend': true })
+    expect(useUserStore().permissions.features).toEqual({ 'search.resource': true })
     const formData = mocks.pluginApi.post.mock.calls[0][1] as FormData
     expect(formData.get('username')).toBe('alice')
     expect(formData.get('password')).toBe('secret')

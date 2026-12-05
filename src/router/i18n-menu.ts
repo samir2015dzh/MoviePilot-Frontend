@@ -266,7 +266,7 @@ export function getWorkflowTabs(t: Composer['t']): NavMenuTabItem[] {
 }
 
 /** 插件侧栏分组（与后端 get_sidebar_nav 的 section 一致） */
-export type PluginSidebarSection = 'start' | 'discovery' | 'subscribe' | 'organize' | 'system'
+export type PluginSidebarSection = 'start' | 'subscribe' | 'organize' | 'system'
 
 /**
  * 将插件声明的 section 映射为与 getNavMenus 一致的已翻译 header（用于 NavMenu.header）
@@ -274,7 +274,6 @@ export type PluginSidebarSection = 'start' | 'discovery' | 'subscribe' | 'organi
 export function pluginSidebarSectionToHeaderKey(section: string, t: Composer['t']): string {
   const map: Record<string, string> = {
     start: 'menu.start',
-    discovery: 'menu.discovery',
     subscribe: 'menu.subscribe',
     organize: 'menu.organize',
     system: 'menu.system',

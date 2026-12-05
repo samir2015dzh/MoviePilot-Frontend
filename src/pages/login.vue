@@ -11,6 +11,7 @@ import { bufferToBase64Url, base64UrlToUint8Array } from '@/@core/utils/navigato
 import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
 import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { getNavMenus } from '@/router/i18n-menu'
+import type { NavMenu } from '@/@layouts/types'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
 import { loadRemoteComponentFromModule, type RemoteModule } from '@/utils/federationLoader'
 import type { MfaMethod } from '@/types/auth'
@@ -609,7 +610,7 @@ async function switchLanguage(locale: SupportedLocale) {
 }
 
 /** 登录完成后恢复目标路由；应用级初始化由 App 统一处理。 */
-async function afterLogin(filteredMenus: ReturnType<typeof filterMenusByPermission>) {
+async function afterLogin(filteredMenus: NavMenu[]) {
   const originalPath = authStore.originalPath
   authStore.setOriginalPath(null)
 
@@ -618,7 +619,7 @@ async function afterLogin(filteredMenus: ReturnType<typeof filterMenusByPermissi
     await router.push(originalPath)
   } else {
     // 跳转到第一个有权限的菜单
-    await router.push(filteredMenus[0].to)
+    await router.push(filteredMenus[0].to ?? '/apps')
   }
 }
 

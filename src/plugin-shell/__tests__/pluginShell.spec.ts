@@ -161,7 +161,7 @@ describe('plugin-shell local runtime', () => {
           userName: 'admin',
           superUser: true,
           level: 2,
-          permissions: { discovery: true, search: true, subscribe: true, manage: true, admin: true },
+          permissions: { search: true, subscribe: true, manage: true, admin: true },
         },
       },
     })

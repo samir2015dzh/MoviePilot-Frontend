@@ -162,7 +162,6 @@ async function renderCard(media: MediaInfo, options: RenderCardOptions = {}) {
     initialState: {
       user: {
         permissions: options.permissions ?? {
-          discovery: true,
           manage: false,
           search: true,
           subscribe: true,
@@ -1208,7 +1207,6 @@ describe('MediaCard', () => {
   it('hides search and subscribe actions when the user lacks both permissions', async () => {
     const { container } = await renderCard(createMediaInfo({ tmdb_id: 9601 }), {
       permissions: {
-        discovery: true,
         manage: false,
         search: false,
         subscribe: false,

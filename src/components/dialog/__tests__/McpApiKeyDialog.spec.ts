@@ -41,7 +41,7 @@ describe('McpApiKeyDialog', () => {
       name: 'Claude Desktop',
       key_prefix: 'mpm_11111111...',
       read_only: true,
-      scopes: ['discovery', 'search'],
+      scopes: ['search', 'subscribe'],
       created_at: 1796200000,
       expires_at: 1803976000,
       last_used_at: null,
@@ -85,7 +85,7 @@ describe('McpApiKeyDialog', () => {
     expect(await screen.findByLabelText('一次性完整密钥')).toHaveValue(issued.secret)
     expect(await screen.findByText('mpm_11111111...')).toBeInTheDocument()
     expect(screen.getByText('只读')).toBeInTheDocument()
-    expect(screen.getByText('发现')).toBeInTheDocument()
+    expect(screen.getByText('订阅')).toBeInTheDocument()
     expect(screen.getByText('搜索')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '复制密钥' }))

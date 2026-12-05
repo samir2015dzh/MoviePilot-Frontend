@@ -49,7 +49,7 @@ const router = createRouter({
         {
           path: '/media-library/search',
           component: () => import('../pages/media-library/search.vue'),
-          meta: { requiresAuth: true, permission: 'discovery' },
+          meta: { requiresAuth: true, permission: 'search' },
           // 库内播放仅交给已协商原生播放能力的 App，网页仍沿用现有媒体服务器入口。
           beforeEnter: () => window.MoviePilotNative?.playbackVersion === 1 || '/apps',
         },
@@ -207,8 +207,7 @@ const router = createRouter({
             keepAlive: true,
             keepAliveByFullPath: true,
             requiresAuth: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_EXPLORE,
+            permission: 'search',
           },
         },
         {
@@ -217,6 +216,7 @@ const router = createRouter({
           props: true,
           meta: {
             requiresAuth: true,
+            permission: 'search',
           },
         },
         {
@@ -225,6 +225,7 @@ const router = createRouter({
           props: true,
           meta: {
             requiresAuth: true,
+            permission: 'search',
           },
         },
         {
@@ -232,8 +233,7 @@ const router = createRouter({
           component: () => import('../pages/discover/media.vue'),
           meta: {
             requiresAuth: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_EXPLORE,
+            permission: 'search',
           },
         },
         {

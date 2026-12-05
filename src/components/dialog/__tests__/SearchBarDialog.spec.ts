@@ -47,6 +47,7 @@ const IconStub = defineComponent({
 /** 按用户权限和全局来源设置渲染真实搜索浮层。 */
 async function renderSearchBar(
   overrides: {
+    features?: Record<string, boolean>
     managePermission?: boolean
     searchPermission?: boolean
     searchSource?: string
@@ -65,10 +66,10 @@ async function renderSearchBar(
         permissions: {
           ...DEFAULT_PERMISSIONS,
           admin: false,
-          discovery: true,
           manage: overrides.managePermission ?? false,
           search: overrides.searchPermission ?? false,
           subscribe: overrides.subscribePermission ?? false,
+          features: overrides.features ?? {},
         },
         userName: 'tester',
         superUser: overrides.superUser ?? false,
@@ -262,7 +263,7 @@ describe('SearchBarDialog media source selection', () => {
         inheritAttrs: false,
         setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: true, showActivator: true }),
       })
-      const { router } = await renderSearchBar({}, host)
+      const { router } = await renderSearchBar({ searchPermission: true }, host)
       const panel = () => dialog.value!.nativePanel()
       panel().onQuery?.('演示关键词')
       const category = panel().sections[0].items.find(item => item.id === `media-${type}`)!
@@ -326,9 +327,21 @@ describe('SearchBarDialog media source selection', () => {
     expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
   })
 
+  it('gates media search entries by the search category only', async () => {
+    const user = userEvent.setup()
+    const { unmount } = await renderSearchBar()
+    await user.type(await screen.findByPlaceholderText('搜索电影、剧集以及更多...'), '流浪地球')
+    expect(screen.queryByText('影视')).not.toBeInTheDocument()
+    unmount()
+
+    await renderSearchBar({ searchPermission: true, features: { 'search.resource': false } })
+    await user.type(await screen.findByPlaceholderText('搜索电影、剧集以及更多...'), '流浪地球')
+    expect(getSearchItem('影视')).toBeInTheDocument()
+  })
+
   it('defaults media searches to TheMovieDB when no global search source is configured', async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearchBar()
+    const { router } = await renderSearchBar({ searchPermission: true })
     const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
 
     expect(input.getAttribute('id')).toBe('global-media-search')
@@ -348,7 +361,7 @@ describe('SearchBarDialog media source selection', () => {
 
   it('follows the global media search source configuration and passes multiple sources', async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearchBar({ searchSource: 'themoviedb,douban' })
+    const { router } = await renderSearchBar({ searchPermission: true, searchSource: 'themoviedb,douban' })
     const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
 
     await user.type(input, '芙莉莲')
@@ -379,7 +392,7 @@ describe('SearchBarDialog media source selection', () => {
 
   it('places supported sources inside each search item and supports multi-source selection', async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearchBar()
+    const { router } = await renderSearchBar({ searchPermission: true })
     const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
 
     await user.type(input, '芙莉莲')
@@ -432,7 +445,7 @@ describe('SearchBarDialog media source selection', () => {
 
   it('passes the selected Douban source to the person search endpoint', async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearchBar()
+    const { router } = await renderSearchBar({ searchPermission: true })
     const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
 
     await user.type(input, '周星驰')

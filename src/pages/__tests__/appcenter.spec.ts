@@ -77,7 +77,6 @@ async function renderAppCenter(items: PluginSidebarNavItem[], permissions: Recor
       user: {
         permissions: {
           admin: false,
-          discovery: true,
           features: {},
           manage: false,
           search: true,
@@ -164,12 +163,12 @@ describe('app center plugin navigation', () => {
         createNavItem({ permission: null, plugin_id: 'open', title: 'Open plugin' }),
         createNavItem({ permission: 'manage', plugin_id: 'category-denied', title: 'Category denied plugin' }),
         createNavItem({ permission: 'admin', plugin_id: 'admin-denied', title: 'Admin denied plugin' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'feature-denied', title: 'Feature denied plugin' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'allowed', title: 'Allowed plugin' }),
+        createNavItem({ permission: 'search', plugin_id: 'feature-denied', title: 'Feature denied plugin' }),
+        createNavItem({ permission: 'search', plugin_id: 'allowed', title: 'Allowed plugin' }),
       ],
       {
         admin: true,
-        discovery: true,
+        search: true,
         features: {
           'plugin.allowed.main': true,
           'plugin.feature-denied.main': false,
@@ -187,7 +186,6 @@ describe('app center plugin navigation', () => {
     const userStore = useUserStore()
     userStore.setPermissions({
       admin: true,
-      discovery: true,
       features: {
         'plugin.allowed.main': true,
         'plugin.feature-denied.main': true,

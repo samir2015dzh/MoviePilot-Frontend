@@ -49,10 +49,6 @@ const hasSearchPermission = computed(() => {
   return hasPermission(userPermissions.value, 'search')
 })
 
-const hasDiscoveryPermission = computed(() => {
-  return hasPermission(userPermissions.value, 'discovery')
-})
-
 const hasSubscribePermission = computed(() => {
   return hasPermission(userPermissions.value, 'subscribe')
 })
@@ -478,7 +474,7 @@ function searchSubtitle() {
 
 /** 使用当前关键词搜索指定类型的媒体信息。 */
 function searchMedia(searchType: MediaSearchType) {
-  if (!searchWord.value || !hasDiscoveryPermission.value) return
+  if (!searchWord.value || !hasSearchPermission.value) return
   saveRecentSearches(searchWord.value)
   if (searchType === 'library') {
     router.push({ path: '/media-library/search', query: { query: searchWord.value } })
@@ -584,7 +580,7 @@ watch(dialog, async isOpen => {
 function nativePanel(): NativePanelSource {
   const keyword = searchWord.value?.trim() || ''
   const actions: NativePanelEntry[] = []
-  if (keyword && hasDiscoveryPermission.value) {
+  if (keyword && hasSearchPermission.value) {
     for (const action of mediaSearchActions.value) {
       actions.push({
         id: `media-${action.type}`,
@@ -767,7 +763,7 @@ function openNativeSiteSelection(type: NativeResourceType) {
 function nativeSearchPage(): NativePanelSource {
   const keyword = searchWord.value?.trim() || ''
   const existing = nativePanel()
-  const media: NativePanelEntry[] = hasDiscoveryPermission.value
+  const media: NativePanelEntry[] = hasSearchPermission.value
     ? mediaSearchActions.value.map(action => ({
         id: `media-${action.type}`,
         title: action.title,
@@ -950,7 +946,7 @@ onMounted(() => {
         <!-- 有搜索词时显示搜索入口和匹配结果 -->
         <VList lines="two" v-if="searchWord" class="search-list pa-0 py-2">
           <!-- 媒体搜索入口 -->
-          <template v-if="hasDiscoveryPermission">
+          <template v-if="hasSearchPermission">
             <VListSubheader class="font-weight-medium text-uppercase px-4">
               {{ t('common.media') }}
             </VListSubheader>

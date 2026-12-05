@@ -297,7 +297,7 @@ export interface PluginNavigationServices {
   /** 请求宿主关闭当前插件容器。 */
   close?(): void
 }
-export type PluginPermission = 'discovery' | 'search' | 'subscribe' | 'manage' | 'admin'
+export type PluginPermission = 'search' | 'subscribe' | 'manage' | 'admin'
 export interface PluginEnvironmentSnapshot {
   locale: string
   theme: 'light' | 'dark'

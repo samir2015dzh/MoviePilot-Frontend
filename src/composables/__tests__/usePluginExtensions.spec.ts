@@ -70,7 +70,7 @@ async function harness() {
           userID: 7,
           userName: 'tester',
           superUser: false,
-          permissions: { discovery: true, search: true, subscribe: true, manage: true, features: {} },
+          permissions: { search: true, subscribe: true, manage: true, features: {} },
         },
       },
       initialRoute: '/plugin-app/Demo_2/test',
