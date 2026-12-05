@@ -26,8 +26,6 @@ export interface NativeSessionOptions {
   lifecycle(state: 'active' | 'inactive' | 'background'): void
   /** 可选小组件窄接口；结果不进入普通命令重放缓存。 */
   widgetRequest?(payload: Record<string, unknown>, signal: AbortSignal): Promise<NativeWidgetResult>
-  /** 只发布可选只读缓存的接管状态，不通过桥传输数据或认证信息。 */
-  readonlyCache?(active: boolean): void
   /** 可选卡片菜单通道；普通网页、旧宿主和未完成接管的文档不会建立上下文。 */
   cardMenus?: NativeMenuChannel
   /** 可选独立菜单通道；原生列表只展示当前页面显式登记的原动作。 */
@@ -55,10 +53,6 @@ export class NativeChromeSession {
   private widgetRequest?: AbortController
   private widgetRequestId?: string
   private readonly widgetRequests = new Set<string>()
-  private cacheNegotiated = false
-  private cachePaused = false
-  private cacheForeground = true
-  private cacheActive = false
   private cardMenusNegotiated = false
   private standaloneMenusNegotiated = false
   private playbackNegotiated = false
@@ -139,9 +133,6 @@ export class NativeChromeSession {
         'menu.v1',
         'notifications.v1',
         ...(this.options.transport.widgetsVersion === 1 && this.options.widgetRequest ? ['widgets.v1'] : []),
-        ...(this.options.transport.readonlyCacheVersion === 1 && this.options.readonlyCache
-          ? ['readonly-cache.v1']
-          : []),
         ...(this.options.transport.cardMenusVersion === 1 && this.options.cardMenus ? ['card-menus.v1'] : []),
         ...(this.options.transport.standaloneMenusVersion === 1 && this.options.standaloneMenus
           ? ['standalone-menus.v1']
@@ -193,8 +184,6 @@ export class NativeChromeSession {
     this.standaloneMenusNegotiated = false
     this.playbackNegotiated = false
     this.updateMenus()
-    this.cacheNegotiated = false
-    this.updateCache()
     this.clearNavigationPreviews()
     this.cancelWidgetRequest()
     this.widgetsNegotiated = false
@@ -213,8 +202,6 @@ export class NativeChromeSession {
   identityChanged() {
     this.menusPaused = true
     this.updateMenus()
-    this.cachePaused = true
-    this.updateCache()
     this.clearNavigationPreviews()
     this.cancelWidgetRequest()
     this.widgetsPaused = true
@@ -227,14 +214,6 @@ export class NativeChromeSession {
   /** 当前页面注册超出协议表达范围时恢复完整网页导航。 */
   fallback() {
     void this.fail()
-  }
-
-  /** 只有前台、身份代次有效且接管完成时启用；每次释放都同步清掉网页快照。 */
-  private updateCache() {
-    const active = this.phase === 'active' && this.cacheNegotiated && !this.cachePaused && this.cacheForeground
-    if (active === this.cacheActive) return
-    this.cacheActive = active
-    this.options.readonlyCache?.(active)
   }
 
   /** 只为完成接管的前台身份发布当前路由范围；其它状态同步撤销手势和入口接管。 */
@@ -371,11 +350,6 @@ export class NativeChromeSession {
         this.options.widgetRequest &&
         capabilities.includes('widgets.v1'),
       )
-      this.cacheNegotiated = Boolean(
-        this.options.transport.readonlyCacheVersion === 1 &&
-        this.options.readonlyCache &&
-        capabilities.includes('readonly-cache.v1'),
-      )
       this.cardMenusNegotiated = Boolean(
         this.options.transport.cardMenusVersion === 1 &&
         this.options.cardMenus &&
@@ -438,8 +412,6 @@ export class NativeChromeSession {
       return
     }
     if (message.type === 'host.rekey') {
-      this.cachePaused = true
-      this.updateCache()
       this.clearNavigationPreviews()
       this.cancelWidgetRequest()
       if (this.phase !== 'active' || !isNativeIdentifier(message.payload.sessionId)) {
@@ -449,10 +421,8 @@ export class NativeChromeSession {
       this.sessionId = message.payload.sessionId
       this.widgetRequests.clear()
       this.widgetsPaused = false
-      this.cachePaused = false
       this.menusPaused = false
       this.updateMenus()
-      this.updateCache()
       this.stateRevision = 0
       this.results.clear()
       this.completed.clear()
@@ -463,8 +433,6 @@ export class NativeChromeSession {
       this.cardMenusNegotiated = false
       this.standaloneMenusNegotiated = false
       this.updateMenus()
-      this.cacheNegotiated = false
-      this.updateCache()
       this.clearNavigationPreviews()
       this.cancelWidgetRequest()
       this.widgetsNegotiated = false
@@ -487,7 +455,6 @@ export class NativeChromeSession {
       // 首次进入也要初始化生命周期，不能等待一次前后台切换才唤醒无焦点的 WebView。
       this.options.lifecycle(this.hostLifecycle)
       this.updateMenus()
-      this.updateCache()
       clearTimeout(this.timer)
       this.post('chrome.accepted', { layoutRevision: message.payload.layoutRevision })
       return
@@ -501,10 +468,8 @@ export class NativeChromeSession {
       if (state === 'active' || state === 'inactive' || state === 'background') {
         this.hostLifecycle = state
         this.widgetForeground = state === 'active'
-        this.cacheForeground = state === 'active'
         this.menusForeground = state === 'active'
         this.updateMenus()
-        this.updateCache()
         if (!this.widgetForeground) this.cancelWidgetRequest()
         this.options.lifecycle(state)
         clearTimeout(this.timer)
@@ -610,8 +575,6 @@ export class NativeChromeSession {
     this.cardMenusNegotiated = false
     this.standaloneMenusNegotiated = false
     this.updateMenus()
-    this.cacheNegotiated = false
-    this.updateCache()
     this.clearNavigationPreviews()
     this.cancelWidgetRequest()
     this.widgetsNegotiated = false

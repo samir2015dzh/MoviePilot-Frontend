@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import api from '@/api'
-import { nativeReadonlyCache } from '@/native/cache'
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
@@ -96,10 +95,10 @@ function appendData(items: MediaInfo[]) {
   dataList.value = dataList.value.concat(items)
 }
 
-/** 页面、筛选和去重逻辑保持在列表层；只读快照只复用当前这次分页 GET。 */
+/** 页面、筛选和去重逻辑保持在列表层。 */
 async function loadPageData() {
   const params = getParams()
-  const rawData = await nativeReadonlyCache.get<MediaInfo[]>(api, props.apipath, {
+  const rawData = await api.get<MediaInfo[]>(props.apipath, {
     params,
     ...(Array.isArray(params.media_source) ? { paramsSerializer: { indexes: null } } : {}),
   })

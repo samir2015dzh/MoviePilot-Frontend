@@ -373,7 +373,7 @@ describe('glass optics geometry', () => {
       textureSource: 'wallpaper',
       trailCount: 4,
     })
-    expect(getGlassOpticalRenderProfile('high', '/recommend?source=tmdb')).toEqual({
+    expect(getGlassOpticalRenderProfile('high', '/subscribe/movie?tab=popular')).toEqual({
       bufferQuality: 'high',
       contentProtection: true,
       diffusionSamples: 9,

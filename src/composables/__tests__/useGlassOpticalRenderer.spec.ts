@@ -691,7 +691,7 @@ describe('glass optical surface discovery', () => {
           canvas: ref(document.createElement('canvas')),
           quality: ref('high'),
           dynamicsMode: ref('off'),
-          routeKey: ref('/recommend'),
+          routeKey: ref('/subscribe/movie'),
           surfaceSpace: space,
           tintColor: ref('#8D51F9'),
           wallpaperUrl: ref('https://example.com/wallpaper.jpg'),
@@ -1086,7 +1086,7 @@ describe('glass optical surface discovery', () => {
     )
 
     await vi.waitFor(() => expect(renderer?.state.value).toBe('ready'))
-    routeKey.value = '/discover'
+    routeKey.value = '/subscribe/tv'
     await nextTick()
     epoch.value = 8
     routeKey.value = '/dashboard'
@@ -1436,7 +1436,7 @@ describe('glass optical surface discovery', () => {
         appearance: ref('clear'),
         canvas: ref(canvas),
         quality: ref('high'),
-        routeKey: ref('/recommend'),
+        routeKey: ref('/subscribe/movie'),
         tintColor: ref('#8D51F9'),
         wallpaperUrl: ref('https://example.com/wallpaper.jpg'),
       }),
@@ -1766,7 +1766,7 @@ describe('glass optical surface discovery', () => {
           appearance: ref('clear'),
           canvas: ref(document.createElement('canvas')),
           quality: ref('balanced'),
-          routeKey: ref('/discover'),
+          routeKey: ref('/subscribe/tv'),
           surfaceSpace: 'scroll',
           tintColor: ref('#8D51F9'),
           wallpaperUrl: ref('https://example.com/wallpaper.jpg'),
@@ -4468,7 +4468,7 @@ describe('glass optical surface discovery', () => {
         appearance: ref('frosted'),
         canvas: ref(canvas),
         quality: ref('balanced'),
-        routeKey: ref('/recommend'),
+        routeKey: ref('/subscribe/movie'),
         surfaceSpace: 'scroll',
         tintColor: ref('#8D51F9'),
         wallpaperUrl: ref('https://example.com/wallpaper.jpg'),

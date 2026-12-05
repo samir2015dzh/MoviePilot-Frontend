@@ -83,13 +83,6 @@ const schedulerVisualRules: SchedulerVisualRule[] = [
   },
   { ids: ['sitedata_refresh'], names: ['站点数据'], icon: 'mdi-web-refresh', color: '#25b6c8', rgb: '37, 182, 200' },
   {
-    ids: ['recommend_refresh'],
-    names: ['推荐缓存'],
-    icon: 'mdi-cards-outline',
-    color: '#ffad1f',
-    rgb: '255, 173, 31',
-  },
-  {
     ids: ['plugin_market_refresh'],
     names: ['插件市场'],
     icon: 'mdi-puzzle-outline',

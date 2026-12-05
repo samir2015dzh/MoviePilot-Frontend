@@ -152,15 +152,8 @@ describe('跨主题可读性与玻璃表面契约守卫', () => {
     expect(nakedViews).toEqual([])
   })
 
-  it('探索与订阅筛选视图的 VChip 统一使用满圆胶囊，不得回退为 tile 直角或单选 filter 勾选号', () => {
-    const filterViews = [
-      'src/views/discover/AniListView.vue',
-      'src/views/discover/BangumiView.vue',
-      'src/views/discover/DoubanView.vue',
-      'src/views/discover/TheMovieDbView.vue',
-      'src/views/subscribe/SubscribePopularView.vue',
-      'src/views/subscribe/SubscribeShareView.vue',
-    ]
+  it('订阅筛选视图的 VChip 统一使用满圆胶囊，不得回退为 tile 直角或单选 filter 勾选号', () => {
+    const filterViews = ['src/views/subscribe/SubscribePopularView.vue', 'src/views/subscribe/SubscribeShareView.vue']
 
     const violations: string[] = []
     for (const file of filterViews) {

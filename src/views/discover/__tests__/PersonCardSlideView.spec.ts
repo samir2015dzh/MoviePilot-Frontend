@@ -8,7 +8,7 @@ import { apiJson } from '@tests/support/msw/response'
 import { defineComponent, h, type PropType, ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const API_URL = 'http://localhost/api/v1/recommend/tmdb_person'
+const API_URL = 'http://localhost/api/v1/tmdb/credits/550/movie'
 let intersectionCallbacks: IntersectionObserverCallback[] = []
 
 class IntersectionObserverMock implements IntersectionObserver {
@@ -110,8 +110,8 @@ function triggerIntersection(isIntersecting = true) {
 async function renderSlide() {
   return renderWithProviders(PersonCardSlideView, {
     props: {
-      apipath: 'recommend/tmdb_person',
-      linkurl: '/browse/recommend/tmdb_person',
+      apipath: 'tmdb/credits/550/movie',
+      linkurl: '/credits/tmdb/credits/550/movie',
       title: '热门人物',
     },
     global: {
@@ -136,8 +136,8 @@ function keepAliveHarness() {
       <KeepAlive>
         <PersonCardSlideView
           v-if="active"
-          apipath="recommend/tmdb_person"
-          linkurl="/browse/recommend/tmdb_person"
+          apipath="tmdb/credits/550/movie"
+          linkurl="/credits/tmdb/credits/550/movie"
           title="热门人物"
         />
       </KeepAlive>

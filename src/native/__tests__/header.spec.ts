@@ -9,12 +9,12 @@ describe('原生页内分类和业务值交接', () => {
       { tab: '全部', title: '全部' },
       { tab: '电影', title: '电影' },
     ]
-    const first = adapter.project('recommend', items, '全部')!
+    const first = adapter.project('subscribe', items, '全部')!
     expect(first.items.every(item => isNativeIdentifier(item.id))).toBe(true)
-    expect(adapter.resolve('recommend', first.selectedId)).toBe('全部')
-    const second = adapter.project('recommend', [...items].reverse(), '电影')!
+    expect(adapter.resolve('subscribe', first.selectedId)).toBe('全部')
+    const second = adapter.project('subscribe', [...items].reverse(), '电影')!
     expect(second.items.find(item => item.title === '全部')?.id).toBe(first.selectedId)
-    expect(adapter.resolve('recommend', second.selectedId)).toBe('电影')
+    expect(adapter.resolve('subscribe', second.selectedId)).toBe('电影')
   })
 
   it('权限移除的分类和旧 owner 不能通过旧标识选择新项目', () => {

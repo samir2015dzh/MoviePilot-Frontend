@@ -41,7 +41,7 @@ describe('WorkflowSummaryPreview', () => {
     await renderWithProviders(WorkflowSummaryPreview, {
       props: {
         actions: [
-          { id: 'source', name: '获取媒体', type: 'FetchMediasAction' },
+          { id: 'source', name: '获取下载任务', type: 'FetchDownloadsAction' },
           { id: 'left', name: '过滤媒体', type: 'FilterMediasAction' },
           { id: 'right', name: '发送事件', type: 'SendEventAction' },
         ],

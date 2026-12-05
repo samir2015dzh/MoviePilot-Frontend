@@ -51,7 +51,7 @@ function harness(overrides: Partial<NativeSessionOptions> = {}) {
 }
 
 /** 宿主协商和布局确认都必须经事件入口完成。 */
-async function activate(widgets = false, cache = false, cardMenus = false, standaloneMenus = false, playback = false) {
+async function activate(widgets = false, cardMenus = false, standaloneMenus = false, playback = false) {
   await send('host.configure', {
     sessionId: 'session-1',
     major: 1,
@@ -61,7 +61,6 @@ async function activate(widgets = false, cache = false, cardMenus = false, stand
       'layout.v1',
       'menu.v1',
       ...(widgets ? ['widgets.v1'] : []),
-      ...(cache ? ['readonly-cache.v1'] : []),
       ...(cardMenus ? ['card-menus.v1'] : []),
       ...(standaloneMenus ? ['standalone-menus.v1'] : []),
       ...(playback ? ['playback.v1'] : []),
@@ -106,7 +105,7 @@ describe('原生独立菜单的可选协商和上下文', () => {
     )
     if (!host || !channel) expect(messages[0].payload.capabilities).not.toContain('standalone-menus.v1')
     expect(session.postStandaloneMenu('standaloneMenu.open', {})).toBe(false)
-    await activate(false, false, false, acknowledged)
+    await activate(false, false, acknowledged)
     expect(session.postStandaloneMenu('standaloneMenu.open', {})).toBe(host && channel && acknowledged)
     if (host && channel && acknowledged)
       expect(setContext).toHaveBeenLastCalledWith({ sessionId: 'session-1', routeRevision: 1 })
@@ -122,7 +121,7 @@ describe('原生独立菜单的可选协商和上下文', () => {
       standaloneMenus: { setContext, receive },
       readState: () => ({ routeRevision: revision, snapshot }),
     })
-    await activate(false, false, false, true)
+    await activate(false, false, true)
     expect(session.postStandaloneMenu('arbitrary.invoke', {})).toBe(false)
     await send('standaloneMenu.select', { presentationId: 'menu-1', itemId: 'title' })
     expect(receive).toHaveBeenCalledOnce()
@@ -158,7 +157,7 @@ describe('原生播放器能力协商', () => {
       },
     })
     expect(messages[0].payload.capabilities).toContain('playback.v1')
-    await activate(false, false, false, false, true)
+    await activate(false, false, false, true)
 
     window.dispatchEvent(
       new CustomEvent('moviepilot:playback-open', {
@@ -191,7 +190,7 @@ describe('原生播放器能力协商', () => {
         postMessage: message => messages.push(message),
       },
     })
-    await activate(false, false, false, false, true)
+    await activate(false, false, false, true)
     const ticket = `file.${'a'.repeat(240)}`
 
     window.dispatchEvent(
@@ -218,7 +217,7 @@ describe('原生播放器能力协商', () => {
         postMessage: message => messages.push(message),
       },
     })
-    await activate(false, false, false, false, true)
+    await activate(false, false, false, true)
 
     window.dispatchEvent(
       new CustomEvent('moviepilot:playback-open', {
@@ -251,7 +250,7 @@ describe('原生卡片菜单的独立协商和上下文', () => {
       expect.arrayContaining(host && channel ? ['card-menus.v1'] : ['navigation.v1']),
     )
     if (!host || !channel) expect(messages[0].payload.capabilities).not.toContain('card-menus.v1')
-    await activate(false, false, true)
+    await activate(false, true)
     if (host && channel) expect(setContext).toHaveBeenLastCalledWith({ sessionId: 'session-1', routeRevision: 1 })
     else expect(setContext.mock.calls.every(call => call[0] === undefined)).toBe(true)
   })
@@ -277,7 +276,7 @@ describe('原生卡片菜单的独立协商和上下文', () => {
       readState: () => ({ routeRevision: revision, snapshot }),
       cardMenus: { setContext, receive },
     })
-    await activate(false, false, true)
+    await activate(false, true)
     expect(session.postCardMenu('cardMenu.prepare', {})).toBe(true)
     expect(session.postCardMenu('arbitrary.invoke', {})).toBe(false)
     await send('cardMenu.select', { presentationId: 'menu-1', itemId: 'edit' })
@@ -299,88 +298,6 @@ describe('原生卡片菜单的独立协商和上下文', () => {
     expect(setContext).toHaveBeenLastCalledWith({ sessionId: 'session-2', routeRevision: 2 })
     await session.stop()
     expect(setContext).toHaveBeenLastCalledWith(undefined)
-  })
-})
-
-describe('原生只读缓存能力协商', () => {
-  it.each([
-    [false, false],
-    [true, false],
-    [false, true],
-    [true, true],
-  ])('传输声明 %s / 宿主能力 %s 必须双向一致且完成接管', async (transport, host) => {
-    const readonlyCache = vi.fn()
-    const h = harness({
-      transport: {
-        transportVersion: 1,
-        ...(transport ? { readonlyCacheVersion: 1 as const } : {}),
-        postMessage: vi.fn(),
-      },
-      readonlyCache,
-    })
-    await activate(false, host)
-    expect(readonlyCache.mock.calls).toEqual(transport && host ? [[true]] : [])
-    await h.session.stop()
-    if (transport && host) expect(readonlyCache.mock.calls).toEqual([[true], [false]])
-  })
-
-  it('等待 DOM 提交期间不启用，旧宿主或无处理器不发布能力', async () => {
-    let commit!: () => void
-    const readonlyCache = vi.fn()
-    const h = harness({
-      transport: { transportVersion: 1, readonlyCacheVersion: 1, postMessage: vi.fn() },
-      readonlyCache,
-      setActive: active =>
-        active
-          ? new Promise<void>(resolve => {
-              commit = resolve
-            })
-          : undefined,
-    })
-    await activate(false, true)
-    expect(readonlyCache).not.toHaveBeenCalled()
-    commit()
-    await flushPromises()
-    expect(readonlyCache).toHaveBeenCalledWith(true)
-    await h.session.stop()
-    const old = harness()
-    expect(old.messages[0].payload.capabilities).not.toContain('readonly-cache.v1')
-    await old.session.stop()
-    const noHandler = harness({ transport: { transportVersion: 1, readonlyCacheVersion: 1, postMessage: vi.fn() } })
-    expect(noHandler.options.readonlyCache).toBeUndefined()
-  })
-
-  it('后台和身份撤销立即禁用，只有当前代次恢复接管才能重启', async () => {
-    const readonlyCache = vi.fn()
-    const h = harness({
-      transport: { transportVersion: 1, readonlyCacheVersion: 1, postMessage: vi.fn() },
-      readonlyCache,
-    })
-    await activate(false, true)
-    await send('host.lifecycle', { state: 'background' })
-    await send('host.lifecycle', { state: 'active' })
-    h.session.identityChanged()
-    await send('host.lifecycle', { state: 'active' })
-    expect(readonlyCache.mock.calls).toEqual([[true], [false], [true], [false]])
-    await send('host.rekey', { sessionId: 'session-2' })
-    expect(readonlyCache).toHaveBeenLastCalledWith(true)
-    await send('chrome.release', {}, { sessionId: 'session-1' })
-    expect(readonlyCache).toHaveBeenLastCalledWith(true)
-    await send('chrome.release', {}, { sessionId: 'session-2' })
-    expect(readonlyCache).toHaveBeenLastCalledWith(false)
-  })
-
-  it('桥接降级与切换会话都清掉可用状态', async () => {
-    const readonlyCache = vi.fn()
-    const h = harness({
-      transport: { transportVersion: 1, readonlyCacheVersion: 1, postMessage: vi.fn() },
-      readonlyCache,
-    })
-    await activate(false, true)
-    await send('host.rekey', { sessionId: 'session-2' })
-    expect(readonlyCache.mock.calls).toEqual([[true], [false], [true]])
-    h.session.fallback()
-    expect(readonlyCache).toHaveBeenLastCalledWith(false)
   })
 })
 

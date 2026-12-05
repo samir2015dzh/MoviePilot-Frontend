@@ -26,12 +26,12 @@ describe('auth store', () => {
   it('logs in and updates independent authentication fields', () => {
     const authStore = useAuthStore()
 
-    authStore.setOriginalPath('/recommend')
+    authStore.setOriginalPath('/subscribe/movie')
     authStore.login({ token: 'test-token', remember: true, originalPath: '/ignored' })
 
     expect(authStore.token).toBe('test-token')
     expect(authStore.remember).toBe(true)
-    expect(authStore.originalPath).toBe('/recommend')
+    expect(authStore.originalPath).toBe('/subscribe/movie')
 
     authStore.setRemember(false)
     authStore.clearToken()

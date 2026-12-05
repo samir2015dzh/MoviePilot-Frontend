@@ -26,7 +26,6 @@ import { NativeSheetAdapter } from '@/native/sheet'
 import { NativeConfirmationAdapter } from '@/native/confirmation'
 import { NativeChromeSession } from '@/native/session'
 import { NativeWidgetAdapter, navigateNativeWidget } from '@/native/widgets'
-import { useNativeReadonlyCache } from '@/composables/useNativeReadonlyCache'
 import api from '@/api'
 import { NativeLayoutAdapter, nativeChromeActive } from '@/native/layout'
 import { NativeRouteHistory } from '@/native/history'
@@ -284,10 +283,7 @@ const model = computed(() => {
         title: actionTitle(button),
         icon: button.icon,
         position:
-          window.MoviePilotNative?.searchPageVersion === 1 &&
-          ['/dashboard', '/recommend', '/discover'].includes(route.path)
-            ? 'trailing'
-            : 'accessory',
+          window.MoviePilotNative?.searchPageVersion === 1 && route.path === '/dashboard' ? 'trailing' : 'accessory',
         scope: 'page',
         enabled: true,
         loading: false,
@@ -460,9 +456,6 @@ async function execute(message: NativeEnvelope) {
 
 const catalogsReady = useNativeStartupCatalogs(computed(() => routerReady.value && authenticated.value))
 const canStart = computed(() => routerReady.value && authenticated.value && catalogsReady.value)
-const cacheNegotiated = ref(false)
-if (window.MoviePilotNative?.readonlyCacheVersion === 1)
-  useNativeReadonlyCache(cacheNegotiated, canStart, new URL(import.meta.env.VITE_API_BASE_URL, document.baseURI).href)
 watch([routerReady, () => route.path], ([ready, path]) => {
   if (ready && path === '/login') window.MoviePilotNative?.authenticationRequired?.()
 })
@@ -534,9 +527,6 @@ watch(
           layout.syncAnchors(model.value.snapshot.actions.flatMap(action => (action.dataAttr ? [action.dataAttr] : [])))
       },
       lifecycle: state => appActivityLifecycle.setHostLifecycle(state),
-      readonlyCache: active => {
-        cacheNegotiated.value = active
-      },
       ...(cardMenus ? { cardMenus } : {}),
       ...(standaloneMenus ? { standaloneMenus } : {}),
       ...(widgetAdapter ? { widgetRequest: (payload, signal) => widgetAdapter.request(payload, signal) } : {}),

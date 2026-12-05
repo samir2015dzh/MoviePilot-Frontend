@@ -242,10 +242,6 @@ export const actionStepOptions = [
     value: '获取下载任务',
   },
   {
-    title: i18n.global.t('actionStep.fetchMedias'),
-    value: '获取媒体数据',
-  },
-  {
     title: i18n.global.t('actionStep.fetchRss'),
     value: '获取RSS资源',
   },

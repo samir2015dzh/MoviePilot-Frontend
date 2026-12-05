@@ -276,11 +276,11 @@ describe('login page orchestration', () => {
     mocks.pluginApi.post.mockResolvedValue(loginResponse())
     const { container } = await renderLogin()
     const authStore = useAuthStore()
-    authStore.setOriginalPath('/recommend?tab=trending#today')
+    authStore.setOriginalPath('/subscribe/movie?tab=popular#today')
 
     await submitPassword(container)
 
-    await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/recommend?tab=trending#today'))
+    await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/subscribe/movie?tab=popular#today'))
     expect(authStore.token).toBe('synthetic-token')
     expect(authStore.originalPath).toBeNull()
     expect(useUserStore().userName).toBe('alice')

@@ -9,7 +9,7 @@ import { apiJson } from '@tests/support/msw/response'
 import { defineComponent, h, onMounted, ref, type PropType } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const LIST_PATH = 'test/discover/people'
+const LIST_PATH = 'test/media/people'
 const LIST_URL = new URL(LIST_PATH, 'http://localhost/api/v1/').href
 
 type InfiniteScrollStatus = 'empty' | 'error' | 'ok'

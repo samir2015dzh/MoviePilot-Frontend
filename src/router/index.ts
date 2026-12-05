@@ -1,11 +1,10 @@
-import { createRouter, createWebHashHistory } from 'vue-router'
+import { createRouter, createWebHashHistory, type RouteLocationNormalized } from 'vue-router'
 import { configureNProgress } from '@/api/nprogress'
 import { useAuthStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
 import { setNavigatingState as setRequestNavigatingState } from '@/utils/requestOptimizer'
 import { getInitializationState } from '@/utils/initialization'
 import { loadMediaSources } from '@/composables/useMediaSources'
-import { getMediaSourceCatalog, isMediaSourceCatalogLoaded, supportsMediaSourceType } from '@/utils/mediaId'
-import { hasAvailableRecommendSources } from '@/utils/recommendSources'
+import { getMediaSourceCatalog, isMediaSourceCatalogLoaded } from '@/utils/mediaId'
 import {
   buildPluginPermissionFeatureKey,
   buildUserPermissionContext,
@@ -21,7 +20,7 @@ configureNProgress()
 // Router
 const router = createRouter({
   history: createWebHashHistory(import.meta.env.BASE_URL),
-  scrollBehavior(to: any, from: any, savedPosition: any) {
+  scrollBehavior(to, _from, savedPosition) {
     // 如果页面有缓存那么恢复其位置, 否则始终滚动到顶部
     if (to.meta.keepAlive && savedPosition) return savedPosition
     return { top: 0 }
@@ -61,26 +60,6 @@ const router = createRouter({
             keepAlive: true,
             requiresAuth: true,
             permission: 'admin',
-          },
-        },
-        {
-          path: '/recommend',
-          component: () => import('../pages/discover/recommend.vue'),
-          meta: {
-            keepAlive: true,
-            requiresAuth: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_RECOMMEND,
-          },
-        },
-        {
-          path: '/discover',
-          component: () => import('../pages/discover/index.vue'),
-          meta: {
-            keepAlive: true,
-            requiresAuth: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_EXPLORE,
           },
         },
         {
@@ -303,33 +282,24 @@ const router = createRouter({
   ],
 })
 
-/** 判断路由是否依赖媒体来源目录。 */
+/** 判断路由是否依赖媒体来源目录（媒体详情、人物、演职员与列表浏览）。 */
 function isMediaSourceRoute(path: string): boolean {
-  return ['/recommend', '/discover', '/browse', '/credits', '/person', '/media'].some(
-    prefix => path === prefix || path.startsWith(`${prefix}/`),
-  )
+  return ['/browse', '/credits', '/person', '/media'].some(prefix => path === prefix || path.startsWith(`${prefix}/`))
 }
 
-/** 在媒体模块被全部关闭后阻止直接访问已失效的发现入口。 */
-function isMediaSourceRouteAvailable(path: string): boolean {
+/** 在媒体来源被全部关闭后阻止直接访问已失效的媒体页面。 */
+function isMediaSourceRouteAvailable(): boolean {
   if (!isMediaSourceCatalogLoaded().value) return true
 
-  const catalog = getMediaSourceCatalog().value
-  if (path === '/recommend' || path.startsWith('/recommend/') || path.startsWith('/browse/recommend/')) {
-    return hasAvailableRecommendSources(catalog)
-  }
-  if (path === '/discover' || path.startsWith('/discover/')) {
-    return catalog.some(source => supportsMediaSourceType(source))
-  }
-  return catalog.length > 0
+  return getMediaSourceCatalog().value.length > 0
 }
 
 /** 解析普通页面或插件页面声明的权限约束，供导航守卫统一校验。 */
-async function getRoutePermission(to: any): Promise<PermissionProtectedItem> {
+async function getRoutePermission(to: RouteLocationNormalized): Promise<PermissionProtectedItem> {
   if (to.meta.permission) {
     return {
       permission: to.meta.permission as UserPermissionKey,
-      feature: to.meta.feature,
+      feature: to.meta.feature as string | undefined,
     }
   }
 
@@ -352,7 +322,7 @@ async function getRoutePermission(to: any): Promise<PermissionProtectedItem> {
 }
 
 // 路由导航守卫
-router.beforeEach(async (to: any, from: any, next: any) => {
+router.beforeEach(async (to, _from, next) => {
   // 设置导航状态 - 同时中断API请求
   setRequestNavigatingState(true)
 
@@ -394,7 +364,7 @@ router.beforeEach(async (to: any, from: any, next: any) => {
   } else if (to.meta.requiresAuth) {
     if (isMediaSourceRoute(to.path)) {
       await loadMediaSources()
-      if (!isMediaSourceRouteAvailable(to.path)) {
+      if (!isMediaSourceRouteAvailable()) {
         setRequestNavigatingState(false)
         next('/apps')
         return

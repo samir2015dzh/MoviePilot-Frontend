@@ -2547,34 +2547,6 @@ export interface TransferManualReviewPage {
   page_size: number
 }
 
-// 探索的数据源
-export interface DiscoverSource {
-  // 数据源名称
-  name: string
-  // 内置或插件扩展媒体来源
-  media_source?: MediaDataSource
-  // 媒体ID的前缀，不含:
-  mediaid_prefix: string
-  // 媒体数据源API地址
-  api_path: string
-  // 过滤参数
-  filter_params: Record<string, unknown>
-  // 过滤参数UI配置
-  filter_ui: RenderProps[]
-  // UI依赖关系字典
-  depends?: { [key: string]: string[] }
-}
-
-// 推荐的数据源
-export interface RecommendSource {
-  // 数据源名称
-  name: string
-  // 媒体数据源API地址
-  api_path: string
-  // 类型
-  type: string
-}
-
 // 站点资源分类
 export interface SiteCategory {
   id: number

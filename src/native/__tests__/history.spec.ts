@@ -71,14 +71,14 @@ describe('网页业务路由是导航事实来源', () => {
 
   it('离开搜索结果切换栏目恢复搜索前的业务位置和返回链', async () => {
     const { router, history } = await harness()
-    await router.push('/browse/recommend/list?title=榜单')
+    await router.push('/browse/tmdb/similar/list?title=榜单')
     await router.replace('/search')
     await router.push('/browse/media/search?title=星际穿越')
     history.selectRoot('/apps')
     await flushPromises()
     history.selectRoot('/dashboard')
     await flushPromises()
-    expect(router.currentRoute.value.path).toBe('/browse/recommend/list')
+    expect(router.currentRoute.value.path).toBe('/browse/tmdb/similar/list')
     expect(router.currentRoute.value.query).toEqual({ title: '榜单' })
     expect(history.navigation.backTarget).toBe('/dashboard')
   })
@@ -130,7 +130,7 @@ describe('网页业务路由是导航事实来源', () => {
   it('从搜索进入业务榜单菜单时结束搜索返回链', async () => {
     const { router, history } = await harness()
     await router.replace('/search')
-    await router.push('/browse/recommend/list')
+    await router.push('/browse/tmdb/similar/list')
     expect(history.navigation).toEqual({ rootId: '/dashboard', canGoBack: true, backTarget: '/dashboard' })
   })
 
@@ -203,7 +203,7 @@ describe('网页业务路由是导航事实来源', () => {
 
   it('榜单里的工具提示不会吞掉原生返回', async () => {
     const { router, history } = await harness()
-    await router.push('/browse/recommend/douban?title=豆瓣电影')
+    await router.push('/browse/tmdb/similar/551/movie?title=类似作品')
     const tooltip = document.createElement('div')
     tooltip.className = 'v-overlay--active v-tooltip'
     document.body.append(tooltip)
@@ -215,7 +215,7 @@ describe('网页业务路由是导航事实来源', () => {
 
   it('含中文查询和 hash 的榜单恢复不会污染其它根入口的路径', async () => {
     const { router, history } = await harness()
-    const ranking = '/browse/recommend/tmdb_trending?title=流行趋势&keyword=A%2FB+100%25#列表'
+    const ranking = '/browse/tmdb/similar/550/movie?title=类似作品&keyword=A%2FB+100%25#列表'
     await router.push(ranking)
     for (let cycle = 0; cycle < 3; cycle++) {
       history.selectRoot('/apps')
@@ -224,8 +224,8 @@ describe('网页业务路由是导航事实来源', () => {
       expect(history.navigation.rootId).toBe('/apps')
       history.selectRoot('/dashboard')
       await flushPromises()
-      expect(router.currentRoute.value.path).toBe('/browse/recommend/tmdb_trending')
-      expect(router.currentRoute.value.query).toEqual({ title: '流行趋势', keyword: 'A/B 100%' })
+      expect(router.currentRoute.value.path).toBe('/browse/tmdb/similar/550/movie')
+      expect(router.currentRoute.value.query).toEqual({ title: '类似作品', keyword: 'A/B 100%' })
       expect(history.navigation).toEqual({ rootId: '/dashboard', canGoBack: true, backTarget: '/dashboard' })
     }
     expect(history.back(document, window)).toBe(true)

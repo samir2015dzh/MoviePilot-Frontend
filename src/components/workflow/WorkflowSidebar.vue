@@ -63,7 +63,6 @@ function getActionIcon(type: string): string {
     'AddSubscribeAction': 'mdi-star-plus',
     'AddDownloadAction': 'mdi-download',
     'FetchDownloadsAction': 'mdi-progress-download',
-    'FetchMediasAction': 'mdi-movie-search',
     'FetchRssAction': 'mdi-rss',
     'FetchTorrentsAction': 'mdi-search-web',
     'FilterMediasAction': 'mdi-filter-check',

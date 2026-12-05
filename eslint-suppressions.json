@@ -161,11 +161,6 @@
       "count": 1
     }
   },
-  "src/components/misc/DashboardElement.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/components/misc/ProgressiveCardGrid.vue": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
@@ -219,11 +214,6 @@
   "src/components/workflow/FetchDownloadsAction.vue": {
     "vue/no-mutating-props": {
       "count": 2
-    }
-  },
-  "src/components/workflow/FetchMediasAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 3
     }
   },
   "src/components/workflow/FetchRssAction.vue": {
@@ -373,11 +363,6 @@
   "src/plugins/vuetify/icons.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
-    }
-  },
-  "src/router/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
     }
   },
   "src/service-worker.ts": {

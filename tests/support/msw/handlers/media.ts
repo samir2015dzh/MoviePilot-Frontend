@@ -10,6 +10,7 @@ export const mediaApiUrls = {
   exists: new URL('mediaserver/exists', API_BASE_URL).href,
   existsRemote: new URL('mediaserver/exists_remote', API_BASE_URL).href,
   groupSeasons: (episodeGroup: string) => new URL(`media/group/seasons/${episodeGroup}`, API_BASE_URL).href,
+  list: (sourcePath: string) => new URL(sourcePath.replace(/^\//, ''), API_BASE_URL).href,
   notExists: new URL('mediaserver/notexists', API_BASE_URL).href,
   play: (itemId: string) => new URL(`mediaserver/play/${itemId}`, API_BASE_URL).href,
   seasons: new URL('media/seasons', API_BASE_URL).href,
@@ -125,5 +126,19 @@ export function mediaNotExistsHandler(
     const payload = (await request.json()) as Record<string, unknown>
     await onRequest(payload, new URL(request.url))
     return dataResponse(response as unknown as JsonBodyType, status)
+  })
+}
+
+/** 媒体卡片列表按调用方给出的 API 路径取数，例如详情页的推荐、类似作品行。 */
+export function mediaListHandler(
+  sourcePath: string,
+  response: JsonBodyType | JsonBodyType[],
+  status = 200,
+  onRequest: () => void = () => {},
+) {
+  return http.get(mediaApiUrls.list(sourcePath), () => {
+    onRequest()
+    if (status >= 400) return HttpResponse.json(response as JsonBodyType, { status })
+    return apiJson(response, { status })
   })
 }

@@ -5,14 +5,6 @@ export function usesHttpResourceCache(url: Pick<URL, 'pathname'>): boolean {
   return /\/api\/v1\/(?:plugin\/file\/[^/]+\/.+|system\/(?:img\/[01]|cache\/image))$/.test(url.pathname)
 }
 
-/** 识别原生榜单的专用 no-store 标记；业务 API 现统一走 NetworkOnly，不以此标记授予缓存权限。 */
-export function bypassNativeApiCache(request: Pick<Request, 'headers'>): boolean {
-  return (
-    request.headers.get('X-MoviePilot-Native') === '1' &&
-    (request.headers.get('Cache-Control') ?? '').split(',').some(value => value.trim().toLowerCase() === 'no-store')
-  )
-}
-
 /**
  * 插件联邦静态文件由后端版本参数和 HTTP 缓存策略管理，不能进入应用脚本的 SWR 缓存。
  */

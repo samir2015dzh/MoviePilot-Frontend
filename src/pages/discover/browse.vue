@@ -31,7 +31,7 @@ function getPageTitle(): string | undefined {
   if (type === 'person') return `${t('browse.actor')}: ${title}`
   if (apiPath !== 'media/search') return title
   const searchTypeLabels: Record<string, string> = {
-    media: `${t('recommend.categoryMovie')}、${t('recommend.categoryTV')}`,
+    media: `${t('mediaType.movie')}、${t('mediaType.tv')}`,
     collection: t('dialog.searchBar.collections'),
   }
   const searchType = type ? searchTypeLabels[type] : undefined

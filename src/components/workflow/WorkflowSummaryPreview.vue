@@ -34,7 +34,6 @@ const actionIconMap: Record<string, string> = {
   AddDownloadAction: 'mdi-download',
   AddSubscribeAction: 'mdi-star-plus',
   FetchDownloadsAction: 'mdi-progress-download',
-  FetchMediasAction: 'mdi-movie-search',
   FetchRssAction: 'mdi-rss',
   FetchTorrentsAction: 'mdi-search-web',
   FilterMediasAction: 'mdi-filter-check',

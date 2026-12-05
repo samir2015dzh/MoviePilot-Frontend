@@ -139,32 +139,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           'id': 'moviepilot-app',
           'shortcuts': [
             {
-              'name': '推荐',
-              'short_name': '推荐',
-              'description': '查看推荐内容',
-              'url': './recommend',
-              'icons': [
-                {
-                  'src': './sparkles-icon-192x192.png',
-                  'sizes': '192x192',
-                  'type': 'image/png',
-                },
-              ],
-            },
-            {
-              'name': '探索',
-              'short_name': '探索',
-              'description': '探索新内容',
-              'url': './discover',
-              'icons': [
-                {
-                  'src': './clock-icon-192x192.png',
-                  'sizes': '192x192',
-                  'type': 'image/png',
-                },
-              ],
-            },
-            {
               'name': '更多',
               'short_name': '更多',
               'description': '更多功能',
@@ -313,7 +287,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     coverage: {
       include: [
         'src/api/manage.ts',
-        'src/utils/recommendSources.ts',
         'src/utils/permission.ts',
         'src/utils/storage.ts',
         'src/utils/pluginSidebarNav.ts',
@@ -331,15 +304,12 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/pages/login.vue',
         'src/pages/setup.vue',
         'src/pages/appcenter.vue',
-        'src/pages/discover/recommend.vue',
-        'src/pages/discover/index.vue',
         'src/pages/discover/browse.vue',
         'src/pages/discover/media.vue',
         'src/pages/resource.vue',
         'src/pages/site.vue',
         'src/pages/subscribe/index.vue',
         'src/pages/plugin/app.vue',
-        'src/views/dashboard/MediaRecommend.vue',
         'src/views/dashboard/AnalyticsNetwork.vue',
         'src/views/dashboard/AnalyticsScheduler.vue',
         'src/views/dashboard/AnalyticsStorage.vue',
@@ -392,7 +362,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/components/dialog/SubscribeShareDialog.vue',
         'src/components/dialog/SubscribeShareStatisticsDialog.vue',
         'src/components/filebrowser/FileList.vue',
-        'src/components/dialog/DiscoverTabOrderDialog.vue',
         'src/components/dialog/SiteResourceDialog.vue',
         'src/components/dialog/SiteUserDataDialog.vue',
         'src/components/dialog/AddDownloadDialog.vue',
@@ -405,10 +374,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/components/filebrowser/FileBrowser.vue',
         'src/components/filebrowser/FileToolbar.vue',
         'src/components/filebrowser/FileNavigator.vue',
-        'src/views/discover/TheMovieDbView.vue',
-        'src/views/discover/DoubanView.vue',
-        'src/views/discover/BangumiView.vue',
-        'src/views/discover/ExtraSourceView.vue',
         'src/views/discover/MediaCardListView.vue',
         'src/views/discover/MediaDetailView.vue',
         'src/components/cards/MediaCard.vue',
@@ -927,12 +892,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           lines: 80,
           statements: 80,
         },
-        'src/pages/discover/recommend.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
         'src/pages/resource.vue': {
           branches: 75,
           functions: 80,
@@ -1017,12 +976,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           lines: 90,
           statements: 90,
         },
-        'src/utils/recommendSources.ts': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
         'src/utils/requestOptimizer.ts': {
           branches: 85,
           functions: 90,
@@ -1065,23 +1018,11 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           lines: 90,
           statements: 90,
         },
-        'src/views/dashboard/MediaRecommend.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
         'src/views/discover/MediaCardSlideView.vue': {
           branches: 75,
           functions: 80,
           lines: 80,
           statements: 80,
-        },
-        'src/pages/discover/index.vue': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
         },
         'src/views/discover/MediaCardListView.vue': {
           branches: 85,
@@ -1096,12 +1037,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           statements: 90,
         },
         'src/pages/discover/browse.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/components/dialog/DiscoverTabOrderDialog.vue': {
           branches: 75,
           functions: 80,
           lines: 80,
@@ -1132,30 +1067,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           statements: 80,
         },
         'src/components/dialog/ReorganizeDialog.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/views/discover/TheMovieDbView.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/views/discover/DoubanView.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/views/discover/BangumiView.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/views/discover/ExtraSourceView.vue': {
           branches: 75,
           functions: 80,
           lines: 80,
