@@ -17,10 +17,9 @@ async function renderDialog() {
       },
     },
     props: {
-      itemTitle: '周杰伦 - 叶惠美 FLAC',
+      itemTitle: 'The.Matrix.1999.1080p.BluRay',
       modelValue: true,
-      musicType: 'album',
-      recognizeSource: 'musicbrainz',
+      recognizeSource: 'douban',
       onConfirm: confirm,
     },
   })
@@ -28,18 +27,16 @@ async function renderDialog() {
 }
 
 describe('CacheReidentifyDialog', () => {
-  it('submits the music entity namespace with a source-native id', async () => {
+  it('submits the configured source with a source-native id', async () => {
     const user = userEvent.setup()
     const { confirm } = await renderDialog()
 
-    expect(screen.getByLabelText('音乐实体')).toBeInTheDocument()
-    await user.type(screen.getByLabelText('MusicBrainz ID'), '977e6978-139d-425c-bb98-6b0c62d1e45e')
+    await user.type(screen.getByLabelText('豆瓣 ID'), '1291843')
     await user.click(screen.getByRole('button', { name: '重新识别' }))
 
     expect(confirm).toHaveBeenCalledWith({
-      mediaId: '977e6978-139d-425c-bb98-6b0c62d1e45e',
-      mediaSource: 'musicbrainz',
-      musicType: 'album',
+      mediaId: '1291843',
+      mediaSource: 'douban',
     })
   })
 
@@ -52,7 +49,6 @@ describe('CacheReidentifyDialog', () => {
     expect(confirm).toHaveBeenCalledWith({
       mediaId: undefined,
       mediaSource: undefined,
-      musicType: 'album',
     })
   })
 })

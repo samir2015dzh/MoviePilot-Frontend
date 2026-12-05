@@ -51,7 +51,6 @@ export type PluginHostCapability =
   | `subscription.manage.${NativeSubscriptionAction}`
   | 'agent'
   | 'agent.pet'
-  | 'subscription.create.music'
   | `media.${keyof PluginMediaServices}`
   | `resources.${keyof PluginResourceServices}`
   | `files.${keyof PluginFileServices}`
@@ -168,10 +167,6 @@ export type NativeSubscribeResult =
 /** 复用主程序电影订阅或电视剧选季流程。 */
 export type NativeSubscribe = (media: NativeSubscribeMediaInfo) => Promise<NativeSubscribeResult>
 
-export type NativeMusicSubscribe = (
-  media: NativeSubscribeMediaInfo & { type: '音乐' | 'music'; music_type: 'album' | 'recording' },
-) => Promise<NativeSubscribeResult>
-
 /** 请求只接受订阅 ID，宿主重新读取记录，不能信任插件传入的归属和媒体快照。 */
 export interface NativeSubscriptionRequest {
   action: NativeSubscriptionAction
@@ -201,7 +196,6 @@ export interface PluginMediaIdentity {
   title?: string
   year?: string | number
   season?: number
-  music_type?: 'recording' | 'album' | 'artist'
 }
 export interface PluginSelectedMedia extends PluginMediaIdentity {
   title: string
@@ -209,11 +203,7 @@ export interface PluginSelectedMedia extends PluginMediaIdentity {
 }
 export interface PluginMediaServices {
   detail(media: PluginMediaIdentity): Promise<PluginOperationResult>
-  select(options: {
-    media_source: string
-    keyword?: string
-    musicTypes?: ('recording' | 'album' | 'artist')[]
-  }): Promise<PluginOperationResult<PluginSelectedMedia>>
+  select(options: { media_source: string; keyword?: string }): Promise<PluginOperationResult<PluginSelectedMedia>>
   recognize(options: { path: string }): Promise<PluginOperationResult>
 }
 export interface PluginResourceServices {
@@ -862,7 +852,6 @@ export interface PluginHostUI {
 export interface PluginHostSubscriptions {
   create?: NativeSubscribe
   manage?: NativeSubscriptionManager
-  createMusic?: NativeMusicSubscribe
 }
 /** SDK 的公开入口，实例身份与 API 客户端随宿主当前实例更新。 */
 export interface PluginHostSDK {
@@ -946,7 +935,6 @@ export function createPluginHostSDK(services: PluginHostServices): PluginHostSDK
       ...PLUGIN_SUBSCRIPTION_ACTIONS.map(action => `subscription.manage.${action}` as const),
     )
   }
-  if (services.subscriptions?.createMusic) capabilities.push('subscription.create.music')
   for (const namespace of ['media', 'resources', 'files', 'catalogs'] as const) {
     const service = services[namespace]
     if (service)

@@ -74,9 +74,10 @@ async function harness() {
         },
       },
       initialRoute: '/plugin-app/Demo_2/test',
-      routes: ['/plugin-app/:id/:nav?', '/resource', '/media', '/filemanager', '/music/album', '/workflow'].map(
-        path => ({ path, component: { render: () => null } }),
-      ),
+      routes: ['/plugin-app/:id/:nav?', '/resource', '/media', '/filemanager', '/workflow'].map(path => ({
+        path,
+        component: { render: () => null },
+      })),
       global: { provide: { registerDynamicHeaderTab: mocks.header, unregisterDynamicHeaderTab: mocks.unheader } },
     },
   )

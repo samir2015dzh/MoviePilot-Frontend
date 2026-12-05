@@ -23,8 +23,6 @@ const mocks = vi.hoisted(() => ({
 const nativeLayout = new NativeLayoutAdapter(document, window)
 afterEach(() => nativeLayout.setActive(false))
 
-const musicBrainzAlbumId = '695f5ac8-cfd5-4e7b-96a0-6d545f5c9f17'
-
 vi.mock('@/api', () => ({
   default: createDataApiMock({
     get: (...args: unknown[]) => mocks.apiGet(...args),
@@ -111,7 +109,7 @@ interface TorrentOverrides {
 
 interface SearchRouteCase {
   apiEndpoint: string
-  apiParams: Record<string, string | boolean>
+  apiParams: Record<string, string>
   displayTitle: string
   expectedPath: string
   query: Record<string, string>
@@ -452,49 +450,6 @@ const searchRouteCases: SearchRouteCase[] = [
       sites: '1',
       title: '媒体标题',
       year: '2025',
-    },
-  },
-  {
-    apiEndpoint: 'search/title',
-    apiParams: { keyword: '周杰伦', mtype: '音乐', sites: '11,22' },
-    displayTitle: '音乐资源结果',
-    expectedPath: '/api/v1/search/title/stream',
-    query: { keyword: '周杰伦', result_type: 'torrent', sites: '11,22', type: '音乐' },
-    result: createTorrent({ title: '音乐资源结果' }),
-    streamParams: { keyword: '周杰伦', mtype: '音乐', sites: '11,22' },
-  },
-  {
-    apiEndpoint: `search/media/${musicBrainzAlbumId}`,
-    apiParams: {
-      include_candidates: true,
-      area: 'title',
-      media_source: 'musicbrainz',
-      mtype: '音乐',
-      music_type: 'album',
-      title: '叶惠美',
-      year: '2003',
-    },
-    displayTitle: '专辑资源结果',
-    expectedPath: `/api/v1/search/media/${musicBrainzAlbumId}/stream`,
-    query: {
-      area: 'title',
-      media_id: musicBrainzAlbumId,
-      media_source: 'musicbrainz',
-      music_type: 'album',
-      result_type: 'torrent',
-      title: '叶惠美',
-      type: '音乐',
-      year: '2003',
-    },
-    result: createTorrent({ title: '专辑资源结果' }),
-    streamParams: {
-      include_candidates: 'true',
-      area: 'title',
-      media_source: 'musicbrainz',
-      mtype: '音乐',
-      music_type: 'album',
-      title: '叶惠美',
-      year: '2003',
     },
   },
   {
@@ -880,7 +835,7 @@ describe('resource page search flow', () => {
   it.each(searchRouteCases)(
     'projects route input into the $apiEndpoint stream and exact fallback request',
     async ({ apiEndpoint, apiParams, displayTitle, expectedPath, query, result, streamParams }) => {
-      const paged = query.result_type !== 'subtitle' && query.type !== '音乐'
+      const paged = query.result_type !== 'subtitle'
       mocks.apiGet.mockResolvedValueOnce({ data: [result], success: true })
       const rendered = await renderResource({ path: '/resource', query })
       const source = await latestEventSource()
@@ -914,7 +869,6 @@ describe('resource page search flow', () => {
         keyword: query.keyword ?? '',
         media_id: query.media_id ?? '',
         media_source: query.media_source ?? '',
-        music_type: query.music_type ?? '',
         result_type: query.result_type === 'subtitle' ? 'subtitle' : 'torrent',
         season: query.season ?? '',
         sites: query.sites ?? '',
@@ -947,7 +901,6 @@ describe('resource page search flow', () => {
       keyword: '上次关键词',
       media_id: '',
       media_source: '',
-      music_type: '',
       result_type: 'torrent',
       season: '',
       sites: '3',
@@ -1094,80 +1047,6 @@ describe('resource page search flow', () => {
     expect(await screen.findByText('筛选后可恢复资源')).toBeInTheDocument()
     expect(screen.getByTestId('torrent-filter-bar')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '当前筛选条件没有匹配项' })).not.toBeInTheDocument()
-  })
-
-  it('separates confirmed music results from candidates without losing either view', async () => {
-    await renderResource({
-      path: '/resource',
-      query: { keyword: '音乐确认', result_type: 'torrent', type: '音乐' },
-    })
-    const exact = createTorrent({ title: '精确资源' })
-    exact.meta_info.type = '音乐'
-    exact.match_status = 'exact'
-    const pending = createTorrent({ title: '待确认资源' })
-    pending.meta_info.type = '音乐'
-    pending.match_status = 'candidate'
-    pending.match_reason = 'artist_unverified'
-    finishStream(await latestEventSource(), [exact, pending])
-    expect(await screen.findByText('精确资源')).toBeInTheDocument()
-    expect(screen.getByText('待确认资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^待确认$/ }))
-    await waitFor(() => expect(screen.queryByText('精确资源')).not.toBeInTheDocument())
-    expect(screen.getByText('待确认资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^精确匹配$/ }))
-    await waitFor(() => expect(screen.queryByText('待确认资源')).not.toBeInTheDocument())
-    expect(screen.getByText('精确资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^全部资源$/ }))
-    expect(await screen.findByText('待确认资源')).toBeInTheDocument()
-  })
-
-  it('keeps rejected music candidates visible with their manual review mode', async () => {
-    await renderResource({
-      path: '/resource',
-      query: { keyword: '音乐拒绝候选', result_type: 'torrent', type: '音乐' },
-    })
-    const rejected = createTorrent({ title: '被拒但可人工确认的资源' })
-    rejected.meta_info.type = '音乐'
-    rejected.match_status = 'candidate'
-    rejected.match_reason = 'title_mismatch'
-    finishStream(await latestEventSource(), [rejected])
-
-    expect(await screen.findByText('被拒但可人工确认的资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^精确匹配$/ }))
-    const emptyState = await screen.findByTestId('resource-empty-state')
-    expect(emptyState).toHaveTextContent('找到 1 个音乐候选，但没有通过身份匹配')
-    expect(emptyState).toHaveTextContent('切换到“待确认”查看候选资源及匹配原因。')
-    await fireEvent.click(screen.getByRole('tab', { name: /^待确认$/ }))
-    expect(await screen.findByText('被拒但可人工确认的资源')).toBeInTheDocument()
-  })
-
-  it('describes music identity matching when an older backend returns only rejected counts', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '2026 原音精选', type: '音乐' } })
-    const source = await latestEventSource()
-    source.message({ type: 'replace', items: [], candidate_items: 15, total_items: 0, value: 100 })
-    source.message({ type: 'done' })
-    source.fail()
-
-    const emptyState = await screen.findByTestId('resource-empty-state')
-    expect(emptyState).toHaveTextContent('找到 15 个音乐候选，但没有通过身份匹配')
-    expect(emptyState).not.toHaveTextContent('过滤规则')
-  })
-
-  it('keeps the filter explanation when music candidates were actually filtered before matching', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '音质不符', type: '音乐' } })
-    const source = await latestEventSource()
-    source.message({
-      type: 'replace',
-      items: [],
-      candidate_items: 2,
-      total_items: 0,
-      match_counts: { filter_params: 2 },
-      value: 100,
-    })
-    source.message({ type: 'done' })
-    source.fail()
-
-    expect(await screen.findByTestId('resource-empty-state')).toHaveTextContent('找到 2 个资源，但均不符合过滤规则')
   })
 
   it.each([

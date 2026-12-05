@@ -157,7 +157,6 @@ describe('跨主题可读性与玻璃表面契约守卫', () => {
       'src/views/discover/AniListView.vue',
       'src/views/discover/BangumiView.vue',
       'src/views/discover/DoubanView.vue',
-      'src/views/discover/MusicView.vue',
       'src/views/discover/TheMovieDbView.vue',
       'src/views/subscribe/SubscribePopularView.vue',
       'src/views/subscribe/SubscribeShareView.vue',

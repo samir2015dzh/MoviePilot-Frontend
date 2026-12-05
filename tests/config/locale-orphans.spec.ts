@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
  * 变成一次失败。
  *
  * 只覆盖 plugin：该命名空间没有动态拼键，静态比对即可判定。别的命名空间（anilist、
- * douban.music、setting.system 等）大量使用 `前缀.${变量}` 取键，静态扫描会把仍在
+ * setting.system 等）大量使用 `前缀.${变量}` 取键，静态扫描会把仍在
  * 用的键误判成孤儿，照单删会在运行时炸而测试全绿——那需要先逐个命名空间登记动态
  * 访问点，是另一件事。
  */

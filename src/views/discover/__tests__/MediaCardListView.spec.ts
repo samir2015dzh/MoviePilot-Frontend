@@ -255,10 +255,10 @@ describe('MediaCardListView', () => {
       }),
     )
 
-    await renderList({ params: { media_source: ['musicbrainz', 'theaudiodb'] } })
+    await renderList({ params: { media_source: ['themoviedb', 'douban'] } })
 
     expect(await screen.findByRole('article', { name: '媒体卡片 多来源结果' })).toBeInTheDocument()
-    expect(requests[0].searchParams.getAll('media_source')).toEqual(['musicbrainz', 'theaudiodb'])
+    expect(requests[0].searchParams.getAll('media_source')).toEqual(['themoviedb', 'douban'])
     expect(requests[0].searchParams.has('media_source[]')).toBe(false)
   })
 

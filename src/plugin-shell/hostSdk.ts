@@ -453,7 +453,6 @@ export function providePluginShellSDK(options: {
     native: nativeHost,
     subscriptions: {
       create: nativeSubscribe,
-      createMusic: nativeSubscribe,
       manage: subscriptionManager,
     },
     media: {

@@ -76,7 +76,7 @@ const hasValidMediaIdentity = computed(
   () => Boolean(normalizedMediaId.value) && isValidMediaSourceId(normalizedMediaId.value, mediaSource.value),
 )
 const { mediaSourceItems: getMediaSourceItems } = useMediaSources()
-const mediaSourceItems = getMediaSourceItems('media')
+const mediaSourceItems = getMediaSourceItems(true)
 
 // 当前数据源对应的原生ID标签。
 const mediaIdLabel = computed(() => {
@@ -87,9 +87,6 @@ const mediaIdLabel = computed(() => {
     anilist: t('dialog.reorganize.anilistId'),
     imdb: 'IMDb ID',
     tvdb: 'TVDB ID',
-    musicbrainz: 'MusicBrainz ID',
-    theaudiodb: 'TheAudioDB ID',
-    doubanmusic: t('dialog.reorganize.doubanId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })

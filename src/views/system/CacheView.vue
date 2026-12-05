@@ -2,7 +2,7 @@
 import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { useToast } from 'vue-toastification'
 import api from '@/api'
-import type { MediaDataSource, MusicEntityType, TorrentCacheData, TorrentCacheItem } from '@/api/types'
+import type { MediaDataSource, TorrentCacheData, TorrentCacheItem } from '@/api/types'
 import { useI18n } from 'vue-i18n'
 import { formatFileSize, formatDateDifference } from '@core/utils/formatters'
 import { useConfirm } from '@/composables/useConfirm'
@@ -302,7 +302,6 @@ function openReidentifyDialog(item: TorrentCacheItem) {
       itemTitle: item.title,
       loading: loading.value,
       recognizeSource: item.media_source || globalSettings.RECOGNIZE_SOURCE,
-      musicType: item.music_type === 'album' ? 'album' : 'recording',
     },
     {
       close: () => {
@@ -322,7 +321,6 @@ async function performReidentify(
   payload: {
     mediaSource?: MediaDataSource
     mediaId?: string
-    musicType?: Exclude<MusicEntityType, 'artist'>
   } = {},
 ) {
   if (!currentReidentifyItem.value) return
@@ -333,13 +331,11 @@ async function performReidentify(
     const params: {
       media_source?: MediaDataSource
       media_id?: string
-      music_type?: Exclude<MusicEntityType, 'artist'>
     } = {}
     if (payload.mediaSource && payload.mediaId) {
       params.media_source = payload.mediaSource
       params.media_id = payload.mediaId
     }
-    if (payload.musicType) params.music_type = payload.musicType
 
     await api.post(
       `torrent/cache/reidentify/${currentReidentifyItem.value.domain}/${currentReidentifyItem.value.hash}`,

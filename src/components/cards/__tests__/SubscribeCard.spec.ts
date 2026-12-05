@@ -155,14 +155,15 @@ describe('SubscribeCard display and progress', () => {
     expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-4', () => {})).toBe(true)
     expect(getDialogCall().props).toEqual({ subid: media.id })
 
-    await rerender({ media: { ...media, state: 'S', type: '音乐' } })
+    await rerender({ media: { ...media, state: 'S', type: '电影' } })
     const current = readNativeCardMenu(root)!
     expect(current.items.find(item => item.id === 'action-5')).toMatchObject({
       title: '启用',
       icon: 'mdi-play',
       color: 'success',
     })
-    expect(current.items.some(item => ['action-7', 'action-4'].includes(item.id))).toBe(false)
+    expect(current.items.some(item => item.id === 'action-7')).toBe(false)
+    expect(current.items.some(item => item.id === 'action-4')).toBe(true)
     await rerender({ media, sortable: true })
     expect(readNativeCardMenu(root)).toBeUndefined()
   })
@@ -342,77 +343,6 @@ describe('SubscribeCard display and progress', () => {
     await fireEvent.error(image as HTMLImageElement)
 
     await waitFor(() => expect(container.querySelector('.subscribe-card-placeholder')).toBeInTheDocument())
-  })
-
-  it('falls back from backdrop to poster for music subscriptions, then to the album placeholder', async () => {
-    // 仅海报：背景图回退到海报
-    const { container: posterOnly } = await renderCard(
-      {
-        backdrop: undefined,
-        poster: 'https://images.example.com/music-poster.jpg',
-        type: '音乐',
-      },
-      {},
-      true,
-    )
-    const posterOnlyImage = posterOnly.querySelector<HTMLImageElement>('img')
-    expect(posterOnlyImage).not.toBeNull()
-    expect((posterOnlyImage as HTMLImageElement).src).toContain('system/cache/image?url=')
-    expect((posterOnlyImage as HTMLImageElement).src).toContain(
-      encodeURIComponent('https://images.example.com/music-poster.jpg'),
-    )
-
-    // 背景图与海报都缺失：渲染与音乐媒体卡片一致的胶片占位背景
-    const { container } = await renderCard({ backdrop: undefined, poster: undefined, type: '音乐' })
-    const placeholder = container.querySelector('.subscribe-card-placeholder')
-    expect(placeholder).toBeInTheDocument()
-    expect(placeholder?.querySelector('.v-icon, [class*="mdi-album"]')).not.toBeNull()
-    expect(container.querySelector('img')).toBeNull()
-  })
-
-  it.each([480, 1024])('shows accumulated whole-album progress at %ipx', async width => {
-    setViewport(width)
-    await renderCard({
-      completed_tracks: 3,
-      music_type: 'album',
-      name: '叶惠美',
-      total_episode: undefined,
-      total_tracks: 11,
-      type: '音乐',
-    })
-
-    expect(screen.getByText('3 / 11')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '27')
-    if (width === 1024) expect(screen.getByText('专辑 · 11 首')).toBeInTheDocument()
-  })
-
-  it('shows the current music quality on a music subscription card', async () => {
-    await renderCard({
-      current_audio_format: 'FLAC',
-      current_bit_depth: 24,
-      current_bitrate: 2304000,
-      current_sample_rate: 96000,
-      music_type: 'album',
-      name: '高解析专辑',
-      total_tracks: 11,
-      type: '音乐',
-    })
-
-    expect(screen.getByText('专辑 · 11 首 · FLAC · 24-bit · 96 kHz · 2,304 kbps')).toBeInTheDocument()
-  })
-
-  it.each([480, 1024])('identifies recording subscriptions at %ipx', async width => {
-    setViewport(width)
-    await renderCard({ music_type: 'recording', name: '晴天', total_tracks: undefined, type: '音乐' })
-
-    expect(screen.getByText('单曲')).toBeInTheDocument()
-    expect(screen.queryByText(/首$/)).not.toBeInTheDocument()
-  })
-
-  it('keeps the album identity visible when a legacy subscription has no track count', async () => {
-    await renderCard({ music_type: 'album', name: '旧专辑', total_tracks: undefined, type: '音乐' })
-
-    expect(screen.getByText('专辑')).toBeInTheDocument()
   })
 
   it.each([

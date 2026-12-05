@@ -135,7 +135,6 @@ async function renderDiscover(options: { discovery?: boolean; superUser?: boolea
         BangumiView: BuiltInViewStub,
         DoubanView: BuiltInViewStub,
         ExtraSourceView: ExtraSourceViewStub,
-        MusicView: BuiltInViewStub,
         TheMovieDbView: BuiltInViewStub,
         VScrollToTopBtn: true,
       },
@@ -216,18 +215,10 @@ describe('discover page', () => {
         'TheMovieDb',
         'Bangumi',
         'AniList',
-        'MusicBrainz',
       ]),
     )
     expect(configRequested).toHaveBeenCalledOnce()
-    expect(getHeaderItems().map(item => item.tab)).toEqual([
-      'douban',
-      'custom',
-      'themoviedb',
-      'bangumi',
-      'anilist',
-      'musicbrainz',
-    ])
+    expect(getHeaderItems().map(item => item.tab)).toEqual(['douban', 'custom', 'themoviedb', 'bangumi', 'anilist'])
   })
 
   it('loads remote order when local order is absent and backfills localStorage', async () => {
@@ -247,7 +238,6 @@ describe('discover page', () => {
         'TheMovieDb',
         '豆瓣',
         'AniList',
-        'MusicBrainz',
         '自定义来源',
       ]),
     )
@@ -266,17 +256,15 @@ describe('discover page', () => {
     )
     const remoteConfig: DiscoverTabConfigItem[] = [
       { enabled: false, mediaid_prefix: 'douban', name: '豆瓣' },
-      { enabled: true, mediaid_prefix: 'musicbrainz', name: '音乐' },
+      { enabled: true, mediaid_prefix: 'bangumi', name: 'Bangumi' },
       { enabled: true, mediaid_prefix: 'themoviedb', name: 'TheMovieDb' },
     ]
     server.use(discoverOrderConfigHandler(remoteConfig), discoverSourcesHandler([]))
 
     await renderDiscover()
 
-    await waitFor(() =>
-      expect(getHeaderItems().map(item => item.title)).toEqual(['MusicBrainz', 'TheMovieDb', 'Bangumi', 'AniList']),
-    )
-    expect(getHeaderConfig().modelValue.value).toBe('musicbrainz')
+    await waitFor(() => expect(getHeaderItems().map(item => item.title)).toEqual(['Bangumi', 'TheMovieDb', 'AniList']))
+    expect(getHeaderConfig().modelValue.value).toBe('bangumi')
     expect(localStorage.getItem('MP_DISCOVER_TAB_ORDER')).toBe(JSON.stringify(remoteConfig))
   })
 
@@ -290,13 +278,7 @@ describe('discover page', () => {
 
     await waitFor(() => expect(configRequested).toHaveBeenCalledOnce())
     await waitFor(() =>
-      expect(getHeaderItems().map(item => item.title)).toEqual([
-        'Bangumi',
-        'TheMovieDb',
-        '豆瓣',
-        'AniList',
-        'MusicBrainz',
-      ]),
+      expect(getHeaderItems().map(item => item.title)).toEqual(['Bangumi', 'TheMovieDb', '豆瓣', 'AniList']),
     )
     expect(JSON.parse(localStorage.getItem('MP_DISCOVER_TAB_ORDER') ?? 'null')).toEqual(
       remoteOrder.map(item => ({ enabled: true, name: item.name })),
@@ -312,14 +294,7 @@ describe('discover page', () => {
     await renderDiscover()
 
     await waitFor(() => expect(getHeaderItems().map(item => item.title)).toContain('可用扩展源'))
-    expect(getHeaderItems().map(item => item.title)).toEqual([
-      'TheMovieDb',
-      '豆瓣',
-      'Bangumi',
-      'AniList',
-      'MusicBrainz',
-      '可用扩展源',
-    ])
+    expect(getHeaderItems().map(item => item.title)).toEqual(['TheMovieDb', '豆瓣', 'Bangumi', 'AniList', '可用扩展源'])
     expect(getHeaderConfig().modelValue.value).toBe('themoviedb')
   })
 
@@ -404,14 +379,7 @@ describe('discover page', () => {
 
     await waitFor(() => expect(requested).toHaveBeenCalledTimes(requestsBeforeReactivation + 1))
     expect(getHeaderItems().map(item => item.title)).toContain('缓存来源')
-    expect(getHeaderItems().map(item => item.title)).toEqual([
-      'TheMovieDb',
-      '豆瓣',
-      'Bangumi',
-      'AniList',
-      'MusicBrainz',
-      '缓存来源',
-    ])
+    expect(getHeaderItems().map(item => item.title)).toEqual(['TheMovieDb', '豆瓣', 'Bangumi', 'AniList', '缓存来源'])
   })
 
   it('replaces the header metadata when a source with the same prefix changes', async () => {
@@ -483,7 +451,7 @@ describe('discover page', () => {
 
     getSettingsButton().click()
     const { enabled, events, tabs } = getDialogCall()
-    const reorderedTabs = [tabs[4], tabs[1], tabs[0], tabs[3], tabs[2], tabs[5]]
+    const reorderedTabs = [tabs[4], tabs[1], tabs[0], tabs[3], tabs[2]]
     const nextEnabled: Record<string, boolean> = { ...enabled, themoviedb: false }
     await events.save({ enabled: nextEnabled, tabs: reorderedTabs })
 
@@ -497,7 +465,7 @@ describe('discover page', () => {
     expect(getHeaderItems().map(item => item.title)).toEqual(
       reorderedTabs.filter(item => nextEnabled[item.mediaid_prefix] !== false).map(item => item.name),
     )
-    expect(getHeaderConfig().modelValue.value).toBe('musicbrainz')
+    expect(getHeaderConfig().modelValue.value).toBe('custom')
     expect(mocks.controllers[0].close).toHaveBeenCalledOnce()
   })
 

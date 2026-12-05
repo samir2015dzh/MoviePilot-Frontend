@@ -39,9 +39,6 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
 }))
 
-const musicBrainzAlbumId = '695f5ac8-cfd5-4e7b-96a0-6d545f5c9f17'
-const musicBrainzRecordingId = '977e6978-139d-425c-bb98-6b0c62d1e45e'
-
 vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
 }))
@@ -287,89 +284,6 @@ describe('useMediaSubscribe entry flows', () => {
     expect(mocks.doneProgress).toHaveBeenCalledOnce()
   })
 
-  it('creates an album subscription with its entity type and complete track count', async () => {
-    const media = createMediaInfo({
-      media_id: musicBrainzAlbumId,
-      music_type: 'album',
-      media_source: 'musicbrainz',
-      title: '叶惠美',
-      tmdb_id: undefined,
-      total_tracks: 11,
-      type: '音乐',
-      year: '2003',
-    })
-    const created = vi.fn()
-    server.use(
-      createSubscribeHandler({ data: { id: 502 }, success: true }, 200, created),
-      defaultSubscribeConfigHandler('音乐', { show_edit_dialog: false }),
-    )
-    await renderSubscribeHarness({ media })
-
-    await fireEvent.click(screen.getByRole('button', { name: 'primary' }))
-
-    await waitFor(() => expect(created).toHaveBeenCalledOnce())
-    expect(created.mock.calls[0][0]).toMatchObject({
-      media_id: musicBrainzAlbumId,
-      media_source: 'musicbrainz',
-      music_type: 'album',
-      name: '叶惠美',
-      season: null,
-      total_tracks: 11,
-      type: '音乐',
-      year: '2003',
-    })
-  })
-
-  it('creates a recording subscription without its album track count', async () => {
-    const media = createMediaInfo({
-      media_id: musicBrainzRecordingId,
-      music_type: 'recording',
-      media_source: 'musicbrainz',
-      title: '晴天',
-      tmdb_id: undefined,
-      total_tracks: 11,
-      type: '音乐',
-      year: '2003',
-    })
-    const created = vi.fn()
-    server.use(
-      createSubscribeHandler({ data: { id: 503 }, success: true }, 200, created),
-      defaultSubscribeConfigHandler('音乐', { show_edit_dialog: false }),
-    )
-    await renderSubscribeHarness({ media })
-
-    await fireEvent.click(screen.getByRole('button', { name: 'primary' }))
-
-    await waitFor(() => expect(created).toHaveBeenCalledOnce())
-    expect(created.mock.calls[0][0]).toMatchObject({
-      media_id: musicBrainzRecordingId,
-      media_source: 'musicbrainz',
-      music_type: 'recording',
-      name: '晴天',
-      type: '音乐',
-    })
-    expect(created.mock.calls[0][0]).not.toHaveProperty('total_tracks')
-  })
-
-  it('does not create a subscription for an artist browsing entity', async () => {
-    const media = createMediaInfo({
-      media_id: 'artist-1',
-      music_type: 'artist',
-      media_source: 'musicbrainz',
-      title: '周杰伦',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-    const created = vi.fn()
-    server.use(createSubscribeHandler({ data: { id: 503 }, success: true }, 200, created))
-    await renderSubscribeHarness({ media })
-
-    await fireEvent.click(screen.getByRole('button', { name: 'primary' }))
-
-    expect(created).not.toHaveBeenCalled()
-    expect(mocks.startProgress).not.toHaveBeenCalled()
-  })
-
   it('does not create a subscription for a zero media ID', async () => {
     const media = createMediaInfo({
       media_id: '0',
@@ -605,47 +519,6 @@ describe('useMediaSubscribe entry flows', () => {
     expect((deleted.mock.calls[0][0] as URL).searchParams.get('season')).toBe('2')
     expect((deleted.mock.calls[0][0] as URL).searchParams.get('media_source')).toBe('douban')
     expect(screen.getByTestId('season-map')).toHaveTextContent('"2":false')
-  })
-
-  it('queries and cancels music subscriptions with their entity type', async () => {
-    const media = createMediaInfo({
-      media_id: musicBrainzAlbumId,
-      music_type: 'album',
-      media_source: 'musicbrainz',
-      title: '叶惠美',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-    const queried = vi.fn()
-    const deleted = vi.fn()
-    server.use(
-      querySubscribeByMediaHandler(
-        musicBrainzAlbumId,
-        createSubscribe({
-          id: 801,
-          media_id: musicBrainzAlbumId,
-          media_source: 'musicbrainz',
-          music_type: 'album',
-          type: '音乐',
-        }),
-        200,
-        url => queried(url),
-      ),
-      deleteSubscribeByMediaHandler(musicBrainzAlbumId, { success: true }, 200, url => deleted(url)),
-    )
-    await renderSubscribeHarness({ isSubscribed: true, media })
-
-    await fireEvent.click(screen.getByRole('button', { name: 'check' }))
-    await waitFor(() => expect(screen.getByTestId('check-result')).toHaveTextContent('subscribed'))
-    expect((queried.mock.calls[0][0] as URL).searchParams.get('music_type')).toBe('album')
-    expect((queried.mock.calls[0][0] as URL).searchParams.get('media_source')).toBe('musicbrainz')
-    expect((queried.mock.calls[0][0] as URL).searchParams.get('mtype')).toBe('音乐')
-    expect((queried.mock.calls[0][0] as URL).searchParams.get('year')).toBe(media.year?.toString())
-
-    await fireEvent.click(screen.getByRole('button', { name: 'remove' }))
-    await waitFor(() => expect(deleted).toHaveBeenCalledOnce())
-    expect((deleted.mock.calls[0][0] as URL).searchParams.get('music_type')).toBe('album')
-    expect((deleted.mock.calls[0][0] as URL).searchParams.get('media_source')).toBe('musicbrainz')
   })
 
   it('aligns visible seasons while preserving hidden subscriptions', async () => {

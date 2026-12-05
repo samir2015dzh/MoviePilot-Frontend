@@ -141,23 +141,7 @@ const systemSettingsDefaults = {
     BANGUMI_PROXY_ENABLE: false,
     BANGUMI_API_DOMAIN: null,
     BANGUMI_IMAGE_DOMAIN: null,
-    ACOUSTID_API_KEY: null,
-    THEAUDIODB_API_KEY: '123',
-    LRCLIB_BASE_URL: 'https://lrclib.net',
-    AMLL_BASE_URL: 'https://api.amll.dev',
-    LYRICS_BATCH_TIMEOUT: 120,
-    LYRICS_PROVIDER_RETRY_MAX_WAIT: 5,
-    MUSIC_METADATA_TO_SIMPLIFIED: true,
-    MUSIC_ARTIST_CANONICAL_NAME: false,
-    MUSIC_ARTIST_NAME_FALLBACK: 'zh_then_latin',
-    MUSIC_LYRICS_TO_SIMPLIFIED: false,
-    MUSIC_CUE_ENABLE: true,
-    MUSIC_TRACK_MATCH: 'strict',
-    MUSIC_LOCAL_COVER_ENABLE: true,
-    MUSIC_RELEASE_REGION_PRIORITY: 'CN,TW,HK',
-    MUSIC_RELEASE_SCRIPT_PRIORITY: 'Hans,Hant,Latn',
     TMDB_IMAGE_DOMAIN: null,
-    MUSIC_COVER_PROXY: null,
     TMDB_LOCALE: null,
     META_CACHE_EXPIRE: 0,
     SCRAP_FOLLOW_TMDB: true,
@@ -257,25 +241,13 @@ const scrapingConfig = [
       { key: 'episode_thumb', label: 'setting.system.episodeThumb' },
     ],
   },
-  {
-    section: 'music',
-    items: [
-      { key: 'music_nfo', label: 'setting.system.musicNfo' },
-      { key: 'music_poster', label: 'setting.system.musicPoster' },
-      { key: 'music_lyrics', label: 'setting.system.musicLyrics' },
-    ],
-  },
 ]
 
 // 刮削策略设置
-type ScrapingPolicy = 'skip' | 'missingOnly' | 'overwrite' | 'upgrade'
+type ScrapingPolicy = 'skip' | 'missingOnly' | 'overwrite'
 
 const ScrapingPolicies = ref<Record<string, ScrapingPolicy>>(
-  Object.fromEntries(
-    scrapingConfig.flatMap(section =>
-      section.items.map(item => [item.key, item.key === 'music_lyrics' ? 'upgrade' : 'missingOnly']),
-    ),
-  ),
+  Object.fromEntries(scrapingConfig.flatMap(section => section.items.map(item => [item.key, 'missingOnly']))),
 )
 
 // 是否发送请求的总开关
@@ -1339,92 +1311,6 @@ const fanartLanguageSelection = computed({
   },
   set: (val: string[]) => {
     SystemSettings.value.Advanced.FANART_LANG = val.join(',')
-  },
-})
-
-const musicReleaseRegionItems = computed(() => [
-  { title: t('setting.system.musicRegionChina'), value: 'CN' },
-  { title: t('setting.system.musicRegionTaiwan'), value: 'TW' },
-  { title: t('setting.system.musicRegionHongKong'), value: 'HK' },
-  { title: t('setting.system.musicRegionWorldwide'), value: 'XW' },
-  { title: t('setting.system.musicRegionJapan'), value: 'JP' },
-  { title: t('setting.system.musicRegionUnitedStates'), value: 'US' },
-  { title: t('setting.system.musicRegionUnitedKingdom'), value: 'GB' },
-  { title: t('setting.system.musicRegionSouthKorea'), value: 'KR' },
-])
-
-const musicReleaseScriptItems = computed(() => [
-  { title: t('setting.system.musicScriptSimplified'), value: 'Hans' },
-  { title: t('setting.system.musicScriptTraditional'), value: 'Hant' },
-  { title: t('setting.system.musicScriptLatin'), value: 'Latn' },
-  { title: t('setting.system.musicScriptJapanese'), value: 'Jpan' },
-  { title: t('setting.system.musicScriptKorean'), value: 'Kore' },
-])
-
-/** 在多选顺序与逗号分隔配置间转换，最多保存三个偏好。 */
-function preferenceSelection(setting: 'MUSIC_RELEASE_REGION_PRIORITY' | 'MUSIC_RELEASE_SCRIPT_PRIORITY') {
-  return computed({
-    get: () =>
-      String(SystemSettings.value.Advanced[setting] ?? '')
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean),
-    set: (values: string[]) => {
-      SystemSettings.value.Advanced[setting] = values.slice(0, 3).join(',')
-    },
-  })
-}
-
-const musicReleaseRegionSelection = preferenceSelection('MUSIC_RELEASE_REGION_PRIORITY')
-const musicReleaseScriptSelection = preferenceSelection('MUSIC_RELEASE_SCRIPT_PRIORITY')
-
-// 艺人规范名的脚本回退值与后端配置 Literal 保持一致。
-const MUSIC_ARTIST_NAME_FALLBACK_VALUES = ['none', 'zh_then_latin', 'latin_then_zh'] as const
-type MusicArtistNameFallback = (typeof MUSIC_ARTIST_NAME_FALLBACK_VALUES)[number]
-
-/** 非汉字或拉丁规范名的显示名回退选项。 */
-const musicArtistNameFallbackItems = computed<Array<{ title: string; value: MusicArtistNameFallback }>>(() => [
-  { title: t('setting.system.musicArtistNameFallbackNone'), value: 'none' },
-  { title: t('setting.system.musicArtistNameFallbackZhFirst'), value: 'zh_then_latin' },
-  { title: t('setting.system.musicArtistNameFallbackLatinFirst'), value: 'latin_then_zh' },
-])
-
-/** 将未知或空的回退策略恢复为默认的中文优先策略。 */
-const musicArtistNameFallbackSelection = computed<MusicArtistNameFallback>({
-  get: () => {
-    const raw = String(SystemSettings.value.Advanced.MUSIC_ARTIST_NAME_FALLBACK ?? '')
-      .trim()
-      .toLowerCase()
-    return (MUSIC_ARTIST_NAME_FALLBACK_VALUES as readonly string[]).includes(raw)
-      ? (raw as MusicArtistNameFallback)
-      : 'zh_then_latin'
-  },
-  set: (value: MusicArtistNameFallback) => {
-    SystemSettings.value.Advanced.MUSIC_ARTIST_NAME_FALLBACK = value || 'zh_then_latin'
-  },
-})
-
-// 自动整理音乐专辑允许的曲目对齐策略，与后端 MUSIC_TRACK_MATCH 保持一致
-const MUSIC_TRACK_MATCH_VALUES = ['strict', 'fallback_ignore_duration', 'ignore_duration'] as const
-type MusicTrackMatchMode = (typeof MUSIC_TRACK_MATCH_VALUES)[number]
-
-/** 自动整理曲目对齐方式下拉选项。 */
-const musicTrackMatchItems = computed<Array<{ title: string; value: MusicTrackMatchMode }>>(() => [
-  { title: t('setting.system.musicTrackMatchStrict'), value: 'strict' },
-  { title: t('setting.system.musicTrackMatchFallback'), value: 'fallback_ignore_duration' },
-  { title: t('setting.system.musicTrackMatchIgnoreDuration'), value: 'ignore_duration' },
-])
-
-/** 规范化自动整理曲目对齐配置，空值或未知取值回退为严格校验。 */
-const musicTrackMatchSelection = computed<MusicTrackMatchMode>({
-  get: () => {
-    const raw = String(SystemSettings.value.Advanced.MUSIC_TRACK_MATCH ?? '')
-      .trim()
-      .toLowerCase()
-    return (MUSIC_TRACK_MATCH_VALUES as readonly string[]).includes(raw) ? (raw as MusicTrackMatchMode) : 'strict'
-  },
-  set: (value: MusicTrackMatchMode) => {
-    SystemSettings.value.Advanced.MUSIC_TRACK_MATCH = value || 'strict'
   },
 })
 
@@ -2760,198 +2646,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 </VRow>
               </section>
 
-              <section class="media-settings-section" aria-labelledby="media-settings-music">
-                <div class="mb-5">
-                  <h3 id="media-settings-music" class="text-subtitle-1 font-weight-medium d-flex align-center mb-1">
-                    <VIcon icon="mdi-music" size="20" class="me-2" aria-hidden="true" />
-                    {{ t('setting.system.mediaGroups.music.title') }}
-                  </h3>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    {{ t('setting.system.mediaGroups.music.description') }}
-                  </p>
-                </div>
-                <VRow>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.ACOUSTID_API_KEY"
-                      :label="t('setting.system.acoustIdApiKey')"
-                      :hint="t('setting.system.acoustIdApiKeyHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.acoustIdApiKeyPlaceholder')"
-                      :rules="[(v: string) => !!v || t('setting.system.acoustIdApiKeyRequired')]"
-                      prepend-inner-icon="mdi-music-box-multiple-outline"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('TheAudioDbModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.THEAUDIODB_API_KEY"
-                      :label="t('setting.system.theAudioDbApiKey')"
-                      :hint="t('setting.system.theAudioDbApiKeyHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-key-variant"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSelect
-                      v-model="musicReleaseRegionSelection"
-                      :items="musicReleaseRegionItems"
-                      :label="t('setting.system.musicReleaseRegionPriority')"
-                      :hint="t('setting.system.musicReleaseRegionPriorityHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-earth"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSelect
-                      v-model="musicReleaseScriptSelection"
-                      :items="musicReleaseScriptItems"
-                      :label="t('setting.system.musicReleaseScriptPriority')"
-                      :hint="t('setting.system.musicReleaseScriptPriorityHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-translate"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.MUSIC_COVER_PROXY"
-                      :label="t('setting.system.musicCoverProxy')"
-                      :hint="t('setting.system.musicCoverProxyHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.musicCoverProxyPlaceholder')"
-                      prepend-inner-icon="mdi-music"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSelect
-                      v-model="musicTrackMatchSelection"
-                      :items="musicTrackMatchItems"
-                      :label="t('setting.system.musicTrackMatch')"
-                      :hint="t('setting.system.musicTrackMatchHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-playlist-check"
-                    />
-                  </VCol>
-                  <VCol
-                    v-if="isModuleEnabled('MusicBrainzModule') && SystemSettings.Advanced.MUSIC_ARTIST_CANONICAL_NAME"
-                    cols="12"
-                    md="6"
-                  >
-                    <VSelect
-                      v-model="musicArtistNameFallbackSelection"
-                      :items="musicArtistNameFallbackItems"
-                      :label="t('setting.system.musicArtistNameFallback')"
-                      :hint="t('setting.system.musicArtistNameFallbackHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-account-music-outline"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow class="mt-0">
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_METADATA_TO_SIMPLIFIED"
-                      :label="t('setting.system.musicMetadataToSimplified')"
-                      :hint="t('setting.system.musicMetadataToSimplifiedHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_ARTIST_CANONICAL_NAME"
-                      :label="t('setting.system.musicArtistCanonicalName')"
-                      :hint="t('setting.system.musicArtistCanonicalNameHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_LOCAL_COVER_ENABLE"
-                      :label="t('setting.system.musicLocalCoverEnable')"
-                      :hint="t('setting.system.musicLocalCoverEnableHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_CUE_ENABLE"
-                      :label="t('setting.system.musicCueEnable')"
-                      :hint="t('setting.system.musicCueEnableHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                </VRow>
-              </section>
-
-              <section class="media-settings-section" aria-labelledby="media-settings-lyrics">
-                <div class="mb-5">
-                  <h3 id="media-settings-lyrics" class="text-subtitle-1 font-weight-medium d-flex align-center mb-1">
-                    <VIcon icon="mdi-text-box-multiple-outline" size="20" class="me-2" aria-hidden="true" />
-                    {{ t('setting.system.mediaGroups.lyrics.title') }}
-                  </h3>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    {{ t('setting.system.mediaGroups.lyrics.description') }}
-                  </p>
-                </div>
-                <VRow>
-                  <VCol v-if="isModuleEnabled('LrclibModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.LRCLIB_BASE_URL"
-                      :label="t('setting.system.lrclibBaseUrl')"
-                      :hint="t('setting.system.lrclibBaseUrlHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-music-note-plus"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('AmllModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.AMLL_BASE_URL"
-                      :label="t('setting.system.amllBaseUrl')"
-                      :hint="t('setting.system.amllBaseUrlHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-music-note-plus"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model.number="SystemSettings.Advanced.LYRICS_BATCH_TIMEOUT"
-                      :label="t('setting.system.lyricsBatchTimeout')"
-                      :hint="t('setting.system.lyricsBatchTimeoutHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.secondUnit')"
-                      prepend-inner-icon="mdi-timer-outline"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model.number="SystemSettings.Advanced.LYRICS_PROVIDER_RETRY_MAX_WAIT"
-                      :label="t('setting.system.lyricsRetryMaxWait')"
-                      :hint="t('setting.system.lyricsRetryMaxWaitHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.secondUnit')"
-                      prepend-inner-icon="mdi-timer-sand"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_LYRICS_TO_SIMPLIFIED"
-                      :label="t('setting.system.musicLyricsToSimplified')"
-                      :hint="t('setting.system.musicLyricsToSimplifiedHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                </VRow>
-              </section>
-
               <!-- 刮削开关设置 -->
               <VRow class="mt-4">
                 <VCol cols="12">
@@ -2985,10 +2679,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                             <div class="d-flex align-center">
                               <VIcon icon="mdi-file-replace" color="primary" class="mr-2" />
                               <span>{{ t('setting.system.policy.overwriteDesc') }}</span>
-                            </div>
-                            <div class="d-flex align-center">
-                              <VIcon icon="mdi-arrow-up-bold-hexagon-outline" color="info" class="mr-2" />
-                              <span>{{ t('setting.system.policy.upgradeDesc') }}</span>
                             </div>
                           </div>
                         </VTooltip>
@@ -3046,14 +2736,11 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                                 <VBtn value="overwrite" color="primary" size="small">
                                   <VIcon icon="mdi-file-replace" />
                                 </VBtn>
-                                <VBtn v-if="item.key === 'music_lyrics'" value="upgrade" color="info" size="small">
-                                  <VIcon icon="mdi-arrow-up-bold-hexagon-outline" />
-                                </VBtn>
                               </VBtnToggle>
                               <span class="ml-2">{{ t(item.label) }}</span>
                             </div>
                           </VCol>
-                          <VDivider v-if="section.section !== 'music'" class="my-4" />
+                          <VDivider v-if="section.section !== 'episode'" class="my-4" />
                         </VRow>
                       </VExpansionPanelText>
                     </VExpansionPanel>

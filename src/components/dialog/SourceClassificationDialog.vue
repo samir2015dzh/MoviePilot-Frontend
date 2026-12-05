@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import { toDownloadDirectoryValue, type DownloadDirectoryOption } from '@/utils/downloadDirectory'
 import api, { getApiBusinessErrorMessage } from '@/api'
-import type { DownloadHistory, MediaDataSource, MusicEntityType } from '@/api/types'
+import type { DownloadHistory, MediaDataSource } from '@/api/types'
 import MediaIdSelector from '@/components/misc/MediaIdSelector.vue'
 import { useMediaSources } from '@/composables/useMediaSources'
 import { useToast } from 'vue-toastification'
 
-type MediaTypeName = '电影' | '电视剧' | '音乐'
+type MediaTypeName = '电影' | '电视剧'
 type OrganizationMode = 'recognize' | 'manual'
 
 interface OrganizationPlan {
@@ -39,13 +39,12 @@ const emit = defineEmits(['close'])
 const toast = useToast()
 
 const normalizeType = (value?: string): MediaTypeName | undefined =>
-  ['电影', '电视剧', '音乐'].includes(value || '') ? (value as MediaTypeName) : undefined
+  ['电影', '电视剧'].includes(value || '') ? (value as MediaTypeName) : undefined
 
 const mode = ref<OrganizationMode>('recognize')
 const typeName = ref<MediaTypeName | undefined>(normalizeType(props.task.type))
 const mediaSource = ref<MediaDataSource | null>(props.task.media_source || null)
 const mediaId = ref(props.task.media_id || '')
-const musicType = ref<MusicEntityType>(props.task.music_type === 'artist' ? 'artist' : 'album')
 const episodeGroup = ref('')
 const targetPath = ref('')
 const targetPathSelection = computed({
@@ -82,41 +81,24 @@ const typeItems = [
   { title: '自动（使用下载历史）', value: undefined },
   { title: '电影', value: '电影' },
   { title: '电视剧', value: '电视剧' },
-  { title: '音乐', value: '音乐' },
 ]
 
 const { mediaSourceItems: getMediaSourceItems } = useMediaSources()
-const mediaSourceItems = getMediaSourceItems('media')
-const musicSourceItems = getMediaSourceItems('music')
+const mediaSourceItems = getMediaSourceItems(true)
 
-const sourceItems = computed(() => {
-  const automatic = [{ title: '自动', value: null }]
-  if (typeName.value === '音乐') {
-    return [...automatic, ...musicSourceItems.value]
-  }
-  return [...automatic, ...mediaSourceItems.value]
-})
+const sourceItems = computed(() => [{ title: '自动', value: null }, ...mediaSourceItems.value])
 
 function invalidatePlan() {
   plan.value = undefined
   error.value = ''
 }
 
-watch([mode, typeName, mediaSource, mediaId, musicType, episodeGroup, targetPath, smartRename], invalidatePlan)
-watch(typeName, () => {
-  const allowed = sourceItems.value.some(item => item.value === mediaSource.value)
-  if (!allowed) {
-    mediaSource.value = null
-    mediaId.value = ''
-  }
-})
+watch([mode, typeName, mediaSource, mediaId, episodeGroup, targetPath, smartRename], invalidatePlan)
 watch(mediaSource, (next, previous) => {
   if (next !== previous) mediaId.value = ''
 })
 
-function selectMedia(item: { music_type?: MusicEntityType }) {
-  if (item.music_type === 'album' || item.music_type === 'recording' || item.music_type === 'artist')
-    musicType.value = item.music_type
+function selectMedia() {
   selectorVisible.value = false
 }
 
@@ -134,7 +116,6 @@ async function submit(execute = false) {
         type_name: typeName.value,
         media_source: mediaSource.value || undefined,
         media_id: mediaSource.value && mediaId.value.trim() ? mediaId.value.trim() : undefined,
-        music_type: typeName.value === '音乐' ? musicType.value : undefined,
         episode_group: typeName.value === '电视剧' && episodeGroup.value.trim() ? episodeGroup.value.trim() : undefined,
         smart_rename: smartRename.value,
         expected_current_path: execute ? plan.value?.current_save_path : undefined,
@@ -163,7 +144,7 @@ async function submit(execute = false) {
       <VCardText>
         <div class="text-subtitle-1 mb-4">{{ task.title || task.torrent_name }}</div>
         <VAlert type="info" variant="tonal" class="mb-5">
-          复用 MoviePilot 的媒体识别，并且只通过下载器改保存位置或种子根目录名。不会刮削媒体，也不会修改音频标签。
+          复用 MoviePilot 的媒体识别，并且只通过下载器改保存位置或种子根目录名。不会刮削媒体。
         </VAlert>
 
         <VBtnToggle v-model="mode" mandatory divided color="primary" class="mb-5">
@@ -177,18 +158,6 @@ async function submit(execute = false) {
           </VCol>
           <VCol cols="12" md="4">
             <VSelect v-model="mediaSource" :items="sourceItems" label="数据源" :disabled="busy" />
-          </VCol>
-          <VCol v-if="typeName === '音乐'" cols="12" md="4">
-            <VSelect
-              v-model="musicType"
-              :items="[
-                { title: '专辑', value: 'album' },
-                { title: '单曲', value: 'recording' },
-                { title: '艺术家合集', value: 'artist' },
-              ]"
-              label="音乐实体"
-              :disabled="busy"
-            />
           </VCol>
           <VCol v-if="typeName === '电视剧'" cols="12" md="4">
             <VTextField v-model="episodeGroup" label="剧集组（可选）" :disabled="busy" />
@@ -208,7 +177,7 @@ async function submit(execute = false) {
               :return-object="false"
               :items="targetPathItems"
               label="目标资源目录"
-              placeholder="/volume1/UT/Musics/Album"
+              placeholder="/volume1/downloads/Movies"
               hint="必须位于 MoviePilot 已配置的资源目录内"
               persistent-hint
               :disabled="busy"
@@ -269,12 +238,6 @@ async function submit(execute = false) {
   </VDialog>
 
   <VDialog v-if="mediaSource" v-model="selectorVisible" max-width="50rem">
-    <MediaIdSelector
-      v-model="mediaId"
-      :type="mediaSource"
-      :music-types="typeName === '音乐' ? [musicType] : undefined"
-      @select="selectMedia"
-      @close="selectorVisible = false"
-    />
+    <MediaIdSelector v-model="mediaId" :type="mediaSource" @select="selectMedia" @close="selectorVisible = false" />
   </VDialog>
 </template>

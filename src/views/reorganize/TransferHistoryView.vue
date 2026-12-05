@@ -33,7 +33,6 @@ import type { PropType } from 'vue'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import { getNameTail } from '@/components/filebrowser/tailEllipsis'
-import { formatMusicAudioSpecs } from '@/utils/music'
 import { useNativePageHeader } from '@/native/page'
 import { nativeChromeActive } from '@/native/layout'
 import { canUseNativeMediaPlayback, isLocalPlayableMediaFile, playLocalMediaFile } from '@/utils/mediaPlayback'
@@ -117,30 +116,8 @@ const selected = ref<TransferHistory[]>([])
 
 /** 带分组身份的历史记录展示对象，业务请求仍使用原始字段。 */
 interface TransferHistoryDisplayItem extends TransferHistory {
-  history_group_album_path: string
-  history_group_is_music_album: boolean
   history_group_key: string
   history_group_label: string
-  history_group_storage?: string
-  history_group_summary?: TransferHistoryGroupSummary
-  history_group_track_key: string
-  history_group_uses_destination: boolean
-}
-
-/** 当前页音乐专辑的摘要，不代表跨分页的专辑总计。 */
-interface TransferHistoryGroupSummary {
-  albumPath: string
-  artist: string
-  category: string
-  coverItem: TransferHistoryDisplayItem
-  date: string
-  failedCount: number
-  label: string
-  mode: string
-  size: number
-  storage?: string
-  successCount: number
-  trackCount: number
 }
 
 // 当前删除尝试已完成的文件步骤，页面刷新后由后端“已不存在”状态重新确认。
@@ -354,11 +331,11 @@ const HISTORY_GROUPING_KEY = 'transferHistory.grouped'
 
 // 是否要分组；地址栏优先，其次恢复用户上次手动选择。
 const group = ref(false)
-// 区分默认平铺与用户显式选择平铺，避免搜索/翻页提前关闭后续专辑自动分组。
+// 区分默认平铺与用户显式选择平铺，显式选择会写入地址栏。
 const groupPreferenceExplicit = ref(false)
 restoreHistoryGroupingPreference()
 
-/** 恢复分组偏好，未保存选择时继续允许按音乐专辑自动分组。 */
+/** 恢复分组偏好，地址栏优先于本地保存的选择。 */
 function restoreHistoryGroupingPreference() {
   const saved = localStorage.getItem(HISTORY_GROUPING_KEY)
   const preference =
@@ -589,120 +566,17 @@ watch(isDesktop, desktop => {
   }
 })
 
-// 统一 Windows 与 POSIX 路径后返回父目录；音乐整理后的父目录就是播放器使用的专辑目录。
-function normalizeHistoryPath(path?: string) {
-  let normalized = (path || '').replaceAll('\\', '/')
-  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1)
-  return normalized
-}
-
-/** 提取有效父目录，缺少目录的记录不参与专辑路径分组。 */
-function getHistoryParentPath(path?: string) {
-  const normalized = normalizeHistoryPath(path)
-  const separator = normalized.lastIndexOf('/')
-  return separator > 0 ? normalized.slice(0, separator) : ''
-}
-
-// 从完整路径中提取分组标题，保留整理规则生成的专辑名与年份。
-function getHistoryPathName(path: string) {
-  return path.split('/').filter(Boolean).at(-1) || path
-}
-
-// 音乐按目标专辑目录分组，旧记录或失败记录则回退到源目录；其它媒体保持原有的标题分组。
+// 历史记录按原始标题分组，分组键使用 JSON 编码保留空标题与精确标题身份。
 function toHistoryDisplayItem(item: TransferHistory): TransferHistoryDisplayItem {
-  if (item.type === '音乐') {
-    const candidates = item.status
-      ? ([
-          [item.dest, item.dest_storage, true],
-          [item.src, item.src_storage, false],
-        ] as const)
-      : item.src
-        ? ([[item.src, item.src_storage, false]] as const)
-        : ([[item.dest, item.dest_storage, true]] as const)
-    for (const [path, storage, usesDestination] of candidates) {
-      const normalizedPath = normalizeHistoryPath(path)
-      const albumPath = getHistoryParentPath(normalizedPath)
-      if (!albumPath) continue
-      return {
-        ...item,
-        history_group_album_path: albumPath,
-        history_group_is_music_album: true,
-        history_group_key: `music:${JSON.stringify([storage || '', albumPath])}`,
-        history_group_label: getHistoryPathName(albumPath),
-        history_group_storage: storage,
-        history_group_track_key: JSON.stringify([storage || '', normalizedPath]),
-        history_group_uses_destination: usesDestination,
-      }
-    }
-  }
-
-  const title = item.title || t('common.unknown')
   return {
     ...item,
-    history_group_album_path: '',
-    history_group_is_music_album: false,
     history_group_key: `title:${JSON.stringify(item.title ?? null)}`,
-    history_group_label: title,
-    history_group_track_key: `history:${item.id}`,
-    history_group_uses_destination: false,
+    history_group_label: item.title || t('common.unknown'),
   }
-}
-
-// 为折叠后的音乐专辑补齐可直接浏览的摘要，避免聚合行只剩一个标题。
-function addHistoryGroupSummaries(items: TransferHistoryDisplayItem[]) {
-  const groups = new Map<string, TransferHistoryDisplayItem[]>()
-  for (const item of items) {
-    if (!item.history_group_is_music_album) continue
-    const groupItems = groups.get(item.history_group_key) || []
-    groupItems.push(item)
-    groups.set(item.history_group_key, groupItems)
-  }
-
-  for (const groupItems of groups.values()) {
-    const firstItem = groupItems[0]
-    if (!firstItem) continue
-    const modes = [...new Set(groupItems.map(item => item.mode).filter((mode): mode is string => Boolean(mode)))]
-    const summary: TransferHistoryGroupSummary = {
-      albumPath: firstItem.history_group_album_path,
-      artist: firstItem.history_group_uses_destination
-        ? getHistoryPathName(getHistoryParentPath(firstItem.history_group_album_path))
-        : '',
-      category: groupItems.find(item => item.category)?.category || '',
-      coverItem: groupItems.find(item => item.image) || firstItem,
-      date:
-        groupItems
-          .map(item => item.date || '')
-          .sort()
-          .at(-1) || '',
-      failedCount: groupItems.filter(item => !item.status).length,
-      label: firstItem.history_group_label,
-      mode: modes.map(mode => TransferDict[mode] || mode).join(' · '),
-      size: groupItems.reduce((total, item) => total + (item.src_fileitem?.size || 0), 0),
-      storage: firstItem.history_group_storage,
-      successCount: groupItems.filter(item => item.status).length,
-      trackCount: groupItems.length,
-    }
-    for (const item of groupItems) item.history_group_summary = summary
-  }
-
-  return items
-}
-
-// 当前页出现同一专辑的多首音乐时，首次访问自动切换到可展开的分组视图。
-function hasMusicAlbumGroup(items: TransferHistoryDisplayItem[]) {
-  const tracksByAlbum = new Map<string, Set<string>>()
-  for (const item of items) {
-    if (!item.history_group_is_music_album) continue
-    const tracks = tracksByAlbum.get(item.history_group_key) || new Set<string>()
-    tracks.add(item.history_group_track_key)
-    if (tracks.size > 1) return true
-    tracksByAlbum.set(item.history_group_key, tracks)
-  }
-  return false
 }
 
 // 获取历史记录数据，keep-alive 重新进入时可静默刷新，避免表格出现重新加载感。
-/** 加载整理历史当前页并拒绝过期响应，保留选择及音乐自动分组策略。 */
+/** 加载整理历史当前页并拒绝过期响应，保留当前选择。 */
 async function fetchData(page = currentPage.value, count = itemsPerPage.value, options: { silent?: boolean } = {}) {
   if (!historyViewActive) return
   const requestSeed = ++fetchDataRequestSeed
@@ -726,7 +600,7 @@ async function fetchData(page = currentPage.value, count = itemsPerPage.value, o
     const list = Array.isArray(result.list) ? result.list : []
 
     isRefreshed.value = true
-    const displayList = addHistoryGroupSummaries(list.map(toHistoryDisplayItem))
+    const displayList = list.map(toHistoryDisplayItem)
     dataList.value = displayList
     if (isDesktop.value && selected.value.length > 0) {
       const refreshedItems = new Map(displayList.map(item => [item.id, item]))
@@ -737,10 +611,6 @@ async function fetchData(page = currentPage.value, count = itemsPerPage.value, o
     }
     totalItems.value = ensureNumber(result.total, 0)
     updateSearchHintList(list)
-
-    if (historyViewActive && isDesktop.value && !groupPreferenceExplicit.value && hasMusicAlbumGroup(displayList)) {
-      group.value = true
-    }
 
     // 等新数据和虚拟列表更新后再归零；同页刷新及 KeepAlive 返回保留阅读位置。
     await nextTick()
@@ -1040,14 +910,12 @@ async function refreshDataAfterOperation(mobileSelection: TransferHistory[] = []
 function getIcon(type: string) {
   if (type === '电影') return 'mdi-movie'
   else if (type === '电视剧') return 'mdi-television-classic'
-  else if (type === '音乐') return 'mdi-album'
   else return 'mdi-help-circle'
 }
 
-// 媒体占位图标：电影/电视剧/音乐各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
+// 媒体占位图标：电影/电视剧各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
 function getPlaceholderIcon(type: string) {
-  if (type === '音乐') return 'mdi-album'
-  else if (type === '电视剧') return 'mdi-television-classic'
+  if (type === '电视剧') return 'mdi-television-classic'
   else return 'mdi-movie-open-outline'
 }
 
@@ -1085,7 +953,7 @@ async function remove(
     const result = await api.delete<TransferHistoryDeleteResult>(
       `history/transfer?deletesrc=${deleteSrc}&deletedest=${deleteDest}`,
       {
-        // 删除接口只需要 ID；音乐分组摘要会回指封面记录，整条展示对象无法序列化。
+        // 删除接口只需要 ID。
         data: { id: item.id },
         feedback: 'silent',
       },
@@ -1500,7 +1368,7 @@ function getHistoryPlaybackFile(item: TransferHistory): FileItem | undefined {
 /** 为历史菜单中选中的唯一文件签发票据，并将失败反馈留在原页面。 */
 async function playHistoryFile(item: TransferHistory, file: FileItem) {
   try {
-    await playLocalMediaFile(file, getHistoryDisplayTitle(item), item.type === '音乐' ? 'audio' : undefined)
+    await playLocalMediaFile(file, getHistoryDisplayTitle(item))
   } catch (error) {
     console.error(error)
     $toast.error(getApiBusinessErrorMessage(error) || t('transferHistory.playbackFailed'))
@@ -1604,9 +1472,7 @@ function getHistoryDisplayTitle(item: TransferHistory) {
 
 // 获取移动端卡片副标题，优先展示二级分类和年份。
 function getHistorySubtitle(item: TransferHistory) {
-  return [getHistoryCategory(item), item.year, item.type === '音乐' ? formatMusicAudioSpecs(item) : '']
-    .filter(Boolean)
-    .join(' / ')
+  return [getHistoryCategory(item), item.year].filter(Boolean).join(' / ')
 }
 
 // 附加文件不属于媒体分类，按源文件扩展名显示独立类别，避免与电影/剧集分类混淆。
@@ -1614,7 +1480,7 @@ function getHistoryCategory(item: TransferHistory) {
   const rawExtension = item.src_fileitem?.extension || getFileExtension(item.src)
   const extension = rawExtension ? `.${rawExtension.replace(/^\./, '').toLowerCase()}` : ''
   if (subtitleExtensions.has(extension)) return t('transferHistory.category.subtitle')
-  if (audioExtensions.has(extension) && item.type !== '音乐') return t('transferHistory.category.audio')
+  if (audioExtensions.has(extension)) return t('transferHistory.category.audio')
   return item.category
 }
 
@@ -1965,7 +1831,7 @@ function deselectAllMobileHistory() {
   updateHistorySelection(mobileDataList.value, false)
 }
 
-// 按展示分组统计选中数量，音乐专辑使用目录身份，其它媒体沿用标题身份。
+// 按展示分组统计选中数量，分组身份沿用标题。
 const selectedCountsGroupedByKey = computed(() => {
   return selected.value.reduce(
     (acc, item) => {
@@ -1987,19 +1853,9 @@ function getHistoryGroupLabel(items: readonly TransferHistoryGroupItem[]) {
   return items[0]?.value?.history_group_label || t('common.unknown')
 }
 
-// 曲目数量只属于音乐专辑组，非音乐标题组保持原有展示。
-function isMusicAlbumGroup(items: readonly TransferHistoryGroupItem[]) {
-  return Boolean(items[0]?.value?.history_group_is_music_album)
-}
-
-// 同一组的每条记录共享预先计算的摘要，模板始终从首项读取。
-function getHistoryGroupSummary(items: readonly TransferHistoryGroupItem[]) {
-  return items[0]?.value?.history_group_summary
-}
-
-/** 复用专辑摘要选定的封面记录及统一图片代理规则。 */
+/** 取组内首个有封面的记录，并复用统一图片代理规则。 */
 function getHistoryGroupPosterUrl(items: readonly TransferHistoryGroupItem[]) {
-  const coverItem = getHistoryGroupSummary(items)?.coverItem || items.find(item => item.value.image)?.value
+  const coverItem = items.find(item => item.value.image)?.value
   return coverItem ? getHistoryPosterUrl(coverItem) : ''
 }
 
@@ -2500,116 +2356,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
       :aria-label="t('transferHistory.desktop.title')"
     >
       <template v-slot:group-header="{ item, columns, toggleGroup, isGroupOpen }">
-        <tr
-          v-if="isMusicAlbumGroup(item.items)"
-          class="transfer-history-album-group-row transfer-history-desktop-group-row"
-          :class="{ 'transfer-history-album-group-row--open': isGroupOpen(item) }"
-        >
-          <td :colspan="columns.length" @click="toggleGroup(item)">
-            <div class="transfer-history-album-summary">
-              <!-- 控制区自行处理展开与多选，阻止整行再次切换。 -->
-              <div class="transfer-history-desktop-group-controls" @click.stop>
-                <VBtn
-                  :aria-label="isGroupOpen(item) ? t('setting.about.collapse') : t('setting.about.expand')"
-                  :icon="isGroupOpen(item) ? '$expand' : '$next'"
-                  size="small"
-                  variant="text"
-                  @click="toggleGroup(item)"
-                />
-                <VCheckbox
-                  :aria-label="t('transferHistory.desktop.selectRecord', { title: getHistoryGroupLabel(item.items) })"
-                  density="compact"
-                  hide-details
-                  :model-value="selectedCountsGroupedByKey[item.value] == item.items.length"
-                  :indeterminate="
-                    selectedCountsGroupedByKey[item.value] > 0 &&
-                    selectedCountsGroupedByKey[item.value] < item.items.length
-                  "
-                  @update:modelValue="checked => toggleGroupSelection(checked, item.items)"
-                />
-              </div>
-
-              <div class="transfer-history-album-summary__cover">
-                <VImg
-                  v-if="getHistoryGroupPosterUrl(item.items)"
-                  :src="getHistoryGroupPosterUrl(item.items)"
-                  :alt="getHistoryGroupLabel(item.items)"
-                  cover
-                >
-                  <template #error>
-                    <VIcon icon="mdi-album" size="22" color="medium-emphasis" />
-                  </template>
-                </VImg>
-                <VIcon v-else icon="mdi-album" size="22" color="medium-emphasis" />
-              </div>
-
-              <div class="transfer-history-album-summary__identity">
-                <div class="transfer-history-album-summary__title-line">
-                  <strong>{{ getHistoryGroupSummary(item.items)?.label }}</strong>
-                  <VChip size="x-small" variant="tonal" color="primary" class="num">
-                    {{
-                      t('transferHistory.desktop.pageTracks', {
-                        count: getHistoryGroupSummary(item.items)?.trackCount || 0,
-                      })
-                    }}
-                  </VChip>
-                </div>
-                <div class="transfer-history-album-summary__meta">
-                  <span v-if="getHistoryGroupSummary(item.items)?.artist">
-                    <VIcon icon="mdi-account-music-outline" size="14" />
-                    {{ getHistoryGroupSummary(item.items)?.artist }}
-                  </span>
-                  <span v-if="getHistoryGroupSummary(item.items)?.category">
-                    {{ getHistoryGroupSummary(item.items)?.category }}
-                  </span>
-                </div>
-              </div>
-
-              <div class="transfer-history-album-summary__path" :title="getHistoryGroupSummary(item.items)?.albumPath">
-                <VIcon icon="mdi-folder-music-outline" size="17" color="medium-emphasis" />
-                <VChip size="x-small" variant="tonal" label>
-                  {{ getHistoryStorageName(getHistoryGroupSummary(item.items)?.storage) }}
-                </VChip>
-                <span>{{ getHistoryGroupSummary(item.items)?.albumPath }}</span>
-              </div>
-
-              <div class="transfer-history-album-summary__facts num">
-                <VChip
-                  v-if="getHistoryGroupSummary(item.items)?.mode"
-                  size="x-small"
-                  variant="outlined"
-                  color="primary"
-                >
-                  {{ getHistoryGroupSummary(item.items)?.mode }}
-                </VChip>
-                <span v-if="getHistoryGroupSummary(item.items)?.size" class="transfer-history-album-summary__fact">
-                  <VIcon icon="mdi-database-outline" size="15" />
-                  {{ formatFileSize(getHistoryGroupSummary(item.items)?.size || 0) }}
-                </span>
-                <span
-                  v-if="getHistoryGroupSummary(item.items)?.date"
-                  :title="getHistoryGroupSummary(item.items)?.date"
-                  class="transfer-history-album-summary__fact"
-                >
-                  <VIcon icon="mdi-clock-outline" size="15" />
-                  {{ getDesktopRelativeTime(getHistoryGroupSummary(item.items)?.date) }}
-                </span>
-                <VChip size="x-small" color="success" variant="tonal">
-                  {{ t('transferHistory.status.success') }} {{ getHistoryGroupSummary(item.items)?.successCount || 0 }}
-                </VChip>
-                <VChip
-                  v-if="getHistoryGroupSummary(item.items)?.failedCount"
-                  size="x-small"
-                  color="error"
-                  variant="tonal"
-                >
-                  {{ t('transferHistory.status.failed') }} {{ getHistoryGroupSummary(item.items)?.failedCount }}
-                </VChip>
-              </div>
-            </div>
-          </td>
-        </tr>
-        <tr v-else class="transfer-history-desktop-group-row">
+        <tr class="transfer-history-desktop-group-row">
           <td :colspan="columns.length" @click="toggleGroup(item)">
             <div class="transfer-history-desktop-group-summary">
               <!-- 控制区自行处理展开与多选，阻止整行再次切换。 -->
@@ -2633,7 +2380,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
                   @update:modelValue="checked => toggleGroupSelection(checked, item.items)"
                 />
               </div>
-              <div class="transfer-history-album-summary__cover">
+              <div class="transfer-history-desktop-group-cover">
                 <VImg
                   v-if="getHistoryGroupPosterUrl(item.items)"
                   :src="getHistoryGroupPosterUrl(item.items)"
@@ -3297,8 +3044,7 @@ html[data-theme='glass'] .transfer-history-desktop-page {
   background: transparent !important;
 }
 .transfer-history-desktop-record,
-.transfer-history-desktop-group-summary,
-.transfer-history-desktop-page .transfer-history-album-summary {
+.transfer-history-desktop-group-summary {
   border: 0;
   border-block-end: 1px solid var(--mp-list-row-divider);
   border-radius: 0;
@@ -3306,8 +3052,7 @@ html[data-theme='glass'] .transfer-history-desktop-page {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
-.transfer-history-desktop-group-summary,
-.transfer-history-desktop-page .transfer-history-album-summary {
+.transfer-history-desktop-group-summary {
   background: var(--mp-list-group-bg);
 }
 .transfer-history-desktop-record {
@@ -3327,8 +3072,7 @@ html[data-theme='glass'] .transfer-history-desktop-page {
   padding-inline-start: 40px;
 }
 .transfer-history-desktop-record:hover,
-.transfer-history-desktop-group-summary:hover,
-.transfer-history-desktop-page .transfer-history-album-summary:hover {
+.transfer-history-desktop-group-summary:hover {
   background: var(--mp-list-row-hover);
   box-shadow: none;
 }
@@ -3560,17 +3304,7 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desk
   }
 }
 
-.transfer-history-album-summary {
-  display: grid;
-  grid-template-columns: 80px 46px minmax(10rem, 1fr) minmax(10rem, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  min-block-size: 68px;
-  padding: 12px;
-  transition: background-color 160ms ease;
-}
-
-// 所有桌面分组共享固定控制列，避免专辑与影视分组的左侧位置不同。
+// 桌面分组使用固定控制列，保持左侧位置一致。
 .transfer-history-desktop-group-controls {
   display: grid;
   grid-template-columns: 32px 40px;
@@ -3583,7 +3317,7 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desk
   min-block-size: auto;
 }
 
-.transfer-history-album-summary__cover {
+.transfer-history-desktop-group-cover {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3595,90 +3329,10 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desk
   background: rgba(var(--v-theme-on-surface), 0.07);
 }
 
-.transfer-history-album-summary__cover .v-img,
-.transfer-history-album-summary__cover .v-img__img {
+.transfer-history-desktop-group-cover .v-img,
+.transfer-history-desktop-group-cover .v-img__img {
   inline-size: 100%;
   block-size: 100%;
-}
-
-.transfer-history-album-summary__identity,
-.transfer-history-album-summary__path {
-  min-inline-size: 0;
-}
-
-.transfer-history-album-summary__title-line,
-.transfer-history-album-summary__meta,
-.transfer-history-album-summary__path,
-.transfer-history-album-summary__facts,
-.transfer-history-album-summary__fact {
-  display: flex;
-  align-items: center;
-}
-
-.transfer-history-album-summary__title-line {
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-
-.transfer-history-album-summary__title-line strong {
-  overflow: hidden;
-  color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
-  font-size: 0.95rem;
-  font-weight: 650;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.transfer-history-album-summary__meta {
-  gap: 0.65rem;
-  margin-block-start: 0.2rem;
-  overflow: hidden;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.transfer-history-album-summary__meta span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.transfer-history-album-summary__path {
-  gap: 0.4rem;
-  overflow: hidden;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  font-size: 0.75rem;
-}
-
-.transfer-history-album-summary__path > span:last-child {
-  min-inline-size: 0;
-  overflow-wrap: anywhere;
-  white-space: normal;
-}
-
-.transfer-history-album-summary__facts {
-  justify-content: flex-end;
-  gap: 0.55rem;
-  white-space: nowrap;
-}
-
-.transfer-history-album-summary__fact {
-  gap: 0.25rem;
-  color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
-  font-size: 0.75rem;
-}
-
-@media (max-width: 1280px) {
-  .transfer-history-album-summary {
-    grid-template-columns: 80px 46px minmax(12rem, 1fr) auto;
-  }
-
-  .transfer-history-album-summary__path {
-    display: none;
-  }
 }
 
 .transfer-history-desktop-media-cell {

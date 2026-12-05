@@ -1,10 +1,10 @@
 <script lang="ts" setup>
 import api from '@/api'
-import type { FileItem, ManualScrapeOptions, MediaDataSource, MediaInfo, MusicEntityType } from '@/api/types'
+import type { FileItem, ManualScrapeOptions, MediaDataSource, MediaInfo } from '@/api/types'
 import { useGlobalSettingsStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
 import MediaIdSelector from '../misc/MediaIdSelector.vue'
-import { isMusicMediaSource, isValidMediaSourceId } from '@/utils/mediaId'
+import { isValidMediaSourceId } from '@/utils/mediaId'
 import { useMediaSources } from '@/composables/useMediaSources'
 
 interface ScrapeEpisodeGroup {
@@ -46,12 +46,8 @@ const globalSettingsStore = useGlobalSettingsStore()
 const mediaType = ref('')
 const mediaSource = ref<MediaDataSource>(getDefaultMediaSource())
 const mediaId = ref<string | null>(null)
-const musicType = ref<Exclude<MusicEntityType, 'artist'>>('recording')
 const mediaSelectorDialog = ref(false)
-const isMusicSelection = computed(() => mediaType.value === '音乐' || isMusicMediaSource(mediaSource.value))
 const canSelectEpisodeGroup = computed(() => mediaType.value === '电视剧' && mediaSource.value === 'themoviedb')
-// 四个可见输入项时每行放置两个字段。
-const hasFourInputFields = computed(() => isMusicSelection.value || canSelectEpisodeGroup.value)
 const episodeGroup = ref<string | null>(null)
 const episodeGroups = ref<ScrapeEpisodeGroup[]>([])
 const episodeGroupLoading = ref(false)
@@ -121,13 +117,6 @@ onBeforeUnmount(() => {
   episodeGroupRequestId += 1
 })
 
-const mediaSearchHint = computed(() => {
-  if (props.items.length !== 1) return ''
-  const path = props.items[0]?.path || ''
-  const name = path.split(/[\\/]/).filter(Boolean).at(-1) || ''
-  return props.items[0]?.type === 'dir' ? name : name.replace(/\.[^.]+$/, '')
-})
-
 const dialogVisible = computed({
   get: () => props.modelValue,
   set: value => emit('update:modelValue', value),
@@ -146,9 +135,6 @@ const mediaIdLabel = computed(() => {
     douban: t('dialog.reorganize.doubanId'),
     bangumi: t('dialog.reorganize.bangumiId'),
     anilist: t('dialog.reorganize.anilistId'),
-    musicbrainz: 'MusicBrainz ID',
-    theaudiodb: 'TheAudioDB ID',
-    doubanmusic: t('dialog.reorganize.doubanId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
@@ -169,7 +155,6 @@ function resolveMediaType(type?: string) {
   const normalizedType = type?.trim().toLowerCase()
   if (['电影', 'movie'].includes(normalizedType ?? '')) return '电影'
   if (['电视剧', 'tv', 'series'].includes(normalizedType ?? '')) return '电视剧'
-  if (['音乐', 'music'].includes(normalizedType ?? '')) return '音乐'
   return undefined
 }
 
@@ -179,11 +164,8 @@ function validateMediaId(value?: string | null) {
 }
 
 // 选择搜索结果后同步媒体类型，减少手动填写出错。
-function handleMediaSelected(item: Pick<MediaInfo, 'type' | 'music_type'>) {
+function handleMediaSelected(item: Pick<MediaInfo, 'type'>) {
   mediaType.value = resolveMediaType(item.type) ?? mediaType.value
-  if (item.music_type === 'recording' || item.music_type === 'album') {
-    musicType.value = item.music_type
-  }
 }
 
 // 关闭弹窗并通知共享弹窗 Host 回收当前实例。
@@ -201,7 +183,6 @@ function submitScrape() {
     type_name: mediaType.value || undefined,
   }
   if (episodeGroup.value) options.episode_group = episodeGroup.value
-  if (isMusicSelection.value) options.music_type = musicType.value
   emit('scrape', options)
 }
 
@@ -209,12 +190,6 @@ function submitScrape() {
 watch(mediaSource, () => {
   mediaId.value = null
   mediaSelectorDialog.value = false
-  if (isMusicMediaSource(mediaSource.value)) mediaType.value = '音乐'
-  else musicType.value = 'recording'
-})
-
-watch(mediaType, type => {
-  if (type === '音乐' && !isMusicMediaSource(mediaSource.value)) mediaSource.value = 'musicbrainz'
 })
 </script>
 
@@ -240,7 +215,6 @@ watch(mediaType, type => {
                 { title: t('dialog.reorganize.auto'), value: '' },
                 { title: t('dialog.reorganize.movie'), value: '电影' },
                 { title: t('dialog.reorganize.tv'), value: '电视剧' },
-                { title: t('mediaType.music'), value: '音乐' },
               ]"
               :hint="t('dialog.reorganize.mediaTypeHint')"
               persistent-hint
@@ -257,18 +231,7 @@ watch(mediaType, type => {
               prepend-inner-icon="mdi-database-search"
             />
           </VCol>
-          <VCol v-if="isMusicSelection" cols="12" md="6">
-            <VSelect
-              v-model="musicType"
-              :label="t('dialog.reorganize.musicEntity')"
-              :items="[
-                { title: t('music.entityRecording'), value: 'recording' },
-                { title: t('music.entityAlbum'), value: 'album' },
-              ]"
-              prepend-inner-icon="mdi-music-box-multiple"
-            />
-          </VCol>
-          <VCol cols="12" :md="hasFourInputFields ? 6 : 12">
+          <VCol cols="12" :md="canSelectEpisodeGroup ? 6 : 12">
             <VTextField
               v-model="mediaId"
               :disabled="mediaType === ''"
@@ -320,8 +283,6 @@ watch(mediaType, type => {
       <MediaIdSelector
         v-model="mediaId"
         :type="mediaSource"
-        :music-types="isMusicSelection ? [musicType] : undefined"
-        :initial-keyword="isMusicSelection ? mediaSearchHint : undefined"
         @close="mediaSelectorDialog = false"
         @select="handleMediaSelected"
       />

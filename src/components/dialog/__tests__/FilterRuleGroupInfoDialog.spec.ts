@@ -36,24 +36,4 @@ describe('FilterRuleGroupInfoDialog', () => {
       [expect.objectContaining({ rule_string: '!720P & !BLU & RULE1 > 4K & HDR' }), '前置过滤'],
     ])
   })
-
-  it('offers music as a rule group media type', async () => {
-    const user = userEvent.setup()
-    await renderWithProviders(FilterRuleGroupInfoDialog, {
-      props: {
-        modelValue: true,
-        group: { name: '音乐规则', rule_string: 'FLAC', media_type: '', category: '' },
-        groups: [],
-        categories: {},
-        custom_rules: [],
-      },
-      global: {
-        stubs: { VDialogCloseBtn: true },
-      },
-    })
-
-    await user.click(screen.getByRole('textbox', { name: '媒体类型' }))
-
-    expect(await screen.findByRole('option', { name: '音乐' })).toBeVisible()
-  })
 })

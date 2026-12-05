@@ -24,7 +24,6 @@ const MEDIA_SERVER_TYPE_LABELS: Record<string, string> = {
   trimemedia: '飞牛影视',
   ugreen: '绿联影视',
   mediavault: 'MediaVault',
-  navidrome: 'Navidrome',
 }
 
 // 定义输入
@@ -73,11 +72,6 @@ const infoItems = ref([
     title: t('mediaType.tv'),
     amount: '0',
   },
-  {
-    avatar: 'mdi-music-box-multiple',
-    title: t('mediaType.music'),
-    amount: '0',
-  },
 ])
 
 /** 打开共享媒体服务器配置弹窗。 */
@@ -115,7 +109,7 @@ const getIcon = computed(() => {
     case 'mediavault':
       return getLogoUrl('mediavault')
     default:
-      // Navidrome 等未内置图标的服务器统一回退到通用媒体服务器图标
+      // 未内置图标的服务器统一回退到通用媒体服务器图标
       return getLogoUrl('mediaserver')
   }
 })
@@ -145,11 +139,6 @@ async function loadMediaStatistic() {
           avatar: 'mdi-television-box',
           title: t('mediaType.tv'),
           amount: res.tv_count.toLocaleString(),
-        },
-        {
-          avatar: 'mdi-music-box-multiple',
-          title: t('mediaType.music'),
-          amount: (res.music_count || 0).toLocaleString(),
         },
       ]
     }
@@ -206,7 +195,7 @@ onMounted(() => {
     <div class="mp-setting-card__dock">
       <div
         v-if="isRegisteredMediaServer && mediaserver.enabled"
-        class="mp-setting-card__stats mp-setting-card__stats--grid-3"
+        class="mp-setting-card__stats mp-setting-card__stats--grid-2"
       >
         <span
           v-for="item in infoItems"

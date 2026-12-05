@@ -14,7 +14,7 @@ export interface MediaStatusResult {
   legacyFailures?: { exists?: string; subscribe?: string }
 }
 
-/** 单批状态查询复用既有媒体身份、标题回退与音乐实体隔离字段。 */
+/** 单批状态查询复用既有媒体身份与标题回退字段。 */
 interface MediaStatusQuery {
   media_source?: string
   media_id?: string
@@ -22,7 +22,6 @@ interface MediaStatusQuery {
   year?: string
   mtype?: string
   season?: number
-  music_type?: string
 }
 
 /** 等待与同一帧其他可见卡片合并的查询。 */
@@ -53,12 +52,10 @@ function getLegacySubscriptions() {
 async function loadLegacyStatus(query: MediaStatusQuery): Promise<MediaStatusResult> {
   const { mtype, ...identity } = query
   const [exists, subscribe] = await Promise.allSettled([
-    mtype === '音乐'
-      ? undefined
-      : api.get<{ item?: { id?: string; server?: string } }>('mediaserver/exists', {
-          params: { ...identity, mtype },
-          feedback: 'silent',
-        }),
+    api.get<{ item?: { id?: string; server?: string } }>('mediaserver/exists', {
+      params: { ...identity, mtype },
+      feedback: 'silent',
+    }),
     query.media_source && query.media_id
       ? api
           .get<Subscribe>(`subscribe/media/${encodeURIComponent(query.media_id)}`, {
@@ -150,7 +147,6 @@ export function getMediaStatus(media: MediaInfo): Promise<MediaStatusResult> {
     year: media.year?.toString(),
     mtype: media.type,
     season: media.season,
-    ...(media.type === '音乐' ? { music_type: media.music_type ?? 'recording' } : {}),
   }
   return getSharedData(
     `media-status:${JSON.stringify(query)}`,

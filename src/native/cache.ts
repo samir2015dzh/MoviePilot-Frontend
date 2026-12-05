@@ -45,8 +45,6 @@ const endpoints = new Map<string, Record<string, string>>([
   ['recommend/bangumi_calendar', standard],
   ['anilist/trending', anilist],
   ['anilist/popular-this-season', anilist],
-  ['recommend/music_weekly', standard],
-  ['recommend/music_douban', standard],
   ['recommend/tmdb_movies', tmdb],
   ['recommend/tmdb_tvs', tmdb],
   ['recommend/douban_movie_hot', standard],

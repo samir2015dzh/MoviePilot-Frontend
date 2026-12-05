@@ -9,7 +9,7 @@ describe('image URL helpers', () => {
   })
 
   it('keeps ordinary remote images direct until global caching is enabled', () => {
-    const image = 'https://images.example.com/album cover.jpg'
+    const image = 'https://images.example.com/poster cover.jpg'
 
     expect(getDisplayImageUrl(image, false)).toBe(image)
     expect(getDisplayImageUrl(image, true)).toContain(`system/cache/image?url=${encodeURIComponent(image)}`)

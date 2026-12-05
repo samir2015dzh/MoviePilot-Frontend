@@ -12,7 +12,7 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { refreshSubscriptionMetadata, refreshSubscriptions, searchAllSubscriptions } from '@/api/subscription'
 import { useToast } from 'vue-toastification'
 
-import { getSubscribeMovieTabs, getSubscribeMusicTabs, getSubscribeTvTabs } from '@/router/i18n-menu'
+import { getSubscribeMovieTabs, getSubscribeTvTabs } from '@/router/i18n-menu'
 
 // 国际化
 const { t } = useI18n()
@@ -56,7 +56,6 @@ const subscribeTabs = computed(() => {
   if (subType === '电影') {
     return getSubscribeMovieTabs(t)
   }
-  if (subType === '音乐') return getSubscribeMusicTabs(t)
   return getSubscribeTvTabs(t)
 })
 
@@ -157,14 +156,6 @@ const filterOptions = computed<SubscribeFilterOption[]>(() => {
     icon: 'mdi-filter-multiple-outline',
   }
 
-  if (subType === '音乐') {
-    return [
-      allOption,
-      { value: 'pending', label: t('subscribe.pending'), icon: 'mdi-help-circle', color: 'secondary' },
-      { value: 'paused', label: t('subscribe.paused'), icon: 'mdi-pause-circle', color: 'error' },
-    ]
-  }
-
   const baseOptions = [
     allOption,
     { value: 'best_version', label: t('subscribe.bestVersion'), icon: 'mdi-refresh', color: 'warning' },
@@ -258,7 +249,6 @@ const showShareStatisticsAction = computed(() => activeTab.value === 'share' && 
 const showSubscriptionMaintenanceAction = computed(() => activeTab.value === 'mysub' && canSubscribe.value)
 const subscribeRoutePath = computed(() => {
   if (subType === '电影') return '/subscribe/movie'
-  if (subType === '音乐') return '/subscribe/music'
   return '/subscribe/tv'
 })
 

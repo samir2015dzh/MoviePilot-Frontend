@@ -86,7 +86,7 @@ function createFieldCatalog(label = '媒体类型'): ClassificationFieldCatalog 
         group: '通用',
         value_type: 'enum',
         operators: ['equals'],
-        media_types: ['电影', '电视剧', '音乐'],
+        media_types: ['电影', '电视剧'],
         options: [{ value: '电影', label: '电影' }],
         allow_custom_values: false,
         source_support: { themoviedb: 'native' },

@@ -7,12 +7,7 @@ import { clearMediaPosterPresentationCache, wasMediaPosterRevealed } from '@/uti
 import { fireEvent, waitFor } from '@testing-library/vue'
 import { createMediaInfo } from '@tests/support/factories/media'
 import { mediaExistsHandler } from '@tests/support/msw/handlers/media'
-import {
-  createSubscribeHandler,
-  defaultSubscribeConfigHandler,
-  querySubscribeByMediaHandler,
-  subscribeListHandler,
-} from '@tests/support/msw/handlers/subscribe'
+import { querySubscribeByMediaHandler, subscribeListHandler } from '@tests/support/msw/handlers/subscribe'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { HttpResponse, http } from 'msw'
@@ -38,11 +33,8 @@ vi.mock('@/router', () => ({
 }))
 
 const API_BASE_URL = 'http://localhost/api/v1/'
-const musicBrainzRecordingId = '977e6978-139d-425c-bb98-6b0c62d1e45e'
-const secondMusicBrainzRecordingId = 'be9d9b1b-8c1d-4dbe-85a5-4176dd8e7b6c'
 const movieSiteListUrl = new URL('site/media/movie', API_BASE_URL).href
 const tvSiteListUrl = new URL('site/media/tv', API_BASE_URL).href
-const musicSiteListUrl = new URL('site/media/music', API_BASE_URL).href
 const selectedSitesUrl = new URL('system/setting/public/IndexerSites', API_BASE_URL).href
 
 let intersectionObservers: IntersectionObserverMock[] = []
@@ -218,11 +210,10 @@ function getStatusObservers() {
 function installSearchHandlers(
   sites: Record<string, unknown>[],
   selected: number[],
-  mediaType: 'movie' | 'music' | 'tv' = 'movie',
+  mediaType: 'movie' | 'tv' = 'movie',
 ) {
   const siteListUrl = {
     movie: movieSiteListUrl,
-    music: musicSiteListUrl,
     tv: tvSiteListUrl,
   }[mediaType]
   server.use(
@@ -650,127 +641,6 @@ describe('MediaCard', () => {
     await fireEvent.click(getCard(container))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledWith({ path, query }))
-  })
-
-  it('opens music detail and skips media-library existence checks', async () => {
-    const media = createMediaInfo({
-      artist: '周杰伦',
-      media_id: musicBrainzRecordingId,
-      media_source: 'musicbrainz',
-      title: '晴天',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    const existsRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler(musicBrainzRecordingId, {}, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: {} }, success: true }, 200, existsRequest),
-    )
-
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await waitFor(() => expect(subscribeRequest).toHaveBeenCalledOnce())
-    expect((subscribeRequest.mock.calls[0][0] as URL).searchParams.get('music_type')).toBe('recording')
-    expect(existsRequest).not.toHaveBeenCalled()
-
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getCard(container)).toHaveClass('app-hover-lift-card--hovering'))
-    await fireEvent.click(getCard(container))
-
-    await waitFor(() =>
-      expect(mocks.routerPush).toHaveBeenCalledWith({
-        path: '/music/detail',
-        query: {
-          media_source: 'musicbrainz',
-          media_id: musicBrainzRecordingId,
-          title: '晴天',
-        },
-      }),
-    )
-  })
-
-  it.each([
-    ['TheAudioDB', 'theaudiodb', 'album-2109619', 'Parachutes'],
-    ['豆瓣音乐', 'doubanmusic', '1401853', '范特西'],
-  ] as const)(
-    'keeps %s identity for explore-card detail, subscribe, and resource actions',
-    async (_label, source, mediaId, title) => {
-      const media = createMediaInfo({
-        artist: 'Artist',
-        media_id: mediaId,
-        media_source: source,
-        music_type: 'album',
-        poster_path: undefined,
-        title,
-        tmdb_id: undefined,
-        total_tracks: 10,
-        type: '音乐',
-      })
-      const subscribeRequest = vi.fn<(url: URL) => void>()
-      const created = vi.fn<(payload: Record<string, unknown>) => void>()
-      server.use(
-        querySubscribeByMediaHandler(mediaId, {}, 200, subscribeRequest),
-        createSubscribeHandler({ data: { id: 101 }, success: true }, 200, created),
-        defaultSubscribeConfigHandler('音乐', { show_edit_dialog: false }),
-      )
-      installSearchHandlers([], [21], 'music')
-
-      const { container } = await renderCard(media)
-      getStatusObservers()[0]?.trigger()
-      await waitFor(() => expect(subscribeRequest).toHaveBeenCalledOnce())
-      expect(subscribeRequest.mock.calls[0][0].searchParams.get('music_type')).toBe('album')
-
-      await fireEvent.mouseEnter(getHoverArea(container))
-      await waitFor(() => expect(getCard(container)).toHaveClass('app-hover-lift-card--hovering'))
-      await fireEvent.click(getCard(container))
-      await waitFor(() =>
-        expect(mocks.routerPush).toHaveBeenCalledWith({
-          path: '/music/album',
-          query: { media_id: mediaId, media_source: source, title },
-        }),
-      )
-
-      await fireEvent.click(getActionButtons(container).at(-1) as HTMLButtonElement)
-      await waitFor(() => expect(created).toHaveBeenCalledOnce())
-      expect(created.mock.calls[0][0]).toMatchObject({
-        media_id: mediaId,
-        media_source: source,
-        music_type: 'album',
-        name: title,
-        type: '音乐',
-      })
-
-      await fireEvent.click(await getSearchButton(container))
-      await waitFor(() =>
-        expect(mocks.routerPush).toHaveBeenCalledWith({
-          path: '/resource',
-          query: expect.objectContaining({
-            media_id: mediaId,
-            media_source: source,
-            music_type: 'album',
-            sites: '21',
-            type: '音乐',
-          }),
-        }),
-      )
-    },
-  )
-
-  it('uses an album placeholder instead of the movie fallback image for music without a cover', async () => {
-    const media = createMediaInfo({
-      media_id: secondMusicBrainzRecordingId,
-      media_source: 'musicbrainz',
-      poster_path: undefined,
-      title: '无封面歌曲',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-
-    const { container } = await renderCard(media)
-
-    expect(container.querySelector('.media-card-placeholder .v-icon')).not.toBeNull()
-    expect(container.querySelector('img[src*="no-image"]')).toBeNull()
   })
 
   it('routes directly to resource search when no active sites are available', async () => {
@@ -1232,7 +1102,6 @@ describe('MediaCard', () => {
     const media = reactive(
       createMediaInfo({
         poster_path: '/original/movie-cover.jpg',
-        cover_url: 'https://example.com/music-cover.jpg',
         tmdb_id: 9563,
         type: '电影',
       }),
@@ -1247,10 +1116,10 @@ describe('MediaCard', () => {
     movieRequest.reveal()
     await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
 
-    media.type = '音乐'
-    await waitFor(() => expect(requests.some(request => request.src.includes('music-cover.jpg'))).toBe(true))
-    const musicRequest = requests.find(request => request.src.includes('music-cover.jpg'))!
-    expect(musicRequest.src).not.toBe(movieRequest.src)
+    media.poster_path = '/original/second-cover.jpg'
+    await waitFor(() => expect(requests.some(request => request.src.includes('second-cover.jpg'))).toBe(true))
+    const secondRequest = requests.find(request => request.src.includes('second-cover.jpg'))!
+    expect(secondRequest.src).not.toBe(movieRequest.src)
     expect(getCard(container)).not.toHaveClass('media-card--image-loaded')
     expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     movieRequest.load()
@@ -1259,28 +1128,10 @@ describe('MediaCard', () => {
     expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     expect(container.querySelector('.media-card-placeholder')).toBeNull()
 
-    musicRequest.load()
+    secondRequest.load()
     await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
     expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
-    musicRequest.reveal()
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
-  })
-
-  it('excludes music cards from the renderer after the cover finishes revealing', async () => {
-    const requests: ControlledImageRequest[] = []
-    const { container } = await renderWithProviders(MediaCard, {
-      props: {
-        media: createMediaInfo({ cover_url: 'https://example.com/cover.jpg', poster_path: undefined, type: '音乐' }),
-        width: '9rem',
-      },
-      initialState: { user: { superUser: true } },
-      global: { stubs: { VImg: createControlledImageStub(requests) } },
-    })
-
-    expect(requests).toHaveLength(1)
-    requests[0].load()
-    requests[0].reveal()
-
+    secondRequest.reveal()
     await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
   })
 
@@ -1327,34 +1178,6 @@ describe('MediaCard', () => {
       }),
       'mdi-alpha-a-circle',
       '#02a9ff',
-    ],
-    [
-      'TheAudioDB',
-      createMediaInfo({
-        cover_url: 'https://example.com/theaudiodb.jpg',
-        media_id: 'album-2109619',
-        music_type: 'album',
-        poster_path: undefined,
-        media_source: 'theaudiodb',
-        tmdb_id: undefined,
-        type: '音乐',
-      }),
-      'mdi-music-box-multiple',
-      '#35a7a0',
-    ],
-    [
-      '豆瓣音乐',
-      createMediaInfo({
-        cover_url: 'https://example.com/doubanmusic.jpg',
-        media_id: '1401853',
-        music_type: 'album',
-        poster_path: undefined,
-        media_source: 'doubanmusic',
-        tmdb_id: undefined,
-        type: '音乐',
-      }),
-      'mdi-music-circle',
-      '#00b51d',
     ],
   ])('renders the %s source badge after the cover loads', async (_label, media, icon, color) => {
     const VImgStub = defineComponent({

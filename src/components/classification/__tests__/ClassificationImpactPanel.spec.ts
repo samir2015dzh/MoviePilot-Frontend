@@ -45,11 +45,11 @@ function createAnalysis(overrides: Partial<ClassificationImpactAnalysis> = {}): 
     became_fallback_count: 1,
     partial_count: 2,
     degraded_count: 1,
-    previous_categories: { 'movie.scifi': 70, 'music.lossless': 30 },
-    candidate_categories: { 'movie.china': 1, 'movie.scifi': 69, 'music.lossless': 30 },
+    previous_categories: { 'movie.scifi': 70, 'tv.documentary': 30 },
+    candidate_categories: { 'movie.china': 1, 'movie.scifi': 69, 'tv.documentary': 30 },
     groups: [
       { media_type: '电影', media_source: 'themoviedb', sampled: 70, changed: 2, degraded: 1 },
-      { media_type: '音乐', media_source: 'musicbrainz', sampled: 30, changed: 1, degraded: 0 },
+      { media_type: '电视剧', media_source: 'douban', sampled: 30, changed: 1, degraded: 0 },
     ],
     changes: [
       {
@@ -80,17 +80,17 @@ async function renderPanel(
         { id: 'movie.scifi', media_type: '电影', name: '科幻电影', path: ['电影', '科幻'], enabled: true, labels: [] },
         { id: 'movie.china', media_type: '电影', name: '华语电影', path: ['电影', '华语'], enabled: true, labels: [] },
         {
-          id: 'music.lossless',
-          media_type: '音乐',
-          name: '无损音乐',
-          path: ['音乐', '专辑', '无损'],
+          id: 'tv.documentary',
+          media_type: '电视剧',
+          name: '纪录剧集',
+          path: ['电视剧', '纪录'],
           enabled: true,
           labels: [],
         },
       ],
       sources: [
         { name: 'The Movie Database', media_source: 'themoviedb', media_types: ['电影', '电视剧'] },
-        { name: 'MusicBrainz', media_source: 'musicbrainz', media_types: ['音乐'] },
+        { name: '豆瓣', media_source: 'douban', media_types: ['电影', '电视剧'] },
       ],
       analysis: overrides.analysis ?? null,
       loading: overrides.loading ?? false,
@@ -172,7 +172,7 @@ describe('ClassificationImpactPanel', () => {
     expect(screen.getByRole('note')).toHaveTextContent('未展示的记录不能据此判断是否发生变化')
     expect(screen.getByLabelText('当前规则分类计数')).toHaveTextContent('科幻电影 · 路径：电影 / 科幻70')
     expect(screen.getByLabelText('待发布规则分类计数')).toHaveTextContent('华语电影 · 路径：电影 / 华语1')
-    expect(screen.getByLabelText('待发布规则分类计数')).toHaveTextContent('无损音乐 · 路径：音乐 / 专辑 / 无损30')
+    expect(screen.getByLabelText('待发布规则分类计数')).toHaveTextContent('纪录剧集 · 路径：电视剧 / 纪录30')
   })
 
   it('按媒体类型和来源展示分组，并完整呈现有限变化示例的前后结果', async () => {
@@ -181,7 +181,7 @@ describe('ClassificationImpactPanel', () => {
     const groupTable = screen.getByRole('region', { name: '媒体类型与来源影响分组表' })
     expect(groupTable).toHaveAttribute('tabindex', '0')
     expect(within(groupTable).getByRole('row', { name: '电影 The Movie Database 70 2 1' })).toBeInTheDocument()
-    expect(within(groupTable).getByRole('row', { name: '音乐 MusicBrainz 30 1 0' })).toBeInTheDocument()
+    expect(within(groupTable).getByRole('row', { name: '电视剧 豆瓣 30 1 0' })).toBeInTheDocument()
 
     expect(screen.getByText('返回 1 条，共检测到 3 条变化')).toBeInTheDocument()
     const example = screen.getByRole('article', { name: '变化示例 1：流浪地球' })

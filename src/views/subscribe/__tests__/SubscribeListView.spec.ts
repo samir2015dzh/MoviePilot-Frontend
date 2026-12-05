@@ -301,17 +301,6 @@ function tv(id: number, name: string, overrides: Partial<Subscribe> = {}) {
   return createSubscribe({ id, name, type: '电视剧', username: 'tester', ...overrides })
 }
 
-function album(id: number, name: string, overrides: Partial<Subscribe> = {}) {
-  return createSubscribe({
-    id,
-    name,
-    music_type: 'album',
-    type: '音乐',
-    username: 'tester',
-    ...overrides,
-  })
-}
-
 function executionBatch(overrides: Partial<SubscriptionBatchStatus> = {}): SubscriptionBatchStatus {
   return {
     batch_id: 'batch-1',
@@ -1016,7 +1005,13 @@ describe('SubscribeListView loading and filtering', () => {
         createSubscribe({ id: 35, name: 'Best paused', best_version: 1, state: 'S', type }),
         createSubscribe({ id: 36, name: 'Best pending', best_version: 1, state: 'P', type }),
         createSubscribe({ id: 37, name: 'Other user', best_version: 1, state: 'S', type, username: 'other' }),
-        createSubscribe({ id: 38, name: 'Other type', best_version: 1, state: 'S', type: '音乐' }),
+        createSubscribe({
+          id: 38,
+          name: 'Other type',
+          best_version: 1,
+          state: 'S',
+          type: type === '电影' ? '电视剧' : '电影',
+        }),
       ]
       const { rerender } = await renderList({ listResponse: subscriptions, statusFilter: 'best_version', type })
 
@@ -1120,21 +1115,6 @@ describe('SubscribeListView loading and filtering', () => {
       expect(displayedNames()).toEqual([...expectedNames])
     },
   )
-
-  it.each([
-    ['completed', 'Completed', { completed_tracks: 11, total_tracks: 11 }],
-    ['subscribing', 'Subscribing', { completed_tracks: 3, total_tracks: 11 }],
-    ['not_started', 'Not started', { completed_tracks: 0, total_tracks: 11 }],
-  ])('derives the %s status for an album from accumulated tracks', async (statusFilter, expectedName, progress) => {
-    await renderList({
-      listResponse: [album(21, expectedName, progress)],
-      statusFilter,
-      type: '音乐',
-    })
-
-    expect(await screen.findByText(expectedName)).toBeInTheDocument()
-    expect(displayedNames()).toEqual([expectedName])
-  })
 
   it('shows the empty state after a successful empty list response', async () => {
     await renderList({ listResponse: [] })

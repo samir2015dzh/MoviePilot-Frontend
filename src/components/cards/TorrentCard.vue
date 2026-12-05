@@ -15,7 +15,6 @@ import {
   getTorrentPromotionKind,
   type TorrentPromotionKind,
 } from '@/utils/torrent'
-import MusicMatchBadge from '@/components/misc/MusicMatchBadge.vue'
 
 const AddDownloadDialog = defineAsyncComponent(() => import('../dialog/AddDownloadDialog.vue'))
 const TorrentMoreSourcesDialog = defineAsyncComponent(() => import('../dialog/TorrentMoreSourcesDialog.vue'))
@@ -26,7 +25,6 @@ const props = defineProps({
   more: Array as PropType<Context[]>,
   width: String,
   height: String,
-  targetMusicType: String,
 })
 const globalSettingsStore = useGlobalSettingsStore()
 
@@ -76,7 +74,7 @@ async function getSiteIcon(site: number | undefined) {
   }
 }
 
-/** 待确认音乐只提交资源本身，已确认资源沿用媒体身份下载。 */
+/** 待确认资源只提交资源本身，已确认资源沿用媒体身份下载。 */
 async function handleAddDownload(item: Context | null = null) {
   if (item && !isNullOrEmptyObject(item)) {
     downloadItem.value = item
@@ -84,7 +82,7 @@ async function handleAddDownload(item: Context | null = null) {
   // 打开下载对话框
   openSharedDialog(
     AddDownloadDialog,
-    buildTorrentDownloadProps(downloadItem.value, props.targetMusicType),
+    buildTorrentDownloadProps(downloadItem.value),
     {
       done: addDownloadSuccess,
       error: addDownloadError,
@@ -167,7 +165,6 @@ watch(
           <span class="text-h6 font-weight-semibold me-2 torrent-heading">
             {{ getTorrentTitle(props.torrent) }}
           </span>
-          <MusicMatchBadge :context="props.torrent" />
           <VChip
             v-if="meta?.season_episode"
             class="chip-season num rounded-sm font-weight-semibold"

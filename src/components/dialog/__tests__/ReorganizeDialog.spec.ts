@@ -3,7 +3,6 @@ import type {
   FileItem,
   ManualTransferPayload,
   ManualTransferPreviewItem,
-  MusicAlbumInfo,
   ManualTransferTargetPathData,
   ManualTransferTargetPathRequest,
   StorageConf,
@@ -335,7 +334,6 @@ function publicSettingHandlers({
 
 /** 挂载整理弹窗并等待初始化请求完成。 */
 async function renderDialog({
-  cueEnabled = true,
   freePathInput = false,
   realTargetPath = false,
   directories = [],
@@ -352,7 +350,6 @@ async function renderDialog({
   targetPathStatus = 200,
   targetStorage,
 }: {
-  cueEnabled?: boolean
   freePathInput?: boolean
   realTargetPath?: boolean
   directories?: TransferDirectoryConf[]
@@ -401,7 +398,6 @@ async function renderDialog({
       globalSettings: {
         data: {
           RECOGNIZE_SOURCE: 'themoviedb',
-          MUSIC_CUE_ENABLE: cueEnabled,
         },
       },
     },
@@ -717,56 +713,20 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     expect(screen.queryByRole('checkbox', { name: '跳过已成功整理记录' })).not.toBeInTheDocument()
   })
 
-  it.each([true, false])('shows the CUE switch only for music and preserves its selection (%s)', async cueEnabled => {
-    const user = userEvent.setup()
-    await renderDialog({
-      cueEnabled,
-      items: [createFileItem({ name: 'Track.flac', path: '/downloads/Album/Track.flac' })],
-    })
-
-    expect(screen.queryByRole('checkbox', { name: '本次识别 CUE' })).not.toBeInTheDocument()
-    await selectOption('类型', 3)
-    const cueSwitch = screen.getByRole('checkbox', { name: '本次识别 CUE' })
-    expect((cueSwitch as HTMLInputElement).checked).toBe(cueEnabled)
-    await user.click(cueSwitch)
-    expect((cueSwitch as HTMLInputElement).checked).toBe(!cueEnabled)
-
-    for (const typeIndex of [0, 1, 2]) {
-      await selectOption('类型', typeIndex)
-      expect(screen.queryByRole('checkbox', { name: '本次识别 CUE' })).not.toBeInTheDocument()
-      await selectOption('类型', 3)
-      expect((screen.getByRole('checkbox', { name: '本次识别 CUE' }) as HTMLInputElement).checked).toBe(!cueEnabled)
-    }
-  })
-
-  it('resets the data source to auto and hides the media id input after switching media type', async () => {
+  it('shows the media id input only after choosing an explicit media type', async () => {
     await renderDialog()
 
     // 类型为自动时隐藏媒体ID输入框
     expect(screen.queryByLabelText('TheMovieDb编号')).not.toBeInTheDocument()
 
-    // 切换到音乐：显示媒体ID输入框，数据源保持自动（音乐由媒体ID标签兜底为 MusicBrainz）
-    await selectOption('类型', 3)
-    await waitFor(() => expect(screen.getByLabelText('MusicBrainz ID')).toBeInTheDocument())
-    expect(screen.getByLabelText<HTMLSelectElement>('数据源')).toHaveDisplayValue('自动')
-
-    // 切回电影：数据源自动回退为自动，媒体ID输入框随类型重新显示
-    await selectOption('类型', 1)
+    // 选择电视剧后按自动数据源显示 TheMovieDb 编号输入框
+    await selectOption('类型', 2)
     await waitFor(() => expect(screen.getByLabelText('TheMovieDb编号')).toBeInTheDocument())
     expect(screen.getByLabelText<HTMLSelectElement>('数据源')).toHaveDisplayValue('自动')
-  })
 
-  it('resets a stale music source back to auto when switching away from music type', async () => {
-    await renderDialog()
-
-    // 先手动选择音乐源（触发类型联动为音乐）
-    await selectOption('数据源', 7)
-    await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>('类型')).toHaveDisplayValue('音乐'))
-
-    // 切回电影后，音乐源不应残留
-    await selectOption('类型', 1)
-    await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>('数据源')).toHaveDisplayValue('自动'))
-    expect(screen.getByLabelText<HTMLSelectElement>('类型')).toHaveDisplayValue('电影')
+    // 切回自动类型后重新隐藏
+    await selectOption('类型', 0)
+    await waitFor(() => expect(screen.queryByLabelText('TheMovieDb编号')).not.toBeInTheDocument())
   })
 
   it('deduplicates selected files and submits nullable automatic target fields in one background request', async () => {
@@ -809,15 +769,15 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
   it('submits legacy history file items without type as one batch', async () => {
     const bodies: unknown[] = []
     const first = createFileItem({
-      extension: 'flac',
-      name: '01 - 我的地盤.flac',
-      path: '/downloads/七里香/01 - 我的地盤.flac',
+      extension: 'mkv',
+      name: 'Show.S01E01.mkv',
+      path: '/downloads/Show/Show.S01E01.mkv',
       type: undefined,
     })
     const second = createFileItem({
-      extension: 'flac',
-      name: '02 - 七里香.flac',
-      path: '/downloads/七里香/02 - 七里香.flac',
+      extension: 'mkv',
+      name: 'Show.S01E02.mkv',
+      path: '/downloads/Show/Show.S01E02.mkv',
       type: undefined,
     })
     server.use(
@@ -1233,13 +1193,13 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
       storages: [{ name: '本机存储', type: 'local' }],
       targetPathMatch: {
         scrape: true,
-        target_path: '/library/music',
+        target_path: '/library/movies',
         target_storage: 'local',
         transfer_type: 'copy',
       },
     })
 
-    expect(await screen.findByText('自动匹配到 本机存储 · /library/music')).toBeInTheDocument()
+    expect(await screen.findByText('自动匹配到 本机存储 · /library/movies')).toBeInTheDocument()
     expect((screen.getByLabelText('刮削元数据') as HTMLInputElement).checked).toBe(true)
     await user.click(screen.getByRole('button', { name: '加入整理队列' }))
 
@@ -1255,10 +1215,10 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     const user = userEvent.setup()
     await renderDialog({
       storages: [{ name: '本机存储', type: 'local' }],
-      targetPathMatch: { scrape: false, target_path: '/library/music', target_storage: 'local' },
+      targetPathMatch: { scrape: false, target_path: '/library/movies', target_storage: 'local' },
     })
 
-    expect(await screen.findByText('自动匹配到 本机存储 · /library/music')).toBeInTheDocument()
+    expect(await screen.findByText('自动匹配到 本机存储 · /library/movies')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '加入整理队列' }))
 
     await waitFor(() =>
@@ -1377,177 +1337,6 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     )
     expect(bodies[1]).not.toHaveProperty('media_id')
     expect(bodies[1]).not.toHaveProperty('media_source')
-  })
-
-  it('submits an explicit music entity namespace for manual transfer', async () => {
-    const bodies: unknown[] = []
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        bodies.push(await request.json())
-        return HttpResponse.json(apiEnvelope(null))
-      }),
-    )
-    const user = userEvent.setup()
-    await renderDialog({
-      items: [createFileItem({ name: '叶惠美', path: '/downloads/叶惠美', type: 'dir' })],
-    })
-
-    await selectOption('类型', 3)
-    await waitFor(() => expect(screen.getByLabelText('MusicBrainz ID')).toBeInTheDocument())
-    expect(screen.getByLabelText<HTMLSelectElement>('音乐实体')).toHaveDisplayValue('专辑')
-    await fireEvent.input(screen.getByLabelText('MusicBrainz ID'), {
-      target: { value: '977e6978-139d-425c-bb98-6b0c62d1e45e' },
-    })
-    await user.click(screen.getByRole('button', { name: '加入整理队列' }))
-
-    await waitFor(() => expect(bodies).toHaveLength(1))
-    expect(bodies[0]).toEqual(
-      expect.objectContaining({
-        media_id: '977e6978-139d-425c-bb98-6b0c62d1e45e',
-        media_source: 'musicbrainz',
-        music_type: 'album',
-        type_name: '音乐',
-      }),
-    )
-  })
-
-  it.each([
-    { cueEnabled: true, background: true },
-    { cueEnabled: false, background: true },
-    { cueEnabled: true, background: false },
-    { cueEnabled: false, background: false },
-  ])(
-    'uses one-task CUE selection for preview and execution ($cueEnabled, $background)',
-    async ({ cueEnabled, background }) => {
-      const bodies: ManualTransferPayload[] = []
-      server.use(
-        http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-          const body = (await request.json()) as ManualTransferPayload
-          bodies.push(body)
-          return HttpResponse.json(body.preview ? previewResponse([]) : apiEnvelope(null))
-        }),
-      )
-      const user = userEvent.setup()
-      await renderDialog({
-        cueEnabled,
-        items: [createFileItem({ name: '专辑', path: '/downloads/专辑', type: 'dir' })],
-      })
-      await selectOption('类型', 3)
-      const cueSwitch = screen.getByRole('checkbox', { name: '本次识别 CUE' })
-      expect((cueSwitch as HTMLInputElement).checked).toBe(cueEnabled)
-      await user.click(cueSwitch)
-      await user.click(screen.getByRole('button', { name: '预览' }))
-      await waitFor(() => expect(bodies).toHaveLength(1))
-      expect(bodies[0]).toEqual(expect.objectContaining({ preview: true, music_cue_enable: !cueEnabled }))
-      await waitFor(() => expect(screen.getByText('整理结果预览')).toBeInTheDocument())
-      await user.click(cueSwitch)
-      await waitFor(() => expect(screen.getByText('整理结果预览')).not.toBeVisible())
-      await user.click(screen.getByRole('button', { name: '预览' }))
-      await waitFor(() => expect(bodies).toHaveLength(2))
-      await user.click(screen.getByRole('button', { name: background ? '加入整理队列' : '立即整理' }))
-      await waitFor(() => expect(bodies).toHaveLength(3))
-      expect(bodies[1]).toEqual(expect.objectContaining({ preview: true, music_cue_enable: cueEnabled }))
-      expect(bodies[2]).toEqual(expect.objectContaining({ music_cue_enable: cueEnabled }))
-      expect(bodies[2].preview).not.toBe(true)
-    },
-  )
-
-  it.each([
-    { modeIndex: 1, mode: 'ignore_duration', background: false },
-    { modeIndex: 2, mode: 'sequential', background: true },
-  ])('keeps music alignment and final directory consistent for preview and execution ($mode)', async options => {
-    const bodies: ManualTransferPayload[] = []
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        const body = (await request.json()) as ManualTransferPayload
-        bodies.push(body)
-        return HttpResponse.json(body.preview ? previewResponse([]) : apiEnvelope(null))
-      }),
-    )
-    const user = userEvent.setup()
-    await renderDialog({ items: [createFileItem({ name: '专辑', path: '/downloads/专辑', type: 'dir' })] })
-    await selectOption('类型', 3)
-    expect(screen.getByLabelText('本次曲目对齐方式')).toHaveDisplayValue('严格校验')
-    await selectOption('本次曲目对齐方式', options.modeIndex)
-    await fireEvent.input(screen.getByLabelText('MusicBrainz ID'), {
-      target: { value: '977e6978-139d-425c-bb98-6b0c62d1e45e' },
-    })
-    await fireEvent.input(screen.getByLabelText('本次音乐最终目录'), { target: { value: '/library/OST/专辑' } })
-    if (options.mode === 'sequential') expect(screen.getByText(/源文件按完整路径自然排序/)).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await waitFor(() => expect(bodies).toHaveLength(1))
-    await user.click(screen.getByRole('button', { name: options.background ? '加入整理队列' : '立即整理' }))
-    await waitFor(() => expect(bodies).toHaveLength(2))
-    expect(bodies.map(body => [body.music_track_match, body.music_target_path])).toEqual([
-      [options.mode, '/library/OST/专辑'],
-      [options.mode, '/library/OST/专辑'],
-    ])
-    expect(bodies[0].preview).toBe(true)
-    expect(bodies[1].preview).not.toBe(true)
-  })
-
-  it('clears music-only overrides when switching to a movie', async () => {
-    const bodies: ManualTransferPayload[] = []
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        bodies.push((await request.json()) as ManualTransferPayload)
-        return HttpResponse.json(apiEnvelope(null))
-      }),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await selectOption('类型', 3)
-    await selectOption('音乐实体', 1)
-    await selectOption('本次曲目对齐方式', 1)
-    await fireEvent.input(screen.getByLabelText('MusicBrainz ID'), { target: { value: MUSIC_GROUP_ID } })
-    await fireEvent.input(screen.getByLabelText('MusicBrainz 发行版本 UUID'), {
-      target: { value: MUSIC_RELEASE_A },
-    })
-    await fireEvent.input(screen.getByLabelText('本次音乐最终目录'), { target: { value: '/library/music' } })
-    await selectOption('类型', 1)
-    expect(screen.queryByLabelText('本次音乐最终目录')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('MusicBrainz 发行版本 UUID')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '加入整理队列' }))
-    await waitFor(() => expect(bodies).toHaveLength(1))
-    expect(bodies[0].music_target_path).toBeUndefined()
-    expect(bodies[0].music_track_match).toBeUndefined()
-    expect(bodies[0].musicbrainz_release_id).toBeUndefined()
-  })
-
-  it('inherits music release preferences by default and can override them for one request', async () => {
-    const bodies: Array<Record<string, unknown>> = []
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        bodies.push((await request.json()) as Record<string, unknown>)
-        return HttpResponse.json(apiEnvelope(null))
-      }),
-    )
-    const user = userEvent.setup()
-    await renderDialog({
-      items: [createFileItem({ name: '七里香', path: '/downloads/七里香', type: 'dir' })],
-    })
-
-    await selectOption('类型', 3)
-    await user.click(screen.getByLabelText('本次覆盖发行偏好'))
-    await user.click(screen.getByRole('button', { name: '加入整理队列' }))
-
-    await waitFor(() => expect(bodies).toHaveLength(1))
-    expect(bodies[0]).toEqual(
-      expect.objectContaining({
-        music_release_regions: ['CN', 'TW', 'HK'],
-        music_release_scripts: ['Hans', 'Hant', 'Latn'],
-      }),
-    )
-  })
-
-  it('defaults a selected audio file to the recording namespace', async () => {
-    await renderDialog({
-      items: [createFileItem({ name: '晴天.flac', path: '/downloads/晴天.flac' })],
-    })
-
-    await selectOption('类型', 3)
-
-    await waitFor(() => expect(screen.getByLabelText<HTMLSelectElement>('音乐实体')).toHaveDisplayValue('单曲'))
   })
 
   it('recommends an episode format and includes it in the next request', async () => {
@@ -1729,18 +1518,18 @@ describe('ReorganizeDialog preview', () => {
         return HttpResponse.json(
           previewResponse([
             {
-              source: '/downloads/七里香/01.flac',
-              target: '/library/Album/周杰伦/七里香 (2004)/01.flac',
+              source: '/downloads/Show/Show.S01E01.mkv',
+              target: '/library/电视剧/Show (2004)/Season 1/Show - S01E01.mkv',
               success: true,
-              title: '七里香 (2004)',
-              type: '音乐',
+              title: 'Show (2004)',
+              type: '电视剧',
             },
             {
-              source: '/downloads/七里香/02.flac',
-              target: '/library/Album/周杰伦/七里香 (2004)/02.flac',
+              source: '/downloads/Show/Show.S01E02.mkv',
+              target: '/library/电视剧/Show (2004)/Season 1/Show - S01E02.mkv',
               success: true,
-              title: '七里香 (2004)',
-              type: '音乐',
+              title: 'Show (2004)',
+              type: '电视剧',
             },
           ]),
         )
@@ -1752,7 +1541,7 @@ describe('ReorganizeDialog preview', () => {
     expect(screen.queryByRole('checkbox', { name: '跳过已成功整理记录' })).not.toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: '预览' }))
 
-    expect(await screen.findByText('七里香 (2004)')).toBeInTheDocument()
+    expect(await screen.findByText('Show (2004)')).toBeInTheDocument()
     expect(screen.getByText('总数 2')).toBeInTheDocument()
     expect(payloads).toEqual([
       expect.objectContaining({
@@ -1984,554 +1773,5 @@ describe('ReorganizeDialog submission results', () => {
     expect(screen.getByText('此文件已有成功整理记录')).toBeInTheDocument()
     expect(mocks.toastSuccess).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: '加入整理队列' })).toBeEnabled()
-  })
-})
-
-describe('ReorganizeDialog artist collection mode', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    initializationRequestCount = 0
-    mocks.progressControllers.length = 0
-  })
-
-  it('splits first-level album folders and files under Singles into independent background requests', async () => {
-    const root = createFileItem({
-      name: '许嵩[2006-2022]录音室专辑合集',
-      path: '/downloads/许嵩[2006-2022]录音室专辑合集',
-      type: 'dir',
-    })
-    const albumA = createFileItem({ name: '2009-自定义', path: `${root.path}/2009-自定义`, type: 'dir' })
-    const albumB = createFileItem({ name: '2010-寻雾启示', path: `${root.path}/2010-寻雾启示`, type: 'dir' })
-    const singles = createFileItem({ name: '单曲', path: `${root.path}/单曲`, type: 'dir' })
-    const singleA = createFileItem({
-      extension: 'flac',
-      name: '有何不可.flac',
-      path: `${singles.path}/有何不可.flac`,
-    })
-    const singleB = createFileItem({ extension: 'mp3', name: '断桥残雪.mp3', path: `${singles.path}/断桥残雪.mp3` })
-    const payloads: Array<Record<string, unknown>> = []
-    const backgrounds: string[] = []
-    const listedPages: Array<[string, number]> = []
-    const fillerFiles = Array.from({ length: 200 }, (_, index) =>
-      createFileItem({
-        extension: 'txt',
-        name: `说明-${index}.txt`,
-        path: `${root.path}/说明-${index}.txt`,
-      }),
-    )
-
-    server.use(
-      http.post(new URL('storage/list', API_BASE_URL).href, async ({ request }) => {
-        const item = (await request.json()) as FileItem
-        const url = new URL(request.url)
-        const page = Number(url.searchParams.get('page'))
-        expect(url.searchParams.get('count')).toBe('200')
-        listedPages.push([item.path, page])
-        const entries =
-          item.path === root.path ? (page === 1 ? fillerFiles : [albumA, singles, albumB]) : [singleA, singleB]
-        return HttpResponse.json(apiEnvelope(entries))
-      }),
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        payloads.push((await request.json()) as Record<string, unknown>)
-        backgrounds.push(new URL(request.url).searchParams.get('background') ?? '')
-        return HttpResponse.json(apiEnvelope(null))
-      }),
-    )
-
-    const user = userEvent.setup()
-    const { onDone } = await renderDialog({ items: [root] })
-    await selectOption('类型', 3)
-    await selectOption('音乐实体', 2)
-
-    expect(screen.getByText(/把当前目录作为合集容器/)).toBeInTheDocument()
-    expect(screen.queryByLabelText('MusicBrainz ID')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '加入整理队列' }))
-
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    expect(backgrounds).toEqual(['true', 'true', 'true', 'true'])
-    expect(listedPages).toEqual([
-      [root.path, 1],
-      [root.path, 2],
-      [singles.path, 1],
-    ])
-    expect(payloads).toEqual([
-      expect.objectContaining({ fileitem: albumA, music_type: 'album', type_name: '音乐' }),
-      expect.objectContaining({ fileitem: singleA, music_type: 'recording', type_name: '音乐' }),
-      expect.objectContaining({ fileitem: singleB, music_type: 'recording', type_name: '音乐' }),
-      expect.objectContaining({ fileitem: albumB, music_type: 'album', type_name: '音乐' }),
-    ])
-    expect(JSON.stringify(payloads)).not.toContain('artist_collection')
-  })
-
-  it('keeps previewing later albums when one collection entry fails', async () => {
-    const root = createFileItem({ name: 'Artist Collection', path: '/downloads/Artist Collection', type: 'dir' })
-    const albumA = createFileItem({ name: 'Album A', path: `${root.path}/Album A`, type: 'dir' })
-    const albumB = createFileItem({ name: 'Album B', path: `${root.path}/Album B`, type: 'dir' })
-    const requestedAlbums: string[] = []
-
-    server.use(
-      http.post(new URL('storage/list', API_BASE_URL).href, () => HttpResponse.json(apiEnvelope([albumA, albumB]))),
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        const payload = (await request.json()) as { fileitem: FileItem }
-        requestedAlbums.push(payload.fileitem.name || '')
-        if (payload.fileitem.name === 'Album A') {
-          return HttpResponse.json({ detail: 'MusicBrainz busy' }, { status: 503 })
-        }
-        return HttpResponse.json(
-          previewResponse([
-            {
-              source: `${albumB.path}/01.flac`,
-              success: true,
-              target: '/library/Artist/Album B/01.flac',
-            },
-          ]),
-        )
-      }),
-    )
-
-    const user = userEvent.setup()
-    await renderDialog({ items: [root] })
-    await selectOption('类型', 3)
-    await selectOption('音乐实体', 2)
-    await user.click(screen.getByRole('button', { name: '预览' }))
-
-    await waitFor(() => expect(requestedAlbums).toEqual(['Album A', 'Album B']))
-    expect(await screen.findByText('Album A')).toBeInTheDocument()
-    expect(screen.getByText('Album B')).toBeInTheDocument()
-    expect(screen.getByText('成功 1')).toBeInTheDocument()
-    expect(screen.getByText('失败 1')).toBeInTheDocument()
-  })
-})
-
-/** 构造共享种子目录中具有独立发行范围的音频与配套文件。 */
-function musicRow(
-  group: string,
-  filename: string,
-  overrides: Partial<ManualTransferPreviewItem> = {},
-): ManualTransferPreviewItem {
-  const path = `/downloads/Collection/${filename}`
-  return {
-    source: path,
-    source_storage: 'local',
-    source_item: createFileItem({ path, name: filename }),
-    target: `/library/${group}/${filename}`,
-    success: true,
-    type: '音乐',
-    music: {
-      status: 'local_tags',
-      online_confirmed: false,
-      music_type: 'album',
-      media_source: 'musicbrainz',
-      media_id: '11111111-1111-4111-8111-111111111111',
-      album: group,
-      title: filename,
-      artists: ['Artist'],
-      field_sources: { title: 'tag', album: 'tag' },
-      candidates: [],
-      read_status: 'tags',
-      file_role: 'audio',
-      group_id: group,
-      group_directory: '/downloads/Collection',
-    },
-    ...overrides,
-  }
-}
-
-const MUSIC_GROUP_ID = '11111111-1111-4111-8111-111111111111'
-const MUSIC_RELEASE_A = '22222222-2222-4222-8222-222222222222'
-const MUSIC_RELEASE_B = '33333333-3333-4333-8333-333333333333'
-
-/** 返回两个具体发行以及当前发行的曲目表，详情仍使用发行组ID。 */
-function musicAlbum(release = MUSIC_RELEASE_A): MusicAlbumInfo {
-  return {
-    media_source: 'musicbrainz',
-    media_id: MUSIC_GROUP_ID,
-    music_type: 'album',
-    title: 'Album A',
-    artist: 'Artist',
-    musicbrainz_release_group_id: MUSIC_GROUP_ID,
-    musicbrainz_release_id: release,
-    tracks: [
-      {
-        title: release === MUSIC_RELEASE_A ? 'Original track' : 'Bonus track',
-        track_number: 1,
-        disc_number: 1,
-        episode_run_time: [],
-        origin_country: [],
-      },
-    ],
-    releases: [
-      {
-        media_id: MUSIC_RELEASE_A,
-        title: 'Original edition',
-        date: '2001',
-        country: 'GB',
-        formats: ['CD'],
-        track_count: 1,
-      },
-      {
-        media_id: MUSIC_RELEASE_B,
-        title: 'Deluxe edition',
-        date: '2020',
-        country: 'JP',
-        formats: ['CD'],
-        track_count: 1,
-      },
-    ],
-  }
-}
-
-describe('ReorganizeDialog music correction', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    initializationRequestCount = 0
-    mocks.progressControllers.length = 0
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
-  })
-
-  it('uses a directly selected MusicBrainz edition for the first preview and transfer', async () => {
-    const requests: ManualTransferPayload[] = []
-    const user = userEvent.setup()
-    const item = createFileItem({ name: 'Album A', path: '/downloads/Album A', type: 'dir' })
-    const { onDone } = await renderDialog({ items: [item] })
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        const payload = (await request.json()) as ManualTransferPayload
-        requests.push(payload)
-        if (!payload.preview) return HttpResponse.json(apiEnvelope(null))
-        return HttpResponse.json(
-          previewResponse([
-            musicRow('Album A', '01.flac', {
-              music: {
-                ...musicRow('Album A', '01.flac').music!,
-                musicbrainz_release_id: MUSIC_RELEASE_B,
-                year: 2020,
-              },
-            }),
-          ]),
-        )
-      }),
-    )
-
-    await selectOption('类型', 3)
-    await fireEvent.input(screen.getByLabelText('MusicBrainz ID'), { target: { value: MUSIC_GROUP_ID } })
-    await fireEvent.input(screen.getByLabelText('MusicBrainz 发行版本 UUID'), {
-      target: { value: MUSIC_RELEASE_B.toUpperCase() },
-    })
-    await user.click(screen.getByRole('button', { name: '预览' }))
-
-    await waitFor(() => expect(requests).toHaveLength(1))
-    expect(requests[0]).toMatchObject({
-      media_id: MUSIC_GROUP_ID,
-      media_source: 'musicbrainz',
-      music_type: 'album',
-      musicbrainz_release_id: MUSIC_RELEASE_B,
-      preview: true,
-    })
-
-    await user.click(screen.getByRole('button', { name: '立即整理' }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    expect(requests).toHaveLength(2)
-    expect(requests[1]).toMatchObject({
-      media_id: MUSIC_GROUP_ID,
-      media_source: 'musicbrainz',
-      music_type: 'album',
-      musicbrainz_release_id: MUSIC_RELEASE_B,
-    })
-    expect(requests[1].preview).not.toBe(true)
-  })
-
-  it.each(['立即整理', '加入整理队列'])('reuses the verified edition and exact preview files for %s', async action => {
-    const audio = musicRow('Album A', 'image.flac')
-    const cue = musicRow('Album A', 'album.cue')
-    cue.music = { ...cue.music!, file_role: 'companion', read_status: 'companion' }
-    const other = musicRow('Album B', 'other.flac')
-    const rows = [audio, cue, other]
-    const requests: Array<{ payload: ManualTransferPayload; background: string | null }> = []
-    const releases: Array<string | null> = []
-    server.use(
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, ({ request }) => {
-        const release = new URL(request.url).searchParams.get('musicbrainz_release_id')
-        releases.push(release)
-        return HttpResponse.json(apiEnvelope(musicAlbum(release ?? MUSIC_RELEASE_A)))
-      }),
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        const payload = (await request.json()) as ManualTransferPayload
-        requests.push({ payload, background: new URL(request.url).searchParams.get('background') })
-        if (!payload.preview) return HttpResponse.json(apiEnvelope(null))
-        return HttpResponse.json(
-          previewResponse(
-            payload.musicbrainz_release_id
-              ? rows.slice(0, 2).map(item => ({
-                  ...item,
-                  music: { ...item.music!, status: 'manual', musicbrainz_release_id: payload.musicbrainz_release_id },
-                }))
-              : rows,
-          ),
-        )
-      }),
-    )
-    const user = userEvent.setup()
-    const { onDone } = await renderDialog({ items: [createFileItem({ path: '/downloads/Collection', type: 'dir' })] })
-    await selectOption('类型', 3)
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    expect(screen.getByRole('button', { name: action })).toBeDisabled()
-    expect(await screen.findByText('Original track')).toBeInTheDocument()
-    await selectOption('具体发行版本', 1)
-    expect(await screen.findByText('Bonus track')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '应用并重新预览' })).not.toBeInTheDocument())
-    expect(requests[1].payload).toMatchObject({
-      preview: true,
-      fileitems: [audio.source_item, cue.source_item],
-      media_source: 'musicbrainz',
-      media_id: MUSIC_GROUP_ID,
-      musicbrainz_release_id: MUSIC_RELEASE_B,
-      music_type: 'album',
-      type_name: '音乐',
-      from_history: false,
-    })
-    expect(requests[1].payload.fileitem).toBeUndefined()
-    // 折叠再展开不能丢失人工确认的发行或重新递归原目录。
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    expect(requests).toHaveLength(2)
-    await user.click(screen.getByRole('button', { name: action }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    expect(releases).toEqual([null, MUSIC_RELEASE_B])
-    const execution = requests.filter(item => !item.payload.preview)
-    expect(execution).toHaveLength(2)
-    expect(execution[0].payload).toMatchObject({
-      fileitems: [audio.source_item, cue.source_item],
-      media_id: MUSIC_GROUP_ID,
-      musicbrainz_release_id: MUSIC_RELEASE_B,
-    })
-    expect(execution[1].payload.fileitems).toEqual([other.source_item])
-    expect(execution[1].payload.musicbrainz_release_id).toBeUndefined()
-    expect(execution.every(item => !item.payload.fileitem && !item.payload.logids)).toBe(true)
-    expect(execution.map(item => item.background)).toEqual(
-      action === '加入整理队列' ? ['true', 'true'] : ['false', 'false'],
-    )
-  })
-
-  it('accepts backend companion changes while keeping the selected edition', async () => {
-    const audio = musicRow('Album A', 'image.dsf')
-    const cover = musicRow('Album A', 'folder.jpg')
-    cover.music = { ...cover.music!, file_role: 'companion', read_status: 'companion' }
-    const addedLyrics = musicRow('Album A result', 'image.lrc')
-    addedLyrics.music = {
-      ...addedLyrics.music!,
-      file_role: 'companion',
-      read_status: 'companion',
-    }
-    const requests: ManualTransferPayload[] = []
-    server.use(
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, ({ request }) =>
-        HttpResponse.json(
-          apiEnvelope(musicAlbum(new URL(request.url).searchParams.get('musicbrainz_release_id') ?? MUSIC_RELEASE_A)),
-        ),
-      ),
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        const payload = (await request.json()) as ManualTransferPayload
-        requests.push(payload)
-        if (!payload.preview) return HttpResponse.json(apiEnvelope(null))
-        const correctedAudio = {
-          ...audio,
-          music: {
-            ...audio.music!,
-            group_id: 'Album A result',
-            status: 'manual' as const,
-            musicbrainz_release_id: payload.musicbrainz_release_id,
-          },
-        }
-        return HttpResponse.json(
-          previewResponse(payload.musicbrainz_release_id ? [correctedAudio, addedLyrics] : [audio, cover]),
-        )
-      }),
-    )
-    const user = userEvent.setup()
-    const { onDone } = await renderDialog({
-      items: [createFileItem({ path: '/downloads/Collection', type: 'dir' })],
-    })
-    await selectOption('类型', 3)
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await selectOption('具体发行版本', 1)
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '应用并重新预览' })).not.toBeInTheDocument())
-    expect(mocks.toastError).not.toHaveBeenCalled()
-
-    await user.click(screen.getByRole('button', { name: '立即整理' }))
-    await waitFor(() => expect(onDone).toHaveBeenCalledTimes(1))
-    const execution = requests.filter(payload => !payload.preview)
-    expect(execution).toHaveLength(1)
-    expect(execution[0]).toMatchObject({
-      fileitems: [audio.source_item, addedLyrics.source_item],
-      media_source: 'musicbrainz',
-      media_id: MUSIC_GROUP_ID,
-      musicbrainz_release_id: MUSIC_RELEASE_B,
-    })
-  })
-
-  it('cannot apply previous tracks after a different release fails to load', async () => {
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, () =>
-        HttpResponse.json(previewResponse([musicRow('Album A', '01.flac')])),
-      ),
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, ({ request }) =>
-        new URL(request.url).searchParams.has('musicbrainz_release_id')
-          ? HttpResponse.json({ detail: 'edition unavailable' }, { status: 404 })
-          : HttpResponse.json(apiEnvelope(musicAlbum())),
-      ),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await selectOption('具体发行版本', 1)
-    expect(await screen.findByText('无法读取所选专辑或发行版的曲目，请核对选择后重试。')).toBeInTheDocument()
-    expect(screen.queryByText('Original track')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '应用并重新预览' })).toBeDisabled()
-  })
-
-  it('rejects a correction that expands its file range', async () => {
-    let previewCount = 0
-    const row = musicRow('Album A', '01.flac')
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, () => {
-        previewCount += 1
-        return HttpResponse.json(previewResponse(previewCount === 1 ? [row] : [row, musicRow('Album A', 'new.flac')]))
-      }),
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, () =>
-        HttpResponse.json(apiEnvelope(musicAlbum())),
-      ),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('返回的文件范围已改变')))
-    expect(screen.getByRole('button', { name: '立即整理' })).toBeDisabled()
-    await user.click(screen.getAllByRole('button', { name: '取消' }).at(-1)!)
-    expect(screen.queryByText('/downloads/Collection/new.flac')).not.toBeInTheDocument()
-  })
-
-  it('shows the backend correction message when its response changes the file range', async () => {
-    let previewCount = 0
-    const row = musicRow('Album A', '01.flac')
-    const message = '所选专辑只能对齐 0 / 1 个音频文件，请按单个发行版本选择文件并核对曲目'
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, () => {
-        previewCount += 1
-        return HttpResponse.json(
-          previewResponse(
-            previewCount === 1 ? [row] : [row, musicRow('Album A', 'new.flac')],
-            previewCount === 1 ? '' : message,
-          ),
-        )
-      }),
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, () =>
-        HttpResponse.json(apiEnvelope(musicAlbum())),
-      ),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(message))
-    expect(mocks.toastError).not.toHaveBeenCalledWith(expect.stringContaining('返回的文件范围已改变'))
-  })
-
-  it('ignores an in-flight correction when the source selection changes', async () => {
-    const pending = createDeferred<ReturnType<typeof previewResponse>>()
-    let previewCount = 0
-    const row = musicRow('Album A', '01.flac')
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async () => {
-        previewCount += 1
-        return HttpResponse.json(previewCount === 1 ? previewResponse([row]) : await pending.promise)
-      }),
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, () =>
-        HttpResponse.json(apiEnvelope(musicAlbum())),
-      ),
-    )
-    const user = userEvent.setup()
-    const result = await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(previewCount).toBe(2))
-    expect(screen.getByRole('button', { name: '立即整理' })).toBeDisabled()
-    await result.rerender({ items: [createFileItem({ path: '/downloads/Another' })] })
-    pending.resolve(previewResponse([{ ...row, target: '/library/stale-target' }]))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '应用并重新预览' })).not.toBeInTheDocument())
-    expect(screen.queryByRole('button', { name: '纠正专辑：Album A' })).not.toBeInTheDocument()
-    expect(screen.queryByText('/library/stale-target')).not.toBeInTheDocument()
-    expect(screen.getByText('专辑纠正已失效。选项或源文件已改变，请重新预览并核对专辑后再整理。')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: '立即整理' })).toBeDisabled()
-  })
-
-  it('shows unverified metadata honestly and disables correction for legacy file ranges', async () => {
-    const row = musicRow('Album A', '01.flac', { source_item: undefined })
-    row.music = { ...row.music!, status: 'matched', online_confirmed: false }
-    server.use(
-      http.post(new URL('transfer/manual', API_BASE_URL).href, () => HttpResponse.json(previewResponse([row]))),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    expect(await screen.findByRole('button', { name: '纠正专辑：Album A' })).toBeDisabled()
-    expect(screen.getAllByText('已有媒体信息')).toHaveLength(2)
-    expect(screen.queryByText('在线匹配', { exact: true })).not.toBeInTheDocument()
-    expect(screen.getByText(row.source!)).toBeInTheDocument()
-  })
-})
-
-// 单独验证已保存选择后的全局参数失效，覆盖当前请求与后续执行之间的边界。
-describe('ReorganizeDialog saved music choices', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    initializationRequestCount = 0
-    mocks.progressControllers.length = 0
-  })
-
-  it('requires a fresh preview after changing options and never reuses the old selected release', async () => {
-    const row = musicRow('Album A', '01.flac')
-    const requests: ManualTransferPayload[] = []
-    server.use(
-      http.get(new URL(`music/album/${MUSIC_GROUP_ID}`, API_BASE_URL).href, () =>
-        HttpResponse.json(apiEnvelope(musicAlbum())),
-      ),
-      http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
-        requests.push((await request.json()) as ManualTransferPayload)
-        return HttpResponse.json(previewResponse([row]))
-      }),
-    )
-    const user = userEvent.setup()
-    await renderDialog()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(await screen.findByRole('button', { name: '纠正专辑：Album A' }))
-    await screen.findByText('Original track')
-    await user.click(screen.getByRole('button', { name: '应用并重新预览' }))
-    await waitFor(() => expect(screen.queryByRole('button', { name: '应用并重新预览' })).not.toBeInTheDocument())
-    expect(screen.getByRole('button', { name: '立即整理' })).toBeEnabled()
-    await user.click(screen.getByRole('checkbox', { name: '刮削元数据' }))
-    expect(screen.getByRole('button', { name: '立即整理' })).toBeDisabled()
-    expect(screen.getByRole('button', { name: '加入整理队列' })).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await user.click(screen.getByRole('button', { name: '预览' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: '立即整理' })).toBeEnabled())
-    expect(requests).toHaveLength(3)
-    expect(requests[2].musicbrainz_release_id).toBeUndefined()
   })
 })

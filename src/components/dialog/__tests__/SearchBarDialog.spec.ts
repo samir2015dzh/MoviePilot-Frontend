@@ -106,14 +106,8 @@ describe('SearchBarDialog media source selection', () => {
       if (path === 'system/setting/public/IndexerSites') return Promise.resolve({ value: [11, 99] })
       if (path === 'site/') {
         return Promise.resolve([
-          { id: 11, is_active: true, name: '音乐站' },
+          { id: 11, is_active: true, name: '影视站' },
           { id: 99, is_active: true, name: '综合站' },
-        ])
-      }
-      if (path === 'site/media/music') {
-        return Promise.resolve([
-          { id: 11, is_active: true, name: '音乐站' },
-          { id: 22, is_active: false, name: '停用音乐站' },
         ])
       }
       throw new Error(`Unexpected GET ${path}`)
@@ -133,13 +127,8 @@ describe('SearchBarDialog media source selection', () => {
     const sources = (type: string) =>
       media.find(item => item.id === `media-${type}`)!.children!.filter(item => !item.primary)
     expect(sources('media').some(item => item.id.endsWith('douban'))).toBe(true)
-    expect(sources('music').every(item => !item.id.endsWith('douban'))).toBe(true)
     expect(sources('collection').map(item => item.id)).toEqual(['source-collection-themoviedb'])
-    expect(sources('person').map(item => item.id)).toEqual([
-      'source-person-themoviedb',
-      'source-person-douban',
-      'source-person-musicbrainz',
-    ])
+    expect(sources('person').map(item => item.id)).toEqual(['source-person-themoviedb', 'source-person-douban'])
     expect(media.every(item => item.children!.find(child => child.primary)!.enabled === false)).toBe(true)
     const recent = page().sections.find(section => section.id === 'recent')!.items[0]
     recent.invoke?.()
@@ -173,7 +162,7 @@ describe('SearchBarDialog media source selection', () => {
     expect(router.currentRoute.value.query).toEqual({ query: '星际穿越' })
   })
 
-  it('独立资源页面隔离音乐站点和普通站点，提交使用当前类型选择', async () => {
+  it('独立资源页面按资源类型加载站点，提交使用当前类型选择', async () => {
     const dialog = ref<InstanceType<typeof SearchBarDialog>>()
     const host = defineComponent({
       inheritAttrs: false,
@@ -191,19 +180,15 @@ describe('SearchBarDialog media source selection', () => {
       category('torrent')
         .children!.filter(item => item.id.startsWith('native-sites-select-'))
         .map(item => item.title),
-    ).toEqual(['音乐站、综合站'])
-    await category('music').invoke?.()
-    expect(
-      category('music')
-        .children!.filter(item => item.id.startsWith('native-sites-select-'))
-        .map(item => item.title),
-    ).toEqual(['音乐站'])
+    ).toEqual(['影视站、综合站'])
     expect(category('subtitle').children!.find(item => item.primary)!.enabled).toBe(false)
-    await category('music')
+    await category('subtitle').invoke?.()
+    expect(category('subtitle').children!.find(item => item.primary)!.enabled).toBe(true)
+    await category('subtitle')
       .children!.find(item => item.primary)!
       .invoke?.()
     await waitFor(() => expect(router.currentRoute.value.path).toBe('/resource'))
-    expect(router.currentRoute.value.query).toMatchObject({ type: '音乐', sites: '11', result_type: 'torrent' })
+    expect(router.currentRoute.value.query).toMatchObject({ sites: '11,99', result_type: 'subtitle' })
   })
 
   it('站点目录收起为已选摘要，弹窗确认只保存当前资源类型，取消保留选择', async () => {
@@ -239,8 +224,6 @@ describe('SearchBarDialog media source selection', () => {
     await user.click(screen.getByRole('button', { name: '确认' }))
     expect(router.currentRoute.value.path).toBe('/')
     expect(selection('torrent').title).toBe('站点 11、站点 40')
-    await category('music').invoke?.()
-    expect(selection('music').title).toBe('音乐站')
     await selection('torrent').invoke?.()
     await user.click(await screen.findByText('站点 40'))
     await user.keyboard('{Escape}')
@@ -266,12 +249,12 @@ describe('SearchBarDialog media source selection', () => {
     await category().invoke?.()
     expect(category().children!.find(item => item.primary)!.enabled).toBe(false)
     await category()
-      .children!.find(item => item.id === 'native-sites-load-music')!
+      .children!.find(item => item.id === 'native-sites-load-subtitle')!
       .invoke?.()
     expect(category().children!.find(item => item.primary)!.enabled).toBe(true)
   })
 
-  it.each(['media', 'music', 'collection', 'person'] as const)(
+  it.each(['media', 'collection', 'person'] as const)(
     '原生 %s 子菜单有明确搜索按钮，来源多选不执行搜索',
     async type => {
       const dialog = ref<InstanceType<typeof SearchBarDialog>>()
@@ -295,10 +278,8 @@ describe('SearchBarDialog media source selection', () => {
           .children!.find(item => item.id === source.id)!.selected,
       ).toBe(true)
       await search.invoke?.()
-      await waitFor(() =>
-        expect(router.currentRoute.value.path).toBe(type === 'music' ? '/music' : '/browse/media/search'),
-      )
-      expect(router.currentRoute.value.query[type === 'music' ? 'query' : 'title']).toBe('演示关键词')
+      await waitFor(() => expect(router.currentRoute.value.path).toBe('/browse/media/search'))
+      expect(router.currentRoute.value.query.title).toBe('演示关键词')
       expect(router.currentRoute.value.query.media_source).toContain(source.id.slice(`source-${type}-`.length))
     },
   )
@@ -326,7 +307,7 @@ describe('SearchBarDialog media source selection', () => {
     expect(screen.queryByText('Unrelated')).not.toBeInTheDocument()
     expect(getSearchItem('影视')).toBeInTheDocument()
     expect(getSearchItem('搜索订阅分享')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
   })
 
   it('keeps other search entries visible when a menu title is absent', async () => {
@@ -342,7 +323,7 @@ describe('SearchBarDialog media source selection', () => {
     await user.type(input, 'aLpHa')
 
     expect(screen.getByText('Alpha menu')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(3)
+    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
   })
 
   it('defaults media searches to TheMovieDB when no global search source is configured', async () => {
@@ -403,33 +384,18 @@ describe('SearchBarDialog media source selection', () => {
 
     await user.type(input, '芙莉莲')
     const mediaItem = getSearchItem('影视')
-    const musicItem = getSearchItem('音乐')
     const collectionItem = getSearchItem('系列合集')
     const personItem = getSearchItem('人物')
 
     const mediaGroup = within(mediaItem).getByRole('group', { name: '影视搜索数据源' })
-    const musicGroup = within(musicItem).getByRole('group', { name: '音乐搜索数据源' })
     const collectionGroup = within(collectionItem).getByRole('group', { name: '系列合集搜索数据源' })
     const personGroup = within(personItem).getByRole('group', { name: '人物搜索数据源' })
 
     expect(within(mediaGroup).getAllByRole('button')).toHaveLength(6)
-    expect(within(musicGroup).getAllByRole('button')).toHaveLength(3)
-    expect(within(musicGroup).getByRole('button', { name: '使用 MusicBrainz 搜索' })).toHaveClass(
-      'media-source-button--active',
-    )
-    expect(within(musicGroup).getByRole('button', { name: '使用 TheAudioDB 搜索' })).not.toHaveClass(
-      'media-source-button--active',
-    )
-    expect(within(musicGroup).getByRole('button', { name: '使用 豆瓣音乐 搜索' })).not.toHaveClass(
-      'media-source-button--active',
-    )
     expect(within(collectionGroup).getAllByRole('button')).toHaveLength(1)
     expect(within(collectionGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' })).toBeInTheDocument()
-    expect(within(personGroup).getAllByRole('button')).toHaveLength(3)
+    expect(within(personGroup).getAllByRole('button')).toHaveLength(2)
     expect(within(personGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' })).toHaveClass(
-      'media-source-button--active',
-    )
-    expect(within(personGroup).getByRole('button', { name: '使用 MusicBrainz 搜索' })).not.toHaveClass(
       'media-source-button--active',
     )
     expect(within(personGroup).getByRole('button', { name: '使用 豆瓣 搜索' })).not.toHaveClass(
@@ -464,27 +430,6 @@ describe('SearchBarDialog media source selection', () => {
     })
   })
 
-  it('searches music with an explicitly selected alternate source', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderSearchBar()
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, 'Coldplay')
-    const musicItem = getSearchItem('音乐')
-    const musicGroup = within(musicItem).getByRole('group', { name: '音乐搜索数据源' })
-    await user.click(within(musicGroup).getByRole('button', { name: '使用 TheAudioDB 搜索' }))
-    await user.click(within(musicGroup).getByRole('button', { name: '使用 MusicBrainz 搜索' }))
-    await user.click(musicItem)
-
-    await waitFor(() => {
-      expect(router.currentRoute.value.path).toBe('/music')
-      expect(router.currentRoute.value.query).toEqual({
-        query: 'Coldplay',
-        media_source: 'theaudiodb',
-      })
-    })
-  })
-
   it('passes the selected Douban source to the person search endpoint', async () => {
     const user = userEvent.setup()
     const { router } = await renderSearchBar()
@@ -502,108 +447,6 @@ describe('SearchBarDialog media source selection', () => {
       expect(router.currentRoute.value.query).toEqual({
         media_source: 'douban',
         title: '周星驰',
-        type: 'person',
-      })
-    })
-  })
-
-  it('searches music with multiple selected sources', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderSearchBar()
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, 'Coldplay')
-    const musicItem = getSearchItem('音乐')
-    const musicGroup = within(musicItem).getByRole('group', { name: '音乐搜索数据源' })
-    await user.click(within(musicGroup).getByRole('button', { name: '使用 TheAudioDB 搜索' }))
-    await user.click(musicItem)
-
-    await waitFor(() => {
-      expect(router.currentRoute.value.path).toBe('/music')
-      expect(router.currentRoute.value.query).toEqual({
-        query: 'Coldplay',
-        media_source: 'musicbrainz,theaudiodb',
-      })
-    })
-  })
-
-  it('renders the bundled music icon in the music search action', async () => {
-    const user = userEvent.setup()
-    await renderSearchBar()
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, '晴天')
-
-    expect(getSearchItem('音乐').querySelector('[data-icon="mdi-music-note-outline"]')).not.toBeNull()
-    expect(getSearchItem('音乐')).toHaveTextContent('歌曲或专辑')
-    expect(getSearchItem('音乐')).not.toHaveTextContent('搜索音乐元数据，并进入站点资源搜索、下载和订阅流程')
-  })
-
-  it('searches music sites directly by keyword without resolving a media identity', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderSearchBar({ searchPermission: true })
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, '周杰伦')
-    await user.click(getSearchItem('在站点中搜索音乐资源'))
-
-    await waitFor(() => {
-      expect(router.currentRoute.value.path).toBe('/resource')
-      expect(router.currentRoute.value.query).toEqual({
-        area: 'title',
-        keyword: '周杰伦',
-        result_type: 'torrent',
-        sites: '11,99',
-        type: '音乐',
-      })
-    })
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('site/media/music')
-  })
-
-  it('selects music-capable sites before searching by keyword', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderSearchBar({ managePermission: true, searchPermission: true })
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, '周杰伦')
-    const musicSiteItem = getSearchItem('在站点中搜索音乐资源')
-    await user.click(within(musicSiteItem).getByRole('button', { name: '选择站点' }))
-
-    await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('site/media/music'))
-    expect(await screen.findByText('音乐站')).toBeInTheDocument()
-    expect(screen.queryByText('停用音乐站')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: '搜索' }))
-
-    await waitFor(() => {
-      expect(router.currentRoute.value.path).toBe('/resource')
-      expect(router.currentRoute.value.query).toEqual({
-        area: 'title',
-        keyword: '周杰伦',
-        result_type: 'torrent',
-        sites: '11',
-        type: '音乐',
-      })
-    })
-  })
-
-  it('searches actors with the selected supported source', async () => {
-    const user = userEvent.setup()
-    const { router } = await renderSearchBar()
-    const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
-
-    await user.type(input, '刘德华')
-    const personItem = getSearchItem('人物')
-
-    const personGroup = within(personItem).getByRole('group', { name: '人物搜索数据源' })
-    // 追加选择 MusicBrainz 并取消默认的 TheMovieDb，仅保留 MusicBrainz 来源。
-    await user.click(within(personGroup).getByRole('button', { name: '使用 MusicBrainz 搜索' }))
-    await user.click(within(personGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' }))
-    await user.click(personItem)
-
-    await waitFor(() => {
-      expect(router.currentRoute.value.query).toEqual({
-        media_source: 'musicbrainz',
-        title: '刘德华',
         type: 'person',
       })
     })

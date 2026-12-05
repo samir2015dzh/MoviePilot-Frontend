@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Context, TorrentInfo } from '@/api/types'
 import { formatFileSize } from '@/@core/utils/formatters'
-import MusicMatchBadge from '@/components/misc/MusicMatchBadge.vue'
 import { getTorrentPromotionKind } from '@/utils/torrent'
 
 // 输入参数
@@ -88,7 +87,6 @@ function handleDetail(item: Context) {
                   {{ item.torrent_info?.site_name?.substring(0, 1) }}
                 </VAvatar>
                 <span class="text-body-2 font-weight-semibold">{{ item.torrent_info.site_name }}</span>
-                <MusicMatchBadge :context="item" />
 
                 <VChip
                   v-if="item.meta_info?.season_episode"

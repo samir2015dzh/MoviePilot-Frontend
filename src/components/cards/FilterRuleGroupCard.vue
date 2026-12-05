@@ -66,8 +66,6 @@ const groupTheme = computed(() => {
       return { icon: 'mdi-movie-open-outline', accentRgb: '59, 130, 246' }
     case '电视剧':
       return { icon: 'mdi-television-classic', accentRgb: '20, 184, 166' }
-    case '音乐':
-      return { icon: 'mdi-music-note-outline', accentRgb: '236, 72, 153' }
     default:
       return { icon: 'mdi-layers-outline', accentRgb: '139, 92, 246' }
   }

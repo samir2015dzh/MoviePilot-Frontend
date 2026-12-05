@@ -5,7 +5,6 @@ import { setNavigatingState as setRequestNavigatingState } from '@/utils/request
 import { getInitializationState } from '@/utils/initialization'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { getMediaSourceCatalog, isMediaSourceCatalogLoaded, supportsMediaSourceType } from '@/utils/mediaId'
-import { getModuleCatalog, isModuleCatalogLoaded } from '@/composables/useModuleCatalog'
 import { hasAvailableRecommendSources } from '@/utils/recommendSources'
 import {
   buildPluginPermissionFeatureKey,
@@ -95,46 +94,6 @@ const router = createRouter({
           },
         },
         {
-          path: '/music',
-          component: () => import('../pages/music/index.vue'),
-          meta: {
-            keepAlive: true,
-            requiresAuth: true,
-            permission: 'search',
-            feature: PERMISSION_FEATURE.SEARCH_RESOURCE,
-          },
-        },
-        {
-          path: '/music/detail',
-          component: () => import('../pages/music/detail.vue'),
-          meta: {
-            requiresAuth: true,
-          },
-        },
-        {
-          path: '/music/album',
-          component: () => import('../pages/music/album.vue'),
-          meta: {
-            requiresAuth: true,
-          },
-        },
-        {
-          path: '/music/artist',
-          component: () => import('../pages/music/artist/index.vue'),
-          meta: {
-            requiresAuth: true,
-          },
-        },
-        {
-          path: '/music/artist/resources',
-          component: () => import('../pages/music/artist/resources.vue'),
-          meta: {
-            requiresAuth: true,
-            permission: 'search',
-            feature: PERMISSION_FEATURE.SEARCH_RESOURCE,
-          },
-        },
-        {
           path: '/subscribe/movie',
           component: () => import('../pages/subscribe/index.vue'),
           meta: {
@@ -156,18 +115,6 @@ const router = createRouter({
             permission: 'subscribe',
             feature: PERMISSION_FEATURE.SUBSCRIBE_TV,
             subType: '电视剧',
-          },
-        },
-        {
-          path: '/subscribe/music',
-          component: () => import('../pages/subscribe/index.vue'),
-          meta: {
-            keepAlive: true,
-            keepAliveKey: 'subscribe-music',
-            requiresAuth: true,
-            permission: 'subscribe',
-            feature: PERMISSION_FEATURE.SUBSCRIBE_MUSIC,
-            subType: '音乐',
           },
         },
         {
@@ -369,17 +316,10 @@ function isMediaSourceRouteAvailable(path: string): boolean {
 
   const catalog = getMediaSourceCatalog().value
   if (path === '/recommend' || path.startsWith('/recommend/') || path.startsWith('/browse/recommend/')) {
-    const activeModuleIds = isModuleCatalogLoaded().value
-      ? new Set(
-          getModuleCatalog()
-            .value.filter(module => module.active)
-            .map(module => module.id),
-        )
-      : undefined
-    return hasAvailableRecommendSources(catalog, activeModuleIds)
+    return hasAvailableRecommendSources(catalog)
   }
   if (path === '/discover' || path.startsWith('/discover/')) {
-    return catalog.some(source => supportsMediaSourceType(source, 'media'))
+    return catalog.some(source => supportsMediaSourceType(source))
   }
   return catalog.length > 0
 }

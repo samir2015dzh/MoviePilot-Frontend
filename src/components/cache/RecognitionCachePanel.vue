@@ -3,25 +3,17 @@ import { useToast } from 'vue-toastification'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
-import type {
-  MusicRecognitionCacheData,
-  MusicRecognitionCacheItem,
-  RecognitionCacheData,
-  RecognitionCacheItem,
-} from '@/api/types'
+import type { RecognitionCacheData, RecognitionCacheItem } from '@/api/types'
 import { useConfirm } from '@/composables/useConfirm'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
-import MusicRecognitionCachePanel from '@/components/cache/MusicRecognitionCachePanel.vue'
 import { useGlobalSettingsStore } from '@/stores'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 
 type RecognitionStatusFilter = 'all' | 'recognized' | 'unrecognized'
-type RecognitionTypeFilter = 'all' | 'media' | 'music'
 type InfiniteScrollStatus = 'ok' | 'empty' | 'loading' | 'error'
 
 const MOBILE_CACHE_PAGE_SIZE = 20
 const TMDB_CACHE_ENDPOINT = 'tmdb/cache'
-const MUSIC_CACHE_ENDPOINT = 'music/cache'
 
 const { t } = useI18n()
 const display = useDisplay()
@@ -31,28 +23,18 @@ const globalSettingsStore = useGlobalSettingsStore()
 
 const isMobile = computed(() => display.smAndDown.value)
 const recognitionSourceName = computed(() => t('setting.cache.recognitionSource.themoviedb'))
-const musicSourceName = computed(() => t('setting.cache.recognitionSource.musicbrainz'))
 const recognitionIdLabel = computed(() => t('setting.cache.tmdbId'))
 const recognitionFilterPlaceholder = computed(() => t('setting.cache.filterAllRecognitionCache'))
 const loading = ref(false)
 const searchFilter = ref<string | null>('')
 const statusFilter = ref<RecognitionStatusFilter>('all')
-// 类型筛选：全部 / 影视（TMDB）/ 音乐（MusicBrainz），切换后对应表格切换显示
-const typeFilter = ref<RecognitionTypeFilter>('all')
 const selectedItems = ref<string[]>([])
-const selectedMusicItems = ref<string[]>([])
 const cacheData = ref<RecognitionCacheData>({
   count: 0,
   recognized: 0,
   unrecognized: 0,
   shared_recognized: 0,
   shared_recognize_enabled: false,
-  data: [],
-})
-const musicCacheData = ref<MusicRecognitionCacheData>({
-  count: 0,
-  recognized: 0,
-  unrecognized: 0,
   data: [],
 })
 const mobileVisibleCount = ref(MOBILE_CACHE_PAGE_SIZE)
@@ -64,27 +46,6 @@ const statusOptions = computed(() => [
   { title: t('setting.cache.recognizedOnly'), value: 'recognized' },
   { title: t('setting.cache.unrecognizedOnly'), value: 'unrecognized' },
 ])
-
-const typeOptions = computed(() => {
-  const options = [
-    { title: t('setting.cache.recognitionTypeOptions.media'), value: 'media' },
-    { title: t('setting.cache.recognitionTypeOptions.music'), value: 'music' },
-  ]
-  // 小屏幕下不提供"全部"选项，避免两个列表同时渲染导致重叠
-  if (!isMobile.value) {
-    options.unshift({ title: t('setting.cache.recognitionTypeOptions.all'), value: 'all' })
-  }
-  return options
-})
-
-// 影视与音乐缓存统计汇总展示
-const totalCount = computed(() => cacheData.value.count + musicCacheData.value.count)
-const recognizedCount = computed(() => cacheData.value.recognized + musicCacheData.value.recognized)
-const unrecognizedCount = computed(() => cacheData.value.unrecognized + musicCacheData.value.unrecognized)
-const totalSelectedCount = computed(() => selectedItems.value.length + selectedMusicItems.value.length)
-
-const showMediaSection = computed(() => typeFilter.value !== 'music')
-const showMusicSection = computed(() => typeFilter.value !== 'media')
 
 const tableHeaders = computed(() => [
   { title: '', key: 'data-table-select', sortable: false, width: '48px' },
@@ -104,21 +65,6 @@ const filteredData = computed(() => {
       [item.key, item.title, item.year, getRecognitionId(item)].some(value => value.toLowerCase().includes(keyword))
     const matchesStatus =
       statusFilter.value === 'all' || (statusFilter.value === 'recognized' ? isRecognized(item) : !isRecognized(item))
-    return matchesKeyword && matchesStatus
-  })
-})
-
-const filteredMusicData = computed(() => {
-  const keyword = (searchFilter.value ?? '').trim().toLowerCase()
-  return musicCacheData.value.data.filter(item => {
-    const matchesKeyword =
-      !keyword ||
-      [item.key, item.title, item.album, item.media_id, getMusicArtistText(item), String(item.year ?? '')].some(value =>
-        (value || '').toLowerCase().includes(keyword),
-      )
-    const matchesStatus =
-      statusFilter.value === 'all' ||
-      (statusFilter.value === 'recognized' ? isMusicRecognized(item) : !isMusicRecognized(item))
     return matchesKeyword && matchesStatus
   })
 })
@@ -148,15 +94,12 @@ function loadMoreMobileCache({ done }: { done: (status: InfiniteScrollStatus) =>
   done(mobileHasMore.value ? 'ok' : 'empty')
 }
 
-/** 并行加载影视（TMDB）与音乐（MusicBrainz）识别缓存。 */
+/** 加载影视（TMDB）识别缓存。 */
 async function loadCacheData(showSuccess = false) {
   const requestId = ++cacheLoadRequestId
   try {
     loading.value = true
-    const [responseData, musicData] = await Promise.all([
-      api.get<RecognitionCacheData>(TMDB_CACHE_ENDPOINT),
-      api.get<MusicRecognitionCacheData>(MUSIC_CACHE_ENDPOINT),
-    ])
+    const responseData = await api.get<RecognitionCacheData>(TMDB_CACHE_ENDPOINT)
     if (requestId !== cacheLoadRequestId) return
     cacheData.value = {
       ...responseData,
@@ -164,14 +107,7 @@ async function loadCacheData(showSuccess = false) {
       shared_recognize_enabled: responseData.shared_recognize_enabled ?? false,
       data: responseData.data.map(item => ({ ...item, recognition_id: getRecognitionId(item) })),
     }
-    musicCacheData.value = {
-      ...musicData,
-      data: (musicData.data ?? []).map(item => ({ ...item })),
-    }
     selectedItems.value = selectedItems.value.filter(key => cacheData.value.data.some(item => item.key === key))
-    selectedMusicItems.value = selectedMusicItems.value.filter(key =>
-      musicCacheData.value.data.some(item => item.key === key),
-    )
     resetMobilePagination()
     if (showSuccess) $toast.success(t('setting.cache.listRefreshSuccess'))
   } catch (error) {
@@ -183,17 +119,9 @@ async function loadCacheData(showSuccess = false) {
   }
 }
 
-/** 清空当前类型筛选范围内的识别缓存，全部类型时影视与音乐一并清空。 */
+/** 清空全部影视识别缓存。 */
 async function clearAllCache() {
-  const clearTargets: string[] = []
-  if (typeFilter.value !== 'music') clearTargets.push(TMDB_CACHE_ENDPOINT)
-  if (typeFilter.value !== 'media') clearTargets.push(MUSIC_CACHE_ENDPOINT)
-  const content =
-    typeFilter.value === 'all'
-      ? t('setting.cache.recognitionClearAllConfirm')
-      : t('setting.cache.recognitionClearConfirm', {
-          source: typeFilter.value === 'media' ? recognitionSourceName.value : musicSourceName.value,
-        })
+  const content = t('setting.cache.recognitionClearConfirm', { source: recognitionSourceName.value })
   const confirmed = await createConfirm({
     type: 'warn',
     title: t('common.confirm'),
@@ -203,11 +131,10 @@ async function clearAllCache() {
 
   try {
     loading.value = true
-    await Promise.all(clearTargets.map(endpoint => api.delete<null>(endpoint, { feedback: 'silent' })))
+    await api.delete<null>(TMDB_CACHE_ENDPOINT, { feedback: 'silent' })
     $toast.success(t('setting.cache.clearSuccess'))
     await loadCacheData()
     selectedItems.value = []
-    selectedMusicItems.value = []
   } catch (error) {
     console.error(error)
     $toast.error(t('setting.cache.clearFailed'))
@@ -221,29 +148,20 @@ async function deleteCacheItem(key: string) {
   await api.delete<null>(`${TMDB_CACHE_ENDPOINT}/${encodeURIComponent(key)}`, { feedback: 'silent' })
 }
 
-/** 请求接口删除指定音乐识别缓存。 */
-async function deleteMusicCacheItem(key: string) {
-  await api.delete<null>(`${MUSIC_CACHE_ENDPOINT}/${encodeURIComponent(key)}`, { feedback: 'silent' })
-}
-
-/** 删除两个表格中选中的识别缓存。 */
+/** 删除表格中选中的识别缓存。 */
 async function deleteSelectedItems() {
-  if (totalSelectedCount.value === 0) {
+  if (selectedItems.value.length === 0) {
     $toast.warning(t('setting.cache.selectDeleteWarning'))
     return
   }
 
-  const deleteCount = totalSelectedCount.value
+  const deleteCount = selectedItems.value.length
   try {
     loading.value = true
-    await Promise.all([
-      ...selectedItems.value.map(deleteCacheItem),
-      ...selectedMusicItems.value.map(deleteMusicCacheItem),
-    ])
+    await Promise.all(selectedItems.value.map(deleteCacheItem))
     $toast.success(t('setting.cache.deleteSelectedSuccess', { count: deleteCount }))
     await loadCacheData()
     selectedItems.value = []
-    selectedMusicItems.value = []
   } catch (error) {
     console.error(error)
     $toast.error(t('setting.cache.deleteSelectedFailed'))
@@ -257,21 +175,6 @@ async function deleteSingleItem(item: RecognitionCacheItem) {
   try {
     loading.value = true
     await deleteCacheItem(item.key)
-    $toast.success(t('setting.cache.deleteSuccess'))
-    await loadCacheData()
-  } catch (error) {
-    console.error(error)
-    $toast.error(t('setting.cache.deleteFailed'))
-  } finally {
-    loading.value = false
-  }
-}
-
-/** 删除单条音乐识别缓存，由音乐表格组件上抛事件触发。 */
-async function deleteMusicItem(key: string) {
-  try {
-    loading.value = true
-    await deleteMusicCacheItem(key)
     $toast.success(t('setting.cache.deleteSuccess'))
     await loadCacheData()
   } catch (error) {
@@ -302,16 +205,6 @@ function isRecognized(item: RecognitionCacheItem): boolean {
   return Boolean(recognitionId && recognitionId !== '0')
 }
 
-/** 判断音乐识别缓存条目是否包含有效媒体 ID。 */
-function isMusicRecognized(item: MusicRecognitionCacheItem): boolean {
-  return Boolean(item.media_id)
-}
-
-/** 获取音乐缓存条目的艺术家展示文本，参与关键词搜索。 */
-function getMusicArtistText(item: MusicRecognitionCacheItem): string {
-  return (item.artists || []).join(' / ')
-}
-
 /** 获取移动端识别缓存卡片的稳定渲染 key。 */
 function getRecognitionCacheItemKey(item: RecognitionCacheItem): string {
   return item.key
@@ -340,18 +233,7 @@ onMounted(() => {
   void loadCacheData()
 })
 
-// 小屏幕下切换到"全部"时回退为影视，避免两个列表同时渲染
-watch(
-  isMobile,
-  mobile => {
-    if (mobile && typeFilter.value === 'all') {
-      typeFilter.value = 'media'
-    }
-  },
-  { immediate: true },
-)
-
-watch([searchFilter, statusFilter, typeFilter], () => {
+watch([searchFilter, statusFilter], () => {
   resetMobilePagination()
 })
 </script>
@@ -363,21 +245,21 @@ watch([searchFilter, statusFilter, typeFilter], () => {
         <div class="cache-panel-stat cache-panel-stat--primary">
           <VIcon icon="mdi-database-outline" :size="isMobile ? 32 : 22" />
           <div>
-            <strong class="num">{{ totalCount }}</strong>
+            <strong class="num">{{ cacheData.count }}</strong>
             <span>{{ t('setting.cache.totalCount') }}</span>
           </div>
         </div>
         <div class="cache-panel-stat cache-panel-stat--success">
           <VIcon icon="mdi-check-decagram-outline" :size="isMobile ? 32 : 22" />
           <div>
-            <strong class="num">{{ recognizedCount }}</strong>
+            <strong class="num">{{ cacheData.recognized }}</strong>
             <span>{{ t('setting.cache.recognized') }}</span>
           </div>
         </div>
         <div v-if="!isMobile || cacheData.shared_recognize_enabled" class="cache-panel-stat cache-panel-stat--warning">
           <VIcon icon="mdi-help-circle-outline" size="22" />
           <div>
-            <strong class="num">{{ unrecognizedCount }}</strong>
+            <strong class="num">{{ cacheData.unrecognized }}</strong>
             <span>{{ t('setting.cache.unrecognized') }}</span>
           </div>
         </div>
@@ -399,13 +281,13 @@ watch([searchFilter, statusFilter, typeFilter], () => {
           icon
           variant="text"
           color="warning"
-          :disabled="totalSelectedCount === 0"
+          :disabled="selectedItems.length === 0"
           :loading="loading"
           @click="deleteSelectedItems"
         >
           <VIcon icon="mdi-delete-sweep-outline" />
           <VTooltip activator="parent" location="bottom">
-            {{ t('setting.cache.deleteSelected') }} ({{ totalSelectedCount }})
+            {{ t('setting.cache.deleteSelected') }} ({{ selectedItems.length }})
           </VTooltip>
         </VBtn>
         <VBtn icon variant="text" color="error" :loading="loading" @click="clearAllCache">
@@ -426,18 +308,6 @@ watch([searchFilter, statusFilter, typeFilter], () => {
         :density="isMobile ? 'comfortable' : 'compact'"
         :single-line="isMobile"
         clearable
-        hide-details
-      />
-      <VSelect
-        v-model="typeFilter"
-        class="cache-panel-filter"
-        :label="isMobile ? undefined : t('setting.cache.recognitionType')"
-        :placeholder="isMobile ? t('setting.cache.recognitionType') : undefined"
-        :items="typeOptions"
-        prepend-inner-icon="mdi-shape-outline"
-        variant="outlined"
-        :density="isMobile ? 'comfortable' : 'compact'"
-        :single-line="isMobile"
         hide-details
       />
       <VSelect
@@ -463,162 +333,140 @@ watch([searchFilter, statusFilter, typeFilter], () => {
       </VBtn>
     </div>
 
-    <template v-if="showMediaSection">
-      <div v-if="typeFilter === 'all'" class="recognition-cache-section-title">
-        <VIcon icon="mdi-movie-search-outline" size="18" />
-        <span>{{ recognitionSourceName }}</span>
-      </div>
+    <template v-if="isMobile">
+      <VInfiniteScroll
+        v-if="mobileVisibleData.length > 0 || loading"
+        :key="mobileInfiniteKey"
+        mode="intersect"
+        side="end"
+        :items="mobileVisibleData"
+        class="recognition-cache-mobile-scroll"
+        @load="loadMoreMobileCache"
+      >
+        <template #loading>
+          <div class="cache-panel-load-state">
+            <VProgressCircular indeterminate color="primary" size="22" width="3" />
+            <span>{{ t('setting.cache.loadingMore') }}</span>
+          </div>
+        </template>
 
-      <template v-if="isMobile">
-        <VInfiniteScroll
-          v-if="mobileVisibleData.length > 0 || loading"
-          :key="mobileInfiniteKey"
-          mode="intersect"
-          side="end"
+        <template #empty />
+
+        <ProgressiveCardGrid
+          v-if="mobileVisibleData.length > 0"
           :items="mobileVisibleData"
-          class="recognition-cache-mobile-scroll"
-          @load="loadMoreMobileCache"
+          :columns="1"
+          :gap="10"
+          :estimated-item-height="152"
+          :overscan-rows="5"
+          :get-item-key="getRecognitionCacheItemKey"
         >
-          <template #loading>
-            <div class="cache-panel-load-state">
-              <VProgressCircular indeterminate color="primary" size="22" width="3" />
-              <span>{{ t('setting.cache.loadingMore') }}</span>
-            </div>
+          <template #default="{ item }">
+            <article class="recognition-cache-mobile-item">
+              <div class="recognition-cache-poster rounded-md">
+                <VImg v-if="getPosterUrl(item)" :src="getPosterUrl(item)" :alt="item.title || item.key" cover />
+                <VIcon v-else icon="mdi-image-off-outline" size="28" />
+              </div>
+
+              <div class="recognition-cache-mobile-item__content">
+                <div class="recognition-cache-mobile-item__title">
+                  {{ item.title || t('setting.cache.unrecognized') }}
+                </div>
+                <div class="recognition-cache-mobile-item__meta">
+                  <VChip size="x-small" variant="tonal" :color="getMediaTypeColor(item.media_type)">
+                    {{ getMediaTypeLabel(item.media_type) }}
+                  </VChip>
+                  <span v-if="item.year" class="num">{{ item.year }}</span>
+                  <span v-if="isRecognized(item)" class="num"
+                    >{{ recognitionIdLabel }} #{{ getRecognitionId(item) }}</span
+                  >
+                </div>
+                <div class="recognition-cache-mobile-item__key">{{ item.key }}</div>
+              </div>
+
+              <VBtn
+                icon
+                size="small"
+                variant="text"
+                color="error"
+                :aria-label="t('common.delete')"
+                @click="deleteSingleItem(item)"
+              >
+                <VIcon icon="mdi-delete-outline" size="20" />
+              </VBtn>
+            </article>
           </template>
+        </ProgressiveCardGrid>
+      </VInfiniteScroll>
 
-          <template #empty />
+      <div v-else class="cache-panel-empty">
+        <VIcon icon="mdi-database-search-outline" size="42" />
+        <strong>{{ t('setting.cache.noRecognitionCache', { source: recognitionSourceName }) }}</strong>
+        <span>{{ t('setting.cache.noRecognitionCacheHint') }}</span>
+      </div>
+    </template>
 
-          <ProgressiveCardGrid
-            v-if="mobileVisibleData.length > 0"
-            :items="mobileVisibleData"
-            :columns="1"
-            :gap="10"
-            :estimated-item-height="152"
-            :overscan-rows="5"
-            :get-item-key="getRecognitionCacheItemKey"
-          >
-            <template #default="{ item }">
-              <article class="recognition-cache-mobile-item">
-                <div class="recognition-cache-poster rounded-md">
-                  <VImg v-if="getPosterUrl(item)" :src="getPosterUrl(item)" :alt="item.title || item.key" cover />
-                  <VIcon v-else icon="mdi-image-off-outline" size="28" />
-                </div>
+    <VDataTable
+      v-else
+      v-model="selectedItems"
+      class="recognition-cache-table"
+      :headers="tableHeaders"
+      :items="filteredData"
+      :loading="loading"
+      item-value="key"
+      show-select
+      hover
+      :items-per-page-text="t('common.itemsPerPage')"
+      :no-data-text="t('common.noDataText')"
+      :loading-text="t('common.loadingText')"
+    >
+      <template #item.poster="{ item }">
+        <div class="recognition-cache-table__poster rounded-md">
+          <VImg v-if="getPosterUrl(item)" :src="getPosterUrl(item)" :alt="item.title || item.key" cover />
+          <VIcon v-else icon="mdi-image-off-outline" />
+        </div>
+      </template>
 
-                <div class="recognition-cache-mobile-item__content">
-                  <div class="recognition-cache-mobile-item__title">
-                    {{ item.title || t('setting.cache.unrecognized') }}
-                  </div>
-                  <div class="recognition-cache-mobile-item__meta">
-                    <VChip size="x-small" variant="tonal" :color="getMediaTypeColor(item.media_type)">
-                      {{ getMediaTypeLabel(item.media_type) }}
-                    </VChip>
-                    <span v-if="item.year" class="num">{{ item.year }}</span>
-                    <span v-if="isRecognized(item)" class="num"
-                      >{{ recognitionIdLabel }} #{{ getRecognitionId(item) }}</span
-                    >
-                  </div>
-                  <div class="recognition-cache-mobile-item__key">{{ item.key }}</div>
-                </div>
+      <template #item.key="{ item }">
+        <div class="recognition-cache-table__key">{{ item.key }}</div>
+      </template>
 
-                <VBtn
-                  icon
-                  size="small"
-                  variant="text"
-                  color="error"
-                  :aria-label="t('common.delete')"
-                  @click="deleteSingleItem(item)"
-                >
-                  <VIcon icon="mdi-delete-outline" size="20" />
-                </VBtn>
-              </article>
-            </template>
-          </ProgressiveCardGrid>
-        </VInfiniteScroll>
+      <template #item.result="{ item }">
+        <div class="recognition-cache-result">
+          <strong>{{ item.title || t('setting.cache.unrecognized') }}</strong>
+          <span v-if="item.year" class="num">{{ item.year }}</span>
+          <VChip size="x-small" variant="tonal" :color="getMediaTypeColor(item.media_type)">
+            {{ getMediaTypeLabel(item.media_type) }}
+          </VChip>
+        </div>
+      </template>
 
-        <div v-else class="cache-panel-empty">
+      <template #item.recognition_id="{ item }">
+        <span v-if="isRecognized(item)" class="font-weight-medium num">#{{ getRecognitionId(item) }}</span>
+        <span v-else class="text-medium-emphasis">-</span>
+      </template>
+
+      <template #item.status="{ item }">
+        <VChip size="small" variant="tonal" :color="isRecognized(item) ? 'success' : 'warning'">
+          {{ getRecognitionStatusLabel(item) }}
+        </VChip>
+      </template>
+
+      <template #item.actions="{ item }">
+        <VBtn icon size="small" variant="text" color="error" @click="deleteSingleItem(item)">
+          <VIcon icon="mdi-delete-outline" size="18" />
+          <VTooltip activator="parent" location="start">{{ t('common.delete') }}</VTooltip>
+        </VBtn>
+      </template>
+
+      <template #no-data>
+        <div class="cache-panel-empty">
           <VIcon icon="mdi-database-search-outline" size="42" />
           <strong>{{ t('setting.cache.noRecognitionCache', { source: recognitionSourceName }) }}</strong>
           <span>{{ t('setting.cache.noRecognitionCacheHint') }}</span>
         </div>
       </template>
-
-      <VDataTable
-        v-else
-        v-model="selectedItems"
-        class="recognition-cache-table"
-        :headers="tableHeaders"
-        :items="filteredData"
-        :loading="loading"
-        item-value="key"
-        show-select
-        hover
-        :items-per-page-text="t('common.itemsPerPage')"
-        :no-data-text="t('common.noDataText')"
-        :loading-text="t('common.loadingText')"
-      >
-        <template #item.poster="{ item }">
-          <div class="recognition-cache-table__poster rounded-md">
-            <VImg v-if="getPosterUrl(item)" :src="getPosterUrl(item)" :alt="item.title || item.key" cover />
-            <VIcon v-else icon="mdi-image-off-outline" />
-          </div>
-        </template>
-
-        <template #item.key="{ item }">
-          <div class="recognition-cache-table__key">{{ item.key }}</div>
-        </template>
-
-        <template #item.result="{ item }">
-          <div class="recognition-cache-result">
-            <strong>{{ item.title || t('setting.cache.unrecognized') }}</strong>
-            <span v-if="item.year" class="num">{{ item.year }}</span>
-            <VChip size="x-small" variant="tonal" :color="getMediaTypeColor(item.media_type)">
-              {{ getMediaTypeLabel(item.media_type) }}
-            </VChip>
-          </div>
-        </template>
-
-        <template #item.recognition_id="{ item }">
-          <span v-if="isRecognized(item)" class="font-weight-medium num">#{{ getRecognitionId(item) }}</span>
-          <span v-else class="text-medium-emphasis">-</span>
-        </template>
-
-        <template #item.status="{ item }">
-          <VChip size="small" variant="tonal" :color="isRecognized(item) ? 'success' : 'warning'">
-            {{ getRecognitionStatusLabel(item) }}
-          </VChip>
-        </template>
-
-        <template #item.actions="{ item }">
-          <VBtn icon size="small" variant="text" color="error" @click="deleteSingleItem(item)">
-            <VIcon icon="mdi-delete-outline" size="18" />
-            <VTooltip activator="parent" location="start">{{ t('common.delete') }}</VTooltip>
-          </VBtn>
-        </template>
-
-        <template #no-data>
-          <div class="cache-panel-empty">
-            <VIcon icon="mdi-database-search-outline" size="42" />
-            <strong>{{ t('setting.cache.noRecognitionCache', { source: recognitionSourceName }) }}</strong>
-            <span>{{ t('setting.cache.noRecognitionCacheHint') }}</span>
-          </div>
-        </template>
-      </VDataTable>
-    </template>
-
-    <template v-if="showMusicSection">
-      <div v-if="typeFilter === 'all'" class="recognition-cache-section-title">
-        <VIcon icon="mdi-music-note-outline" size="18" />
-        <span>{{ musicSourceName }}</span>
-      </div>
-
-      <MusicRecognitionCachePanel
-        :items="filteredMusicData"
-        :loading="loading"
-        :selected-items="selectedMusicItems"
-        @update:selected-items="selectedMusicItems = $event"
-        @delete="deleteMusicItem"
-      />
-    </template>
+    </VDataTable>
   </section>
 </template>
 
@@ -633,16 +481,6 @@ watch([searchFilter, statusFilter, typeFilter], () => {
   gap: 16px;
   min-block-size: 0;
   overflow-y: auto;
-}
-
-.recognition-cache-section-title {
-  display: flex;
-  align-items: center;
-  color: rgba(var(--v-theme-on-surface), 0.72);
-  font-size: 14px;
-  font-weight: 700;
-  gap: 8px;
-  margin-block-start: 4px;
 }
 
 .cache-panel-toolbar {
@@ -714,7 +552,7 @@ watch([searchFilter, statusFilter, typeFilter], () => {
 .cache-panel-filters {
   display: grid;
   gap: 12px;
-  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.28fr) minmax(150px, 0.28fr);
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.28fr);
 }
 
 .cache-panel-filters :deep(.v-field) {

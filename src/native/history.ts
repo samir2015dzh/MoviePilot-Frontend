@@ -130,8 +130,9 @@ export class NativeRouteHistory {
     const numericPosition = typeof position === 'number' ? position : undefined
     const intent = this.intent?.target === path ? this.intent : undefined
     // 搜索首页是独立入口，只保存搜索结果自己的返回链，不写入任何业务栏目。
-    const searchResult =
-      /^\/(media|person|credits|resource|music)(\/|$)|^\/browse\/(media|collection|person)(\/|$)/.test(route.path)
+    const searchResult = /^\/(media|person|credits|resource)(\/|$)|^\/browse\/(media|collection|person)(\/|$)/.test(
+      route.path,
+    )
     if (route.path === '/search' || (this.searchTrail && searchResult && intent?.kind !== 'root')) {
       let trail = this.searchTrail ?? ['/search']
       const index = trail.lastIndexOf(path)

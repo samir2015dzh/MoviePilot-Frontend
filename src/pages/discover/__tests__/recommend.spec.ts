@@ -11,7 +11,7 @@ import {
   saveRecommendConfigHandler,
 } from '@tests/support/msw/handlers/recommend'
 import { server } from '@tests/support/msw/server'
-import { mediaSourcesHandler, moduleCatalogHandler } from '@tests/support/msw/handlers/catalog'
+import { mediaSourcesHandler } from '@tests/support/msw/handlers/catalog'
 import { http } from 'msw'
 import { apiJson } from '@tests/support/msw/response'
 import { defineComponent, nextTick, ref, type Ref } from 'vue'
@@ -119,7 +119,7 @@ function dynamicRecommendSources(getSources: () => RecommendSource[], onRequest 
 
 describe('recommend page', () => {
   beforeEach(() => {
-    server.use(mediaSourcesHandler(), moduleCatalogHandler())
+    server.use(mediaSourcesHandler())
     mocks.openSharedDialog.mockReturnValue({
       close: mocks.closeDialog,
       id: 1,
@@ -142,13 +142,9 @@ describe('recommend page', () => {
     await renderRecommend()
 
     expect(await screen.findByText('自定义来源')).toBeInTheDocument()
-    expect(screen.getAllByTestId('recommend-view')).toHaveLength(6)
+    expect(screen.getAllByTestId('recommend-view')).toHaveLength(4)
     expect(screen.getByText('AniList 当前趋势')).toBeInTheDocument()
     expect(screen.getByText('AniList 本季热门')).toBeInTheDocument()
-    expect(screen.getByText('本周热门音乐')).toBeInTheDocument()
-    expect(screen.queryByText('TheAudioDB 热门专辑')).not.toBeInTheDocument()
-    expect(screen.queryByText('TheAudioDB 热门单曲')).not.toBeInTheDocument()
-    expect(screen.getByText('豆瓣音乐推荐')).toBeInTheDocument()
     expect(screen.queryByText('重复来源')).not.toBeInTheDocument()
     expect(remoteConfigRequests).toBe(0)
   })

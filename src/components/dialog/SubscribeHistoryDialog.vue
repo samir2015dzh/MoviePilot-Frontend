@@ -107,8 +107,6 @@ async function loadHistory({ done }: { done: any }) {
 async function reSubscribe(item: Subscribe) {
   if (item.type === '电影') {
     progressText.value = t('dialog.subscribeHistory.resubscribeMovie', { name: item.name })
-  } else if (item.type === '音乐') {
-    progressText.value = t('dialog.subscribeHistory.resubscribeMusic', { name: item.name })
   } else {
     progressText.value = t('dialog.subscribeHistory.resubscribeTv', { name: item.name, season: item.season })
   }
@@ -226,10 +224,10 @@ function getMediaTypeText(type: string | undefined) {
                 <VListItem v-native-card-menu="nativeHistoryMenu(item)">
                   <template #prepend>
                     <VImg
-                      :height="item.type === '音乐' ? 64 : 75"
-                      :width="item.type === '音乐' ? 64 : 50"
+                      height="75"
+                      width="50"
                       :src="item.poster"
-                      :aspect-ratio="item.type === '音乐' ? 1 : 2 / 3"
+                      :aspect-ratio="2 / 3"
                       class="subscribe-history-poster object-cover rounded ring-gray-500 me-3"
                       cover
                     >

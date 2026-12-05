@@ -47,7 +47,6 @@ const emit = defineEmits<{
 const mediaTypes: ReadonlyArray<{ icon: string; label: ClassificationMediaType }> = [
   { label: '电影', icon: 'mdi-movie-open-outline' },
   { label: '电视剧', icon: 'mdi-television-classic' },
-  { label: '音乐', icon: 'mdi-music-note-outline' },
 ]
 
 const { t } = useI18n()
@@ -180,7 +179,6 @@ function nextGeneratedCategoryId(mediaType: ClassificationMediaType): string {
   const prefix: Record<ClassificationMediaType, string> = {
     电影: 'movie',
     电视剧: 'tv',
-    音乐: 'music',
   }
   const usedIds = new Set(props.categories.map(category => category.id))
   let sequence = 1

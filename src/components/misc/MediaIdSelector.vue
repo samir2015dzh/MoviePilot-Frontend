@@ -1,15 +1,13 @@
 <script lang="ts" setup>
 import api from '@/api'
-import type { MediaDataSource, MediaInfo, MusicEntityType } from '@/api/types'
+import type { MediaDataSource, MediaInfo } from '@/api/types'
 import { useI18n } from 'vue-i18n'
-import { isMusicMediaSource } from '@/utils/mediaId'
 
 const { t } = useI18n()
 
 // 定义输入变量
 const props = defineProps<{
   type: MediaDataSource
-  musicTypes?: MusicEntityType[]
   initialKeyword?: string
 }>()
 
@@ -25,12 +23,6 @@ interface MediaSelectorItem {
   poster: string
   // 媒体类型
   type?: string
-  // 音乐实体类型
-  music_type?: MusicEntityType
-  // MusicBrainz Release Group 主类型
-  album_type?: string
-  // MusicBrainz Release Group 副类型
-  secondary_types?: string[]
 }
 
 // update:modelValue 事件
@@ -75,11 +67,10 @@ async function searchMedias() {
     const result: MediaInfo[] = await api.get('media/search', {
       params: {
         title: searchKeyword,
-        type: isMusicMediaSource(props.type) ? 'music' : 'media',
+        type: 'media',
         page: 1,
         count: 20,
         media_source: props.type,
-        ...(props.musicTypes?.length === 1 ? { music_type: props.musicTypes[0] } : {}),
       },
     })
 
@@ -91,32 +82,15 @@ async function searchMedias() {
     // 赋值
     for (const item of result) {
       if (item.media_source !== props.type) continue
-      if (props.musicTypes?.length && item.music_type && !props.musicTypes.includes(item.music_type)) {
-        continue
-      }
       const mediaId = item.media_id?.toString().trim()
       if (!mediaId) continue
-      const musicAlbum = item.music_type === 'album' || item.album === item.title ? undefined : item.album
-      const musicEntityLabels: Partial<Record<MusicEntityType, string>> = {
-        recording: t('music.entityRecording'),
-        album: t('music.entityAlbum'),
-        artist: t('music.entityArtist'),
-      }
-      const musicLabels = [
-        item.music_type ? musicEntityLabels[item.music_type] : undefined,
-        item.album_type,
-        ...(item.secondary_types || []),
-      ].filter(Boolean)
       items.value.push({
         id: mediaId,
-        poster: getW500Image(item.cover_url || item.poster_path),
+        poster: getW500Image(item.poster_path),
         type: item.type,
-        music_type: item.music_type,
-        album_type: item.album_type,
-        secondary_types: item.secondary_types,
         title: item.year ? `${item.title}（${item.year}）` : item.title || '',
-        label: item.type === '音乐' ? musicLabels.join(' · ') || item.type : item.type || '',
-        overview: item.type === '音乐' ? [item.artist, musicAlbum].filter(Boolean).join(' · ') : item.overview || '',
+        label: item.type || '',
+        overview: item.overview || '',
       })
     }
   } catch (e) {
@@ -136,10 +110,10 @@ onMounted(() => {
 })
 
 watch(
-  () => [props.initialKeyword?.trim() || '', props.type, props.musicTypes?.join(',') || ''] as const,
-  ([nextKeyword, nextType, nextMusicTypes], [previousKeyword, previousType, previousMusicTypes]) => {
+  () => [props.initialKeyword?.trim() || '', props.type] as const,
+  ([nextKeyword, nextType], [previousKeyword, previousType]) => {
     const keywordChanged = nextKeyword !== previousKeyword && nextKeyword !== keyword.value
-    const scopeChanged = nextType !== previousType || nextMusicTypes !== previousMusicTypes
+    const scopeChanged = nextType !== previousType
     if (!keywordChanged && !scopeChanged) return
     searchRequestId += 1
     loading.value = false

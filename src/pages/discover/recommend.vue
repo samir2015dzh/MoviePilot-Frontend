@@ -19,7 +19,6 @@ import {
 } from '@/utils/recommendSources'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { getMediaSourceCatalog, isMediaSourceCatalogLoaded } from '@/utils/mediaId'
-import { getModuleCatalog, isModuleCatalogLoaded, loadModuleCatalog } from '@/composables/useModuleCatalog'
 
 const ContentToggleSettingsDialog = defineAsyncComponent(
   () => import('@/components/dialog/ContentToggleSettingsDialog.vue'),
@@ -77,13 +76,7 @@ function openRecommendSettings() {
 const builtInRecommendSources = ref<RecommendViewSource[]>([])
 const viewList = reactive<RecommendViewSource[]>([])
 const mediaSourceCatalog = getMediaSourceCatalog()
-const moduleCatalog = getModuleCatalog()
-const newlyAddedBuiltInPaths = new Set([
-  'anilist/trending',
-  'anilist/popular-this-season',
-  'recommend/music_weekly',
-  'recommend/music_douban',
-])
+const newlyAddedBuiltInPaths = new Set(['anilist/trending', 'anilist/popular-this-season'])
 
 // 计算当前分类下显示的视图
 const filteredViews = computed(() => {
@@ -133,24 +126,15 @@ function enableMissingBuiltInSources(useDefaults = false) {
   })
 }
 
-/** 按当前后端模块快照重建可见的内置推荐榜单。 */
+/** 按当前后端媒体来源快照重建可见的内置推荐榜单。 */
 function refreshBuiltInRecommendSources() {
-  const candidates = createBuiltInRecommendSources(t)
-  const activeModuleIds = isModuleCatalogLoaded()
-    ? new Set(
-        getModuleCatalog()
-          .value.filter(item => item.active)
-          .map(item => item.id),
-      )
-    : undefined
   builtInRecommendSources.value = filterAvailableRecommendSources(
-    candidates,
+    createBuiltInRecommendSources(t),
     isMediaSourceCatalogLoaded().value ? getMediaSourceCatalog().value : undefined,
-    activeModuleIds,
   )
 }
 
-/** 按最新媒体来源、模块状态和已加载扩展源重建推荐列表。 */
+/** 按最新媒体来源和已加载扩展源重建推荐列表。 */
 function rebuildRecommendViewList() {
   refreshBuiltInRecommendSources()
   const nextViewList = [...builtInRecommendSources.value]
@@ -255,7 +239,6 @@ let timer: ReturnType<typeof setTimeout>
 onBeforeMount(async () => {
   initializationRequest = (async () => {
     await loadMediaSources()
-    await loadModuleCatalog()
     rebuildRecommendViewList()
     const hasConfig = await loadConfig()
     enableMissingBuiltInSources(!hasConfig)
@@ -264,8 +247,8 @@ onBeforeMount(async () => {
   await initializationRequest
 })
 
-watch([mediaSourceCatalog, moduleCatalog], () => {
-  if (!isMediaSourceCatalogLoaded().value && !isModuleCatalogLoaded().value) return
+watch(mediaSourceCatalog, () => {
+  if (!isMediaSourceCatalogLoaded().value) return
   rebuildRecommendViewList()
 })
 

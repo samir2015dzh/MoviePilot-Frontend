@@ -34,12 +34,12 @@ describe('MediaServerBindingDialog', () => {
             updated_at: bound ? 1700000000 : null,
           },
           {
-            server: 'Navidrome',
-            server_type: 'navidrome',
-            sync_mode: 'scrobble',
+            server: '书房绿联',
+            server_type: 'ugreen',
+            sync_mode: 'none',
             supports_binding: false,
             bound: false,
-            status: 'builtin',
+            status: 'unsupported',
             remote_username: null,
             source: null,
             updated_at: null,
@@ -73,7 +73,7 @@ describe('MediaServerBindingDialog', () => {
 
     expect(await screen.findByText('客厅 Emby')).toBeInTheDocument()
     expect(screen.getByText('仅进度同步')).toBeInTheDocument()
-    expect(screen.getByText('音乐记录')).toBeInTheDocument()
+    expect(screen.getByText('暂不支持')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '绑定' }))
     await fireEvent.update(screen.getByLabelText('媒体服务器用户名 / 邮箱'), 'alice_emby')

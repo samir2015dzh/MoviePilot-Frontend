@@ -11,7 +11,6 @@ import router from '@/router'
 import { useGlobalSettingsStore } from '@/stores'
 import { getLogoUrl } from '@/utils/imageUtils'
 import { useI18n } from 'vue-i18n'
-import { isMusicMediaSource } from '@/utils/mediaId'
 import { useMediaSources } from '@/composables/useMediaSources'
 
 /** 整理预览中的单项路径或目录展示。 */
@@ -70,9 +69,6 @@ const MEDIA_SOURCE_LABELS: Record<string, string> = {
   anilist: 'AniList',
   bangumi: 'Bangumi',
   douban: 'Douban',
-  doubanmusic: '豆瓣音乐',
-  musicbrainz: 'MusicBrainz',
-  theaudiodb: 'TheAudioDB',
   themoviedb: 'TheMovieDb',
 }
 
@@ -85,9 +81,6 @@ const MEDIA_SOURCE_LOGOS: Record<string, string> = {
 // 无专属 logo 的数据源使用品牌色图标展示
 const MEDIA_SOURCE_ICONS: Record<string, { icon: string; color: string }> = {
   anilist: { icon: 'mdi-alpha-a-circle', color: '#02a9ff' },
-  musicbrainz: { icon: 'mdi-album', color: '#eb743b' },
-  theaudiodb: { icon: 'mdi-music-box-multiple', color: '#35a7a0' },
-  doubanmusic: { icon: 'mdi-music-circle', color: '#00b51d' },
 }
 
 const emit = defineEmits<{ close: [] }>()
@@ -118,9 +111,6 @@ const nameTestForm = reactive<NameTestForm>({
   source: getDefaultMediaSource(),
 })
 
-// 音乐识别不应用影视自定义识别词，隐藏输入区避免误导。
-const showCustomWords = computed(() => !isMusicMediaSource(nameTestForm.source))
-
 // 识别按钮状态
 const nameTestLoading = ref(false)
 
@@ -145,8 +135,6 @@ let transferPreviewRequestSeq = 0
 
 const metaInfo = computed(() => nameTestResult.value?.meta_info)
 const mediaInfo = computed(() => nameTestResult.value?.media_info)
-// 音乐识别结果按曲目、艺术家和专辑展示，且元信息没有 name 字段
-const isMusicResult = computed(() => mediaInfo.value?.type === '音乐' || metaInfo.value?.type === '音乐')
 // 识别成功以匹配到媒体信息为准；识别失败时同样返回解析元数据，但不代表识别成功
 const isRecognized = computed(() => Boolean(mediaInfo.value))
 // 识别失败时保持失败标题，解析出的名称只在解析链路中展示
@@ -157,12 +145,7 @@ const resultTitle = computed(() =>
 )
 const resultSubtitle = computed(() => {
   const parts = [mediaInfo.value?.year || metaInfo.value?.year]
-  if (isMusicResult.value) {
-    // 音乐结果没有季集信息，展示艺术家和专辑辅助确认
-    const artistText = mediaInfo.value?.artist || metaInfo.value?.artist
-    if (artistText) parts.push(artistText)
-    if (mediaInfo.value?.album) parts.push(mediaInfo.value.album)
-  } else if (metaInfo.value?.season_episode) {
+  if (metaInfo.value?.season_episode) {
     parts.push(metaInfo.value.season_episode)
   }
   return parts.filter(Boolean).join(' · ') || t('nameTest.waitingResult')
@@ -172,14 +155,6 @@ const mediaClassification = computed(() => {
   return [mediaInfo.value?.type || metaInfo.value?.type, libraryCategory].filter(Boolean).join(' · ') || '-'
 })
 const resourceChips = computed(() => {
-  if (isMusicResult.value) {
-    return [
-      mediaInfo.value?.music_type,
-      metaInfo.value?.audio_format,
-      metaInfo.value?.audio_specs,
-      mediaInfo.value?.metadata_category,
-    ].filter(Boolean) as string[]
-  }
   return [
     metaInfo.value?.web_source,
     metaInfo.value?.edition,
@@ -207,13 +182,6 @@ function getMediaOfficialLink(media: MediaInfo, source: string, mediaId: string)
       return `https://bgm.tv/subject/${encodedId}`
     case 'anilist':
       return `https://anilist.co/anime/${encodedId}`
-    case 'musicbrainz':
-      // MusicBrainz 各实体共用 UUID，优先使用识别结果自带的详情页地址
-      return media.detail_link || `https://musicbrainz.org/recording/${encodedId}`
-    case 'theaudiodb':
-      return media.detail_link || `https://www.theaudiodb.com/track/${encodedId}`
-    case 'doubanmusic':
-      return media.detail_link || `https://music.douban.com/subject/${encodedId}`
     default:
       return undefined
   }
@@ -257,14 +225,10 @@ const pipelineSteps = computed<PipelineStep[]>(() => [
   {
     icon: 'mdi-puzzle-check-outline',
     title: t('nameTest.steps.meta.title'),
-    value: isMusicResult.value
-      ? // 音乐元信息展示曲名、艺术家、专辑和音频格式
-        [metaInfo.value?.title, metaInfo.value?.artist, metaInfo.value?.album, metaInfo.value?.audio_format]
-          .filter(Boolean)
-          .join(' · ') || '-'
-      : [metaInfo.value?.name, metaInfo.value?.resource_term, metaInfo.value?.release_group]
-          .filter(Boolean)
-          .join(' · ') || '-',
+    value:
+      [metaInfo.value?.name, metaInfo.value?.resource_term, metaInfo.value?.release_group]
+        .filter(Boolean)
+        .join(' · ') || '-',
   },
   {
     icon: 'mdi-shape-outline',
@@ -373,7 +337,6 @@ async function loadTransferPreview(seq: number, snapshot: TransferPreviewRequest
           media_source: identity?.source || snapshot.source,
           media_id: identity?.mediaId,
           mtype: recognizedMedia.type || undefined,
-          music_type: recognizedMedia.music_type || undefined,
         },
         feedback: 'silent',
       },
@@ -449,8 +412,7 @@ async function nameTest() {
   const requestSnapshot: TransferPreviewRequestSnapshot = {
     title: normalizedTitle,
     subtitle: nameTestForm.subtitle,
-    // 音乐识别不应用识别词，隐藏状态下不随请求携带
-    customWords: showCustomWords.value ? nameTestForm.customWords?.trim() || undefined : undefined,
+    customWords: nameTestForm.customWords?.trim() || undefined,
     source: nameTestForm.source,
   }
 
@@ -559,7 +521,7 @@ async function saveCustomWords() {
               prepend-inner-icon="mdi-subtitles"
             />
           </VCol>
-          <VCol v-if="showCustomWords" cols="12" class="shortcut-form-col">
+          <VCol cols="12" class="shortcut-form-col">
             <VTextarea
               v-model="nameTestForm.customWords"
               :label="t('nameTest.customWords')"

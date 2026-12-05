@@ -32,7 +32,7 @@ export function formatClassificationCategoryOptionTitle(
 export function classificationCategoryDisplayName(
   category: Pick<ClassificationCategory, 'id' | 'name' | 'path'>,
 ): string {
-  return /^(movie|tv|music)\.uncategorized$/.test(category.id) &&
+  return /^(movie|tv)\.uncategorized$/.test(category.id) &&
     category.name === '未分类' &&
     category.path.length === 2 &&
     category.path[0] === '未分类' &&

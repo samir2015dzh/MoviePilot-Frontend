@@ -7,11 +7,8 @@ import noImage from '@images/no-image.jpeg'
 import { useGlobalSettingsStore } from '@/stores'
 import { useNativePageHeader } from '@/native/page'
 import { getProxyImageUrl } from '@/utils/imageUtils'
-import { getNativePlaybackArtworkURL, playMediaServerLibraryItem } from '@/utils/mediaPlayback'
+import { playMediaServerLibraryItem } from '@/utils/mediaPlayback'
 import { useI18n } from 'vue-i18n'
-
-/** 媒体库搜索支持的结果筛选类型。 */
-type LibraryFilter = 'all' | '电视剧' | '音乐'
 
 /** 媒体服务器提供的季、集与真实单集条目标识。 */
 interface EpisodeMap {
@@ -24,7 +21,6 @@ const router = useRouter()
 const settings = useGlobalSettingsStore()
 
 const searchText = ref('')
-const activeFilter = ref<LibraryFilter>('all')
 const results = ref<MediaServerPlayItem[]>([])
 const loading = ref(false)
 const failed = ref(false)
@@ -99,7 +95,7 @@ function episodeImage(path: string) {
   return `https://${settings.globalSettings.TMDB_IMAGE_DOMAIN}/t/p/w500${path}`
 }
 
-/** 请求媒体服务器搜索当前关键词的电视剧和音乐单曲。 */
+/** 请求媒体服务器搜索当前关键词的电视剧。 */
 async function searchLibrary() {
   const query = keyword.value
   const generation = ++requestGeneration.value
@@ -112,9 +108,8 @@ async function searchLibrary() {
   loading.value = true
   failed.value = false
   try {
-    const types = activeFilter.value === 'all' ? ['电视剧', '音乐'] : [activeFilter.value]
     const items = await api.get<MediaServerPlayItem[]>('mediaserver/search', {
-      params: { keyword: query, type: types, limit: 40 },
+      params: { keyword: query, type: ['电视剧'], limit: 40 },
       paramsSerializer: { indexes: null },
       feedback: 'silent',
     })
@@ -134,7 +129,6 @@ async function searchLibrary() {
 function submitSearch() {
   const query = searchText.value.trim()
   if (!query) return
-  activeFilter.value = 'all'
   void router.replace({ path: '/media-library/search', query: { query } })
 }
 
@@ -189,29 +183,6 @@ async function openEpisodePicker(item: MediaServerPlayItem) {
   }
 }
 
-/** 选择媒体库命中的音乐单曲后直接打开 App 原生音频播放器。 */
-function playTrack(item: MediaServerPlayItem) {
-  const itemId = item.item_id || item.id
-  if (!itemId || !item.server) return
-  const queue = results.value
-    .filter(track => track.type === '音乐' && (track.item_id || track.id) && track.server)
-    .map(track => ({
-      itemId: String(track.item_id || track.id),
-      title: track.title,
-      server: track.server,
-      ...(getNativePlaybackArtworkURL(track.image, track.use_cookies)
-        ? { artworkURL: getNativePlaybackArtworkURL(track.image, track.use_cookies) }
-        : {}),
-    }))
-  playMediaServerLibraryItem(
-    String(itemId),
-    item.title,
-    item.server,
-    getNativePlaybackArtworkURL(item.image, item.use_cookies),
-    queue,
-  )
-}
-
 /** 按所选季集条目打开原生视频播放器，并将服务器来源一并传给后端。 */
 function playEpisode(item: PlayableEpisode) {
   const series = selectedSeries.value
@@ -226,12 +197,6 @@ function playEpisode(item: PlayableEpisode) {
   )
 }
 
-/** 选择电视剧时显示剧集清单；音乐条目则立即开始播放。 */
-function openResult(item: MediaServerPlayItem) {
-  if (item.type === '电视剧') void openEpisodePicker(item)
-  else playTrack(item)
-}
-
 watch(
   keyword,
   value => {
@@ -239,7 +204,7 @@ watch(
   },
   { immediate: true },
 )
-watch([keyword, activeFilter], searchLibrary, { immediate: true })
+watch(keyword, searchLibrary, { immediate: true })
 watch(episodeDialog, visible => {
   if (!visible) episodeGeneration++
 })
@@ -266,13 +231,6 @@ useNativePageHeader({ title: () => t('dialog.searchBar.mediaLibrary') })
         />
         <VBtn icon="mdi-magnify" color="primary" variant="tonal" :aria-label="t('common.search')" type="submit" />
       </form>
-      <div class="library-search-filters" role="group" :aria-label="t('dialog.searchBar.mediaLibrary')">
-        <VBtnToggle v-model="activeFilter" mandatory density="comfortable" divided>
-          <VBtn value="all">{{ t('common.all') }}</VBtn>
-          <VBtn value="电视剧">{{ t('mediaType.tv') }}</VBtn>
-          <VBtn value="音乐">{{ t('mediaType.music') }}</VBtn>
-        </VBtnToggle>
-      </div>
     </header>
 
     <section class="library-search-results" aria-live="polite">
@@ -284,7 +242,7 @@ useNativePageHeader({ title: () => t('dialog.searchBar.mediaLibrary') })
           class="library-result-row"
           type="button"
           :aria-label="`${item.title}, ${item.type}`"
-          @click="openResult(item)"
+          @click="openEpisodePicker(item)"
         >
           <img
             class="library-result-poster"
@@ -302,12 +260,7 @@ useNativePageHeader({ title: () => t('dialog.searchBar.mediaLibrary') })
               <span v-if="item.server">{{ item.server }}</span>
             </span>
           </span>
-          <VIcon
-            class="library-result-action"
-            :icon="item.type === '电视剧' ? 'mdi-chevron-right' : 'mdi-play-circle-outline'"
-            size="24"
-            aria-hidden="true"
-          />
+          <VIcon class="library-result-action" icon="mdi-chevron-right" size="24" aria-hidden="true" />
         </button>
       </div>
       <VAlert v-else-if="failed" type="error" variant="tonal" density="compact">
@@ -354,12 +307,6 @@ useNativePageHeader({ title: () => t('dialog.searchBar.mediaLibrary') })
   grid-template-columns: minmax(0, 1fr) 2.75rem;
   align-items: center;
   gap: 0.5rem;
-}
-
-.library-search-filters {
-  display: flex;
-  overflow-x: auto;
-  padding-block: 0.125rem;
 }
 
 .library-result-list {

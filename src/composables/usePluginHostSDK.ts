@@ -65,7 +65,6 @@ export function providePluginHostSDK(options: PluginHostSDKOptions): PluginHostS
           ui: { toast: useToast(), dialog: openSharedDialog, confirm: useConfirm() },
           subscriptions: {
             create: usePluginNativeSubscribe(() => scope.capture('subscribe')),
-            createMusic: usePluginNativeSubscribe(() => scope.capture('subscribe', 'subscribe.music'), true),
             manage: usePluginSubscriptionManager(scope),
           },
         })

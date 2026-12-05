@@ -34,7 +34,7 @@ describe('recommendSources', () => {
   it('creates the complete built-in source contract', () => {
     const sources = createBuiltInRecommendSources(translate)
 
-    expect(sources).toHaveLength(17)
+    expect(sources).toHaveLength(15)
     expect(sources[0]).toEqual({
       apipath: 'recommend/tmdb_trending',
       linkurl: '/browse/recommend/tmdb_trending?title=translated:recommend.trendingNow',
@@ -60,15 +60,6 @@ describe('recommendSources', () => {
       title: 'translated:recommend.anilistPopularThisSeason',
       type: 'translated:recommend.categoryAnime',
     })
-    expect(sources).toContainEqual({
-      apipath: 'recommend/music_weekly',
-      linkurl: '/browse/recommend/music_weekly?title=translated:recommend.listenBrainzWeekly',
-      title: 'translated:recommend.listenBrainzWeekly',
-      type: 'translated:recommend.categoryMusic',
-    })
-    expect(
-      sources.filter(source => source.type === 'translated:recommend.categoryMusic').map(source => source.apipath),
-    ).toEqual(['recommend/music_weekly', 'recommend/music_douban'])
     expect(
       sources.filter(source => source.type === 'translated:recommend.categoryAnime').map(source => source.apipath),
     ).toEqual([

@@ -223,7 +223,7 @@ function fieldDefinition(
   return {
     id,
     label,
-    group: id.startsWith('music.') ? '音乐' : '媒体',
+    group: '媒体',
     description: `${label}说明`,
     value_type: valueType,
     operators,
@@ -232,7 +232,7 @@ function fieldDefinition(
     allow_custom_values: allowCustomValues,
     source_support: {
       douban: 'unavailable',
-      musicbrainz: 'native',
+      bangumi: 'native',
       themoviedb: 'partial',
     },
   }
@@ -257,7 +257,7 @@ const fields: ClassificationFieldDefinition[] = [
   fieldDefinition('media.year', '年份', 'year', ['gte', 'between', 'exists'], [], ['电影', '电视剧']),
   fieldDefinition('media.genre_keys', '风格', 'string_list', ['contains_any', 'contains_all', 'exists']),
   fieldDefinition('media.adult', '成人内容', 'boolean', ['equals', 'is_true', 'is_false', 'exists']),
-  fieldDefinition('music.tags', '音乐标签', 'string_list', ['contains_any'], [], ['音乐']),
+  fieldDefinition('media.season_count', '季数', 'integer', ['gte'], [], ['电视剧']),
   {
     ...fieldDefinition('extensions.themoviedb.genre_ids', '风格（旧规则）', 'string_list', ['contains_any']),
     group: '旧规则',
@@ -273,7 +273,7 @@ const defaultProps = {
   sourceOptions: [
     { value: 'themoviedb', title: 'TheMovieDB' },
     { value: 'douban', title: '豆瓣' },
-    { value: 'musicbrainz', title: 'MusicBrainz' },
+    { value: 'bangumi', title: 'Bangumi' },
   ] as ClassificationSourceOption[],
 }
 
@@ -311,7 +311,7 @@ describe('ClassificationConditionBuilder', () => {
     const fieldSelect = screen.getByTestId('field-select')
     expect(fieldSelect).toHaveAttribute('aria-label', '条件字段')
     expect(within(fieldSelect).getByRole('button', { name: '媒体 · 年份' })).toBeInTheDocument()
-    expect(within(fieldSelect).queryByRole('button', { name: '音乐 · 音乐标签' })).not.toBeInTheDocument()
+    expect(within(fieldSelect).queryByRole('button', { name: '媒体 · 季数' })).not.toBeInTheDocument()
     expect(within(fieldSelect).queryByRole('button', { name: '风格（兼容字段）' })).not.toBeInTheDocument()
 
     const operatorSelect = screen.getByTestId('operator-select')
@@ -476,13 +476,13 @@ describe('ClassificationConditionBuilder', () => {
     const hints = screen.getByTestId('source-support-hints')
     expect(hints).toHaveTextContent('TheMovieDB：部分支持')
     expect(hints).toHaveTextContent('豆瓣：不可用')
-    expect(hints).not.toHaveTextContent('musicbrainz')
+    expect(hints).not.toHaveTextContent('bangumi')
     expect(screen.getByTestId('source-scope-note')).toHaveTextContent('多个来源表示任一来源即可命中')
 
     await result.rerender({
       ...defaultProps,
       modelValue: { field: 'media.title', operator: 'equals', value: '标题' },
-      sources: ['musicbrainz'],
+      sources: ['bangumi'],
     })
     expect(screen.queryByTestId('source-support-hints')).not.toBeInTheDocument()
   })

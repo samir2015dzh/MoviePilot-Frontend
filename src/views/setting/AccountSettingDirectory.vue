@@ -86,7 +86,6 @@ interface DirectorySystemSettings {
     SCRAP_SOURCE: string
     MOVIE_RENAME_FORMAT: string | null
     TV_RENAME_FORMAT: string | null
-    MUSIC_RENAME_FORMAT: string | null
   }
 }
 
@@ -95,7 +94,6 @@ const SystemSettings = ref<DirectorySystemSettings>({
     SCRAP_SOURCE: 'themoviedb',
     MOVIE_RENAME_FORMAT: null,
     TV_RENAME_FORMAT: null,
-    MUSIC_RENAME_FORMAT: null,
   },
 })
 
@@ -131,13 +129,6 @@ const tvRenameFormat = computed({
   get: () => SystemSettings.value.Basic.TV_RENAME_FORMAT ?? '',
   set: (value: string) => {
     SystemSettings.value.Basic.TV_RENAME_FORMAT = value || null
-  },
-})
-
-const musicRenameFormat = computed({
-  get: () => SystemSettings.value.Basic.MUSIC_RENAME_FORMAT ?? '',
-  set: value => {
-    SystemSettings.value.Basic.MUSIC_RENAME_FORMAT = value || null
   },
 })
 
@@ -611,29 +602,6 @@ const nativeAddStorageMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 />
                 <div class="rename-format-editor__hint">
                   {{ t('setting.directory.movieRenameFormatHint') }}
-                </div>
-              </div>
-            </VCol>
-            <VCol cols="12">
-              <div class="rename-format-editor">
-                <div class="rename-format-editor__label">
-                  <VIcon icon="mdi-music-note" size="20" class="me-2" />
-                  <span>{{ t('setting.directory.musicRenameFormat') }}</span>
-                </div>
-                <VAceEditor
-                  v-model:value="musicRenameFormat"
-                  lang="jinja2"
-                  :theme="editorTheme"
-                  :options="renameEditorOptions"
-                  :print-margin="false"
-                  :min-lines="4"
-                  :max-lines="12"
-                  wrap
-                  class="rename-format-editor__ace"
-                  @init="configureAceEditorPadding"
-                />
-                <div class="rename-format-editor__hint">
-                  {{ t('setting.directory.musicRenameFormatHint') }}
                 </div>
               </div>
             </VCol>

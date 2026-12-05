@@ -544,7 +544,6 @@ describe('AccountSettingSystem', () => {
     mocks.useLlmProviderDirectory.mockReset()
     mocks.useSilentSettingRefresh.mockReset()
     systemEnv = {
-      ACOUSTID_API_KEY: 'b1auxfOzAg',
       APP_DOMAIN: 'https://moviepilot.example',
       API_TOKEN: '1234567890abcdef',
       DB_TYPE: 'sqlite',
@@ -566,34 +565,6 @@ describe('AccountSettingSystem', () => {
     mocks.openSharedDialog.mockImplementation(() => createDialogController())
     mocks.apiPost.mockResolvedValue({ success: true })
     mockLoadedSettings()
-  })
-
-  it('loads and saves music provider settings from advanced media settings', async () => {
-    systemEnv.AMLL_BASE_URL = 'https://loaded-amll.example'
-    await renderSettings()
-    await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('system/env'))
-
-    await fireEvent.click(screen.getByRole('button', { name: /高级设置/ }))
-    await fireEvent.click(await screen.findByRole('tab', { name: '媒体' }))
-
-    const dialog = within(screen.getByRole('dialog'))
-    const input = await dialog.findByLabelText('AcoustID API Key')
-    expect(input).toHaveValue('b1auxfOzAg')
-    await fireEvent.update(input, 'custom-acoustid-key')
-    const amllInput = await dialog.findByLabelText('AMLL TTML 服务地址')
-    expect(amllInput).toHaveValue('https://loaded-amll.example')
-    await fireEvent.update(amllInput, 'https://custom-amll.example')
-    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-
-    await waitFor(() => {
-      expect(mocks.apiPost).toHaveBeenCalledWith(
-        'system/env',
-        expect.objectContaining({
-          ACOUSTID_API_KEY: 'custom-acoustid-key',
-          AMLL_BASE_URL: 'https://custom-amll.example',
-        }),
-      )
-    })
   })
 
   it('loads declared basic values, preserves defaults, and follows active refresh state', async () => {
@@ -1286,7 +1257,6 @@ describe('AccountSettingSystem', () => {
         movie_backdrop: 'overwrite',
         movie_nfo: 'missingOnly',
         movie_poster: 'skip',
-        music_lyrics: 'upgrade',
       }),
     )
     expect(mocks.toastSuccess).toHaveBeenCalledWith('高级设置保存成功')
@@ -1456,112 +1426,21 @@ describe('AccountSettingSystem', () => {
     expect(findPost('system/env')?.[1]).not.toHaveProperty('AI_AGENT_KNOWLEDGE_ENABLE')
   })
 
-  it('loads a disabled CUE setting and allows enabling it without online music modules', async () => {
-    systemEnv.MUSIC_CUE_ENABLE = false
-    systemEnv.MODULE_ENABLE = { MusicBrainzModule: false, TheAudioDbModule: false }
-    await renderSettings()
-    const dialog = await openAdvancedTab('媒体')
-    const cueSwitch = dialog.getByLabelText('音乐 CUE 识别')
-    expect(cueSwitch).not.toBeChecked()
-    await fireEvent.click(cueSwitch)
-    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(findPost('system/env')?.[1]).toEqual(expect.objectContaining({ MUSIC_CUE_ENABLE: true }))
-  })
-
-  it.each([undefined, true, false])('loads and saves local music covers with initial value %s', async initial => {
-    if (initial !== undefined) systemEnv.MUSIC_LOCAL_COVER_ENABLE = initial
-    systemEnv.MODULE_ENABLE = { MusicBrainzModule: false, TheAudioDbModule: false }
-    await renderSettings()
-    const dialog = await openAdvancedTab('媒体')
-    const coverSwitch = dialog.getByLabelText('音乐本地封面')
-    const enabled = initial ?? true
-    expect(coverSwitch).toHaveProperty('checked', enabled)
-    expect(coverSwitch.closest('section')).toHaveAccessibleName('音乐元数据')
-    await fireEvent.click(coverSwitch)
-    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(findPost('system/env')?.[1]).toEqual(expect.objectContaining({ MUSIC_LOCAL_COVER_ENABLE: !enabled }))
-  })
-
-  it.each([
-    [undefined, 'strict', '严格校验失败时回落忽略时长', 'fallback_ignore_duration'],
-    ['fallback_ignore_duration', 'fallback_ignore_duration', '忽略时长校验', 'ignore_duration'],
-    ['ignore_duration', 'ignore_duration', '严格校验（默认）', 'strict'],
-  ])(
-    'loads and saves automatic music track alignment from %s to %s',
-    async (initial, expectedInitial, targetLabel, expectedSaved) => {
-      if (initial !== undefined) systemEnv.MUSIC_TRACK_MATCH = initial
-      systemEnv.MODULE_ENABLE = { MusicBrainzModule: false, TheAudioDbModule: false }
-      await renderSettings()
-      const dialog = await openAdvancedTab('媒体')
-      const trackMatchSelect = dialog.getByLabelText('自动整理曲目对齐方式')
-      expect(trackMatchSelect).toHaveValue(expectedInitial)
-      expect(trackMatchSelect.closest('section')).toHaveAccessibleName('音乐元数据')
-      await selectOption('自动整理曲目对齐方式', targetLabel)
-      await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(findPost('system/env')?.[1]).toEqual(expect.objectContaining({ MUSIC_TRACK_MATCH: expectedSaved }))
-    },
-  )
-
-  it('shows artist canonical-name controls in advanced music settings and saves the selected fallback', async () => {
-    systemEnv.MODULE_ENABLE = { MusicBrainzModule: true }
-    await renderSettings()
-    const dialog = await openAdvancedTab('媒体')
-    const canonicalNameSwitch = dialog.getByLabelText('艺人规范名归一')
-
-    expect(canonicalNameSwitch).not.toBeChecked()
-    expect(dialog.queryByLabelText('非汉字艺人显示名回退策略')).not.toBeInTheDocument()
-    await fireEvent.click(canonicalNameSwitch)
-
-    const fallbackSelect = dialog.getByLabelText('非汉字艺人显示名回退策略')
-    expect(fallbackSelect).toHaveValue('zh_then_latin')
-    const firstMusicSwitch = dialog.getByLabelText('音乐媒体信息转简体中文')
-    expect(fallbackSelect.compareDocumentPosition(firstMusicSwitch) & 4).toBe(4)
-    await selectOption('非汉字艺人显示名回退策略', '优先拉丁别名，其次中文别名')
-    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(findPost('system/env')?.[1]).toEqual(
-      expect.objectContaining({
-        MUSIC_ARTIST_CANONICAL_NAME: true,
-        MUSIC_ARTIST_NAME_FALLBACK: 'latin_then_zh',
-      }),
-    )
-  })
-
   it('round-trips advanced media metadata, recognition, and Fanart settings', async () => {
     const user = userEvent.setup()
     await renderSettings()
     const dialog = await openAdvancedTab('媒体')
-    expect(dialog.getByLabelText('音乐媒体信息转简体中文')).toBeChecked()
-    expect(dialog.getByLabelText('音乐 CUE 识别')).toBeChecked()
-    expect(dialog.getByLabelText('歌词正文转简体中文')).not.toBeChecked()
-    expect(dialog.getByLabelText('音乐发行地区优先级')).toHaveValue(['CN', 'TW', 'HK'])
-    expect(dialog.getByLabelText('音乐文字字形优先级')).toHaveValue(['Hans', 'Hant', 'Latn'])
-    expect(dialog.getByLabelText('AMLL TTML 服务地址')).toHaveValue('https://api.amll.dev')
     await fireEvent.update(dialog.getByLabelText('TMDB API服务地址'), 'api.tmdb.org')
     await fireEvent.update(dialog.getByLabelText('TMDB API Key'), 'tmdb-key')
     await fireEvent.click(dialog.getByLabelText('Bangumi代理'))
     await fireEvent.update(dialog.getByLabelText('Bangumi 数据代理地址'), 'https://bangumi-api.example/base')
     await fireEvent.update(dialog.getByLabelText('Bangumi 图片代理地址'), 'https://bangumi-image.example/?url=')
-    await fireEvent.update(dialog.getByLabelText('AcoustID API Key'), 'acoustid-key')
-    await fireEvent.update(dialog.getByLabelText('TheAudioDB API Key'), 'audiodb-key')
-    await fireEvent.update(dialog.getByLabelText('LRCLIB 服务地址'), 'https://lyrics.example')
-    await fireEvent.update(dialog.getByLabelText('AMLL TTML 服务地址'), 'https://amll.example')
-    await fireEvent.update(dialog.getByLabelText('歌词批次查询预算'), '90')
-    await fireEvent.update(dialog.getByLabelText('歌词来源最大重试等待'), '3')
     await fireEvent.update(dialog.getByLabelText('TMDB 图片服务地址'), 'image.tmdb.org')
-    await fireEvent.update(dialog.getByLabelText('音乐封面代理地址'), 'https://music.example')
     await selectOption('TMDB 元数据语言', '繁体中文')
     await fireEvent.update(dialog.getByLabelText('单条媒体元数据缓存有效期'), '48')
     for (const label of [
       '跟随TMDB识别整理',
       'TMDB 刮削原语种图片',
-      '音乐媒体信息转简体中文',
-      '歌词正文转简体中文',
-      '音乐 CUE 识别',
       '优先使用插件识别',
       '共享使用媒体识别数据',
       'Fanart图片数据源',
@@ -1579,8 +1458,6 @@ describe('AccountSettingSystem', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(findPost('system/env')?.[1]).toEqual(
       expect.objectContaining({
-        ACOUSTID_API_KEY: 'acoustid-key',
-        AMLL_BASE_URL: 'https://amll.example',
         BANGUMI_PROXY_ENABLE: true,
         BANGUMI_API_DOMAIN: 'https://bangumi-api.example/base',
         BANGUMI_IMAGE_DOMAIN: 'https://bangumi-image.example/?url=',
@@ -1588,15 +1465,6 @@ describe('AccountSettingSystem', () => {
         FANART_LANG: 'zh,ja',
         MEDIA_RECOGNIZE_SHARE: false,
         META_CACHE_EXPIRE: '48',
-        LRCLIB_BASE_URL: 'https://lyrics.example',
-        LYRICS_BATCH_TIMEOUT: 90,
-        LYRICS_PROVIDER_RETRY_MAX_WAIT: 3,
-        MUSIC_COVER_PROXY: 'https://music.example',
-        MUSIC_METADATA_TO_SIMPLIFIED: false,
-        MUSIC_LYRICS_TO_SIMPLIFIED: true,
-        MUSIC_CUE_ENABLE: false,
-        MUSIC_RELEASE_REGION_PRIORITY: 'CN,TW,HK',
-        MUSIC_RELEASE_SCRIPT_PRIORITY: 'Hans,Hant,Latn',
         RECOGNIZE_PLUGIN_FIRST: true,
         SCRAP_FOLLOW_TMDB: false,
         TMDB_API_DOMAIN: 'api.tmdb.org',
@@ -1604,29 +1472,9 @@ describe('AccountSettingSystem', () => {
         TMDB_IMAGE_DOMAIN: 'image.tmdb.org',
         TMDB_LOCALE: 'zh-TW',
         TMDB_SCRAP_ORIGINAL_IMAGE: true,
-        THEAUDIODB_API_KEY: 'audiodb-key',
       }),
     )
   })
-
-  it.each([false, true])(
-    'loads lyrics simplification %s and saves it independently of music modules',
-    async enabled => {
-      systemEnv.MUSIC_LYRICS_TO_SIMPLIFIED = enabled
-      systemEnv.MUSIC_METADATA_TO_SIMPLIFIED = true
-      systemEnv.MODULE_ENABLE = { MusicBrainzModule: false, LrclibModule: false, AmllModule: false }
-      await renderSettings()
-      const dialog = await openAdvancedTab('媒体')
-      const lyricsSwitch = dialog.getByLabelText('歌词正文转简体中文')
-      expect((lyricsSwitch as HTMLInputElement).checked).toBe(enabled)
-      await fireEvent.click(lyricsSwitch)
-      await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-      expect(findPost('system/env')?.[1]).toEqual(
-        expect.objectContaining({ MUSIC_LYRICS_TO_SIMPLIFIED: !enabled, MUSIC_METADATA_TO_SIMPLIFIED: true }),
-      )
-    },
-  )
 
   it('round-trips advanced network fields and extends both image access lists', async () => {
     const user = userEvent.setup()

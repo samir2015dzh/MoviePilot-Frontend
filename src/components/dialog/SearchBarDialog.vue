@@ -72,7 +72,7 @@ const SubscribeItems = ref<Subscribe[]>([])
 const chooseSiteDialog = ref(false)
 const selectedSites = ref<number[]>([])
 const allSites = ref<Site[]>([])
-const siteSearchType = ref<'torrent' | 'subtitle' | 'music'>('torrent')
+const siteSearchType = ref<'torrent' | 'subtitle'>('torrent')
 // 原生页选择站点只更新摘要，确认后由页面的主按钮执行搜索。
 const nativeSiteSelection = ref<NativeResourceType | null>(null)
 
@@ -106,7 +106,7 @@ const searchOverlayProps = computed(() =>
 const searchWord = ref<string | null>(null)
 
 type MediaSearchSource = MediaDataSource
-type MediaSearchType = 'media' | 'library' | 'music' | 'collection' | 'person'
+type MediaSearchType = 'media' | 'library' | 'collection' | 'person'
 
 interface MediaSearchSourceOption {
   label: string
@@ -125,25 +125,20 @@ interface MediaSearchAction {
 const selectedMediaSearchSources = reactive<Record<MediaSearchType, MediaSearchSource[]>>({
   media: [],
   library: [],
-  music: [],
   collection: [],
   person: [],
 })
 
 const { mediaSourceItems } = useMediaSources()
-const mediaSources = mediaSourceItems('media')
-const musicSources = mediaSourceItems('music')
+const mediaSources = mediaSourceItems(true)
 /** 将来源目录项转换为搜索来源选项，保持展示名与请求值分离。 */
-const searchSourceOptions = (sources: typeof mediaSources) =>
-  computed<MediaSearchSourceOption[]>(() =>
-    sources.value.map(source => ({
-      label: source.title,
-      name: source.title,
-      value: source.value,
-    })),
-  )
-const mediaSearchSources = searchSourceOptions(mediaSources)
-const musicSearchSources = searchSourceOptions(musicSources)
+const mediaSearchSources = computed<MediaSearchSourceOption[]>(() =>
+  mediaSources.value.map(source => ({
+    label: source.title,
+    name: source.title,
+    value: source.value,
+  })),
+)
 
 // 全局“媒体搜索数据源”配置（SEARCH_SOURCE），用于搜索框默认勾选，保证基础设置生效。
 const configuredMediaSearchSources = computed((): MediaSearchSource[] => {
@@ -167,7 +162,7 @@ let isInitializingSources = false
 function initializeMediaSearchSources() {
   isInitializingSources = true
   try {
-    ;(['media', 'library', 'music', 'collection', 'person'] as const).forEach(searchType => {
+    ;(['media', 'library', 'collection', 'person'] as const).forEach(searchType => {
       const configured = configuredMediaSearchSources.value.filter(source =>
         mediaSearchSourceOptions.value[searchType].some(option => option.value === source),
       )
@@ -195,16 +190,12 @@ watch(
 
 // 按后端实际能力限定每类搜索可选的数据源。
 const mediaSearchSourceOptions = computed<Record<MediaSearchType, MediaSearchSourceOption[]>>(() => {
-  const personSources = new Set<MediaDataSource>(['themoviedb', 'douban', 'musicbrainz'])
+  const personSources = new Set<MediaDataSource>(['themoviedb', 'douban'])
   return {
     media: mediaSearchSources.value,
     library: [],
-    music: musicSearchSources.value,
     collection: mediaSearchSources.value.filter(source => source.value === 'themoviedb'),
-    person: [...mediaSearchSources.value, ...musicSearchSources.value].filter(
-      (source, index, sources) =>
-        personSources.has(source.value) && sources.findIndex(item => item.value === source.value) === index,
-    ),
+    person: mediaSearchSources.value.filter(source => personSources.has(source.value)),
   }
 })
 
@@ -236,12 +227,6 @@ const mediaSearchActions = computed(() => {
           },
         ]
       : []),
-    {
-      type: 'music',
-      icon: 'mdi-music-note-outline',
-      title: t('mediaType.music'),
-      description: t('music.searchDescription'),
-    },
     {
       type: 'collection',
       icon: 'mdi-movie-filter',
@@ -407,33 +392,12 @@ async function queryAllSites() {
   }
 }
 
-/** 查询支持音乐分类的启用站点，并将默认选择收敛到可用范围。 */
-async function queryMusicSites() {
-  try {
-    const data: Site[] = await api.get('site/media/music')
-    allSites.value = data.filter(item => item.is_active)
-    const availableIds = new Set(allSites.value.map(site => site.id))
-    selectedSites.value = selectedSites.value.filter(siteId => availableIds.has(siteId))
-    if (selectedSites.value.length === 0) {
-      selectedSites.value = allSites.value.map(site => site.id)
-    }
-  } catch (error) {
-    console.error(error)
-    allSites.value = []
-    selectedSites.value = []
-  }
-}
-
 /** 打开指定资源类型的站点选择对话框。 */
-async function openSiteDialog(type: 'torrent' | 'subtitle' | 'music' = 'torrent') {
+async function openSiteDialog(type: 'torrent' | 'subtitle' = 'torrent') {
   nativeSiteSelection.value = null
   siteSearchType.value = type
   await loadUserSitePreferences()
-  if (type === 'music') {
-    await queryMusicSites()
-  } else {
-    await queryAllSites()
-  }
+  await queryAllSites()
   chooseSiteDialog.value = true
 }
 
@@ -445,10 +409,6 @@ async function reloadSearchSites() {
     await loadNativeResourceSites(nativeSiteSelection.value)
     allSites.value = [...state.sites]
     selectedSites.value = selectedSites.value.filter(id => state.sites.some(site => site.id === id))
-    return
-  }
-  if (siteSearchType.value === 'music') {
-    await queryMusicSites()
     return
   }
   await queryAllSites()
@@ -477,10 +437,6 @@ function searchSites(sites: number[]) {
   selectedSites.value = sites
   if (siteSearchType.value === 'subtitle') {
     searchSubtitle()
-    return
-  }
-  if (siteSearchType.value === 'music') {
-    searchMusicTorrent()
     return
   }
   searchTorrent()
@@ -520,41 +476,12 @@ function searchSubtitle() {
   closeSearch()
 }
 
-/** 使用当前关键词直接搜索站点音乐资源，不经过媒体信息识别。 */
-function searchMusicTorrent() {
-  if (!searchWord.value || !hasSearchPermission.value) return
-  saveRecentSearches(searchWord.value)
-  router.push({
-    path: '/resource',
-    query: {
-      keyword: searchWord.value,
-      type: '音乐',
-      area: 'title',
-      result_type: 'torrent',
-      sites: selectedSites.value.join(','),
-    },
-  })
-  closeSearch()
-}
-
 /** 使用当前关键词搜索指定类型的媒体信息。 */
 function searchMedia(searchType: MediaSearchType) {
   if (!searchWord.value || !hasDiscoveryPermission.value) return
   saveRecentSearches(searchWord.value)
   if (searchType === 'library') {
     router.push({ path: '/media-library/search', query: { query: searchWord.value } })
-    closeSearch()
-    return
-  }
-  if (searchType === 'music') {
-    const sources = selectedMediaSearchSources.music
-    router.push({
-      path: '/music',
-      query: {
-        query: searchWord.value,
-        ...(sources.length > 0 ? { media_source: sources.join(',') } : {}),
-      },
-    })
     closeSearch()
     return
   }
@@ -621,13 +548,6 @@ function goSubscribe(subscribe: Subscribe) {
   if (subscribe.type === '电影') {
     router.push({
       path: '/subscribe/movie',
-      query: {
-        id: subscribe.id,
-      },
-    })
-  } else if (subscribe.type === '音乐') {
-    router.push({
-      path: '/subscribe/music',
       query: {
         id: subscribe.id,
       },
@@ -699,7 +619,6 @@ function nativePanel(): NativePanelSource {
   if (keyword && hasSearchPermission.value) {
     const resources = [
       { type: 'torrent' as const, title: t('dialog.searchBar.relatedResources'), invoke: searchTorrent },
-      { type: 'music' as const, title: t('dialog.searchBar.relatedMusicResources'), invoke: searchMusicTorrent },
       { type: 'subtitle' as const, title: t('dialog.searchBar.relatedSubtitles'), invoke: searchSubtitle },
     ]
     actions.push(
@@ -795,9 +714,9 @@ function nativePanel(): NativePanelSource {
   }
 }
 
-type NativeResourceType = 'torrent' | 'music' | 'subtitle'
+type NativeResourceType = 'torrent' | 'subtitle'
 
-/** 每类资源独立保存站点和选择，切换到音乐时不能沿用普通站点。 */
+/** 每类资源独立保存站点和选择，互不覆盖。 */
 interface NativeResourceSelection {
   sites: Site[]
   selected: number[]
@@ -807,7 +726,6 @@ interface NativeResourceSelection {
 }
 const nativeResourceSelections = reactive<Record<NativeResourceType, NativeResourceSelection>>({
   torrent: { sites: [], selected: [], loading: false, ready: false, failed: false },
-  music: { sites: [], selected: [], loading: false, ready: false, failed: false },
   subtitle: { sites: [], selected: [], loading: false, ready: false, failed: false },
 })
 
@@ -819,7 +737,7 @@ async function loadNativeResourceSites(type: NativeResourceType) {
   state.failed = false
   try {
     const [sites, preferences] = await Promise.all([
-      api.get<Site[]>(type === 'music' ? 'site/media/music' : 'site/'),
+      api.get<Site[]>('site/'),
       api.get<{ value?: number[] }>('system/setting/public/IndexerSites'),
     ])
     state.sites = sites.filter(site => site.is_active)
@@ -883,7 +801,6 @@ function nativeSearchPage(): NativePanelSource {
     ? (
         [
           ['torrent', t('dialog.searchBar.relatedResources')],
-          ['music', t('dialog.searchBar.relatedMusicResources')],
           ['subtitle', t('dialog.searchBar.relatedSubtitles')],
         ] as const
       ).map(([type, title]) => {
@@ -891,7 +808,7 @@ function nativeSearchPage(): NativePanelSource {
         return {
           id: `resource-${type}`,
           title,
-          icon: type === 'music' ? 'mdi-music-note-outline' : type === 'subtitle' ? 'mdi-subtitles-outline' : 'search',
+          icon: type === 'subtitle' ? 'mdi-subtitles-outline' : 'search',
           keepOpen: true,
           invoke: () => loadNativeResourceSites(type),
           children: [
@@ -903,8 +820,7 @@ function nativeSearchPage(): NativePanelSource {
               enabled: Boolean(keyword) && state.ready && state.selected.length > 0,
               invoke: () => {
                 selectedSites.value = [...state.selected]
-                if (type === 'music') searchMusicTorrent()
-                else if (type === 'subtitle') searchSubtitle()
+                if (type === 'subtitle') searchSubtitle()
                 else searchTorrent()
               },
             },
@@ -1144,13 +1060,7 @@ onMounted(() => {
               <template #prepend>
                 <div class="result-icon-wrapper">
                   <VIcon
-                    :icon="
-                      subscribe.type === '电影'
-                        ? 'mdi-movie-roll'
-                        : subscribe.type === '音乐'
-                          ? 'mdi-music-note'
-                          : 'mdi-television-classic'
-                    "
+                    :icon="subscribe.type === '电影' ? 'mdi-movie-roll' : 'mdi-television-classic'"
                     size="small"
                     color="medium-emphasis"
                   />
@@ -1252,33 +1162,6 @@ onMounted(() => {
                   color="primary"
                   rounded="pill"
                   @click.stop="openSiteDialog('torrent')"
-                >
-                  {{ t('dialog.searchBar.selectSites') }}
-                </VBtn>
-              </template>
-            </VListItem>
-
-            <VListItem density="comfortable" link @click="searchMusicTorrent" class="search-result-item mx-2 my-1">
-              <template #prepend>
-                <div class="result-icon-wrapper">
-                  <VIcon icon="mdi-music-box-multiple-outline" size="small" color="medium-emphasis" />
-                </div>
-              </template>
-              <VListItemTitle class="font-weight-medium text-body-2">{{
-                t('dialog.searchBar.searchMusicInSites')
-              }}</VListItemTitle>
-              <VListItemSubtitle class="text-caption text-medium-emphasis">
-                {{ t('common.search') }} <span class="primary-text font-weight-medium">{{ searchWord }}</span>
-                {{ t('dialog.searchBar.relatedMusicResources') }}
-              </VListItemSubtitle>
-              <template #append>
-                <VBtn
-                  v-if="hasManagePermission"
-                  size="x-small"
-                  variant="tonal"
-                  color="primary"
-                  rounded="pill"
-                  @click.stop="openSiteDialog('music')"
                 >
                   {{ t('dialog.searchBar.selectSites') }}
                 </VBtn>

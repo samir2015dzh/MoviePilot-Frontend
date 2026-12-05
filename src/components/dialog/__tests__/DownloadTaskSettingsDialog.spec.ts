@@ -163,27 +163,27 @@ describe('DownloadTaskSettingsDialog', () => {
       classifyDownloadSourceHandler(
         HASH,
         body => ({
-          category: 'Album',
+          category: '纪录片',
           changed: true,
-          current_save_path: '/volume1/UT/Musics',
+          current_save_path: '/volume1/UT/Movies',
           downloader: 'qb-main',
           executed: body.execute,
           hash: HASH,
-          target_save_path: '/volume1/UT/Musics/Album',
+          target_save_path: '/volume1/UT/Movies/纪录片',
         }),
         requested,
       ),
     )
     const { emitted } = await renderDialog()
 
-    await fireEvent.update(screen.getByLabelText('手动媒体分类（可选）'), 'Album')
+    await fireEvent.update(screen.getByLabelText('手动媒体分类（可选）'), '纪录片')
     await fireEvent.click(screen.getByRole('button', { name: '预览按类别分类' }))
 
-    expect(await screen.findByText('/volume1/UT/Musics/Album')).toBeInTheDocument()
+    expect(await screen.findByText('/volume1/UT/Movies/纪录片')).toBeInTheDocument()
     expect(requested).toHaveBeenNthCalledWith(1, {
       downloader: 'qb-main',
       execute: false,
-      media_category: 'Album',
+      media_category: '纪录片',
     })
     expect(emitted().saved).toBeUndefined()
 
@@ -193,7 +193,7 @@ describe('DownloadTaskSettingsDialog', () => {
     expect(requested).toHaveBeenNthCalledWith(2, {
       downloader: 'qb-main',
       execute: true,
-      media_category: 'Album',
+      media_category: '纪录片',
     })
     expect(mocks.toastSuccess).toHaveBeenCalledWith('资源目录已按类别重新定位')
     expect(emitted().saved).toHaveLength(1)

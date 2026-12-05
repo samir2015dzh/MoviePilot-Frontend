@@ -4,7 +4,6 @@ import type { Context, FileItem, ManualScrapeOptions, Workflow } from '@/api/typ
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
 import { useRouter } from 'vue-router'
-import { buildMusicDetailRoute } from '@/utils/music'
 import { isMediaDataSource } from '@/utils/mediaId'
 import { openSharedDialog } from './useSharedDialog'
 import { useConfirm } from './useConfirm'
@@ -159,11 +158,7 @@ export function usePluginNativeActions(scope: PluginSDKScope) {
     detail: media =>
       run(undefined, async () => {
         const target = identity(media)
-        await router.push(
-          target.type === '音乐'
-            ? buildMusicDetailRoute(target)
-            : { path: '/media', query: { ...target, media_id: String(target.media_id) } },
-        )
+        await router.push({ path: '/media', query: { ...target, media_id: String(target.media_id) } })
         return result('completed')
       }),
     select: options =>
@@ -171,15 +166,13 @@ export function usePluginNativeActions(scope: PluginSDKScope) {
         if (!options || !isMediaDataSource(options.media_source)) scope.fail('INVALID_REQUEST')
         return choose(
           MediaSelector,
-          { mediaSource: options.media_source, keyword: options.keyword, musicTypes: options.musicTypes },
+          { mediaSource: options.media_source, keyword: options.keyword },
           check,
-          (selected: {
-            id: string
-            title: string
-            poster?: string
-            type?: string
-            music_type?: 'recording' | 'album' | 'artist'
-          }) => ({ ...selected, media_source: options.media_source, media_id: selected.id }),
+          (selected: { id: string; title: string; poster?: string; type?: string }) => ({
+            ...selected,
+            media_source: options.media_source,
+            media_id: selected.id,
+          }),
         )
       }),
     recognize: options =>

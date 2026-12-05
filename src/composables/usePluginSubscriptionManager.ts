@@ -21,7 +21,6 @@ export type {
 import router from '@/router'
 import { useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import { buildMusicDetailRoute } from '@/utils/music'
 
 const SubscribeEditDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeEditDialog.vue'))
 const SubscribeLogDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeLogDialog.vue'))
@@ -135,20 +134,17 @@ export function usePluginSubscriptionManager(
         return { success: true, status: 'opened' }
       }
       if (request.action === 'detail') {
-        if (subscription.type === '音乐') await router.push(buildMusicDetailRoute(subscription))
-        else {
-          if (!subscription.media_source || !subscription.media_id) throw new Error(t('subscribe.requestFailed'))
-          await router.push({
-            path: '/media',
-            query: {
-              media_source: subscription.media_source,
-              media_id: String(subscription.media_id),
-              title: subscription.name,
-              year: subscription.year,
-              type: subscription.type,
-            },
-          })
-        }
+        if (!subscription.media_source || !subscription.media_id) throw new Error(t('subscribe.requestFailed'))
+        await router.push({
+          path: '/media',
+          query: {
+            media_source: subscription.media_source,
+            media_id: String(subscription.media_id),
+            title: subscription.name,
+            year: subscription.year,
+            type: subscription.type,
+          },
+        })
         return { success: true, status: 'completed' }
       }
       if (request.action === 'search') {

@@ -22,14 +22,6 @@ const libraryItems: MediaServerPlayItem[] = [
     type: '电视剧',
     image: 'https://media.example/poster/series-1',
   },
-  {
-    server: 'Jellyfin-音乐',
-    item_id: 'track-1',
-    title: '晴天',
-    subtitle: '周杰伦 · 叶惠美',
-    type: '音乐',
-    image: 'https://media.example/poster/track-1',
-  },
 ]
 
 beforeEach(() => {
@@ -75,7 +67,7 @@ describe('媒体库全局搜索结果', () => {
     expect(mocks.get).toHaveBeenCalledWith(
       'mediaserver/search',
       expect.objectContaining({
-        params: { keyword: '星际穿越', type: ['电视剧', '音乐'], limit: 40 },
+        params: { keyword: '星际穿越', type: ['电视剧'], limit: 40 },
         paramsSerializer: { indexes: null },
       }),
     )
@@ -103,15 +95,6 @@ describe('媒体库全局搜索结果', () => {
       title: '星际穿越 · S01E01 · 第一集',
       server: 'Emby-客厅',
     })
-
-    await user.click(await screen.findByRole('button', { name: '晴天, 音乐' }))
-    await waitFor(() => expect(playbackEvents).toHaveLength(2))
-    const artwork = new URL(String(playbackEvents[1]?.detail.artworkURL))
-    expect(artwork.origin).toBe(window.location.origin)
-    expect(artwork.searchParams.get('imgurl')).toBe('https://media.example/poster/track-1')
-    expect(playbackEvents[1]?.detail).toEqual(
-      expect.objectContaining({ itemId: 'track-1', title: '晴天', server: 'Jellyfin-音乐' }),
-    )
   })
 
   it('集元数据失败仍可选择已入库集，原生关闭执行统一按钮且不会播放', async () => {

@@ -1,5 +1,5 @@
 /** 分类体系支持的媒体类型。 */
-export type ClassificationMediaType = '电影' | '电视剧' | '音乐'
+export type ClassificationMediaType = '电影' | '电视剧'
 
 /** 分类规则输出类型。 */
 export type ClassificationRuleKind = 'category' | 'label'
@@ -118,7 +118,7 @@ export interface ClassificationIdentityFacts {
   media_id: string
 }
 
-/** 电影、电视剧和音乐共享的标准事实。 */
+/** 电影和电视剧共享的标准事实。 */
 export interface ClassificationMediaFacts {
   type: ClassificationMediaType
   title?: string | null
@@ -134,18 +134,6 @@ export interface ClassificationMediaFacts {
   networks?: string[] | null
 }
 
-/** 音乐实体专用标准事实。 */
-export interface ClassificationMusicFacts {
-  entity_type?: string | null
-  album_type?: string | null
-  secondary_types?: string[] | null
-  genres?: string[] | null
-  tags?: string[] | null
-  artists?: string[] | null
-  artist_country?: string | null
-  release_status?: string | null
-}
-
 /** 单个标准事实的可信数据源和提供者来源。 */
 export interface ClassificationFactSource {
   media_source: string
@@ -157,7 +145,6 @@ export interface ClassificationFactSource {
 export interface ClassificationFacts {
   identity: ClassificationIdentityFacts
   media: ClassificationMediaFacts
-  music?: ClassificationMusicFacts | null
   extensions: Record<string, Record<string, ClassificationFactValue>>
   field_sources: Record<string, ClassificationFactSource>
 }

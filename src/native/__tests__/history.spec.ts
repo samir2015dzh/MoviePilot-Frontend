@@ -109,7 +109,7 @@ describe('网页业务路由是导航事实来源', () => {
     expect(history.navigation).toEqual({ rootId: null, canGoBack: false })
   })
 
-  it.each(['/resource?keyword=测试', '/music?query=测试', '/browse/media/search?title=测试'])(
+  it.each(['/resource?keyword=测试', '/browse/media/search?title=测试'])(
     '搜索入口独立承载结果 %s，重新进入搜索不继承结果历史',
     async result => {
       const { router, history } = await harness()

@@ -16,7 +16,7 @@ import {
 } from '@/utils/mediaClassification'
 import ClassificationConditionBuilder from './ClassificationConditionBuilder.vue'
 
-const MEDIA_TYPES: ClassificationMediaType[] = ['电影', '电视剧', '音乐']
+const MEDIA_TYPES: ClassificationMediaType[] = ['电影', '电视剧']
 const DEFAULT_MAX_RULES = 200
 const DEFAULT_MAX_CONDITION_DEPTH = 8
 const classificationRuleMenuProps = {

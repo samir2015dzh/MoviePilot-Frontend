@@ -56,8 +56,6 @@ describe('原生只读榜单缓存', () => {
     'recommend/bangumi_calendar',
     'anilist/trending',
     'anilist/popular-this-season',
-    'recommend/music_weekly',
-    'recommend/music_douban',
     'recommend/tmdb_movies',
     'recommend/tmdb_tvs',
     'recommend/douban_movie_hot',

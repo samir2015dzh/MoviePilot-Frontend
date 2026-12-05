@@ -338,18 +338,9 @@ function getSubscribeStatus(subscribe: Subscribe) {
     return 'paused' // 暂停
   }
 
-  // 电影和单曲仍是原子下载目标；旧专辑没有总曲目数时保留原有兼容状态。
-  if (subscribe.type === '电影' || (subscribe.type === '音乐' && subscribe.music_type !== 'album')) {
+  // 电影是原子下载目标，不区分进度状态。
+  if (subscribe.type === '电影') {
     return 'all'
-  }
-
-  // 专辑按后端累计的去重曲目数筛选列表状态，只有达到总曲目数才算完成。
-  if (subscribe.type === '音乐' && subscribe.music_type === 'album') {
-    const totalTracks = subscribe.total_tracks || 0
-    if (totalTracks <= 0) return 'all'
-    const completedTracks = Math.min(Math.max(subscribe.completed_tracks ?? 0, 0), totalTracks)
-    if (completedTracks >= totalTracks) return 'completed'
-    return completedTracks > 0 ? 'subscribing' : 'not_started'
   }
 
   // 电视剧根据集数情况判断：后端 completed_episode 会把起始集前的集数视为逻辑完成，
@@ -375,7 +366,6 @@ function getSubscribeStatus(subscribe: Subscribe) {
 // API请求键值（计算属性）
 const orderRequestKey = computed(() => {
   if (props.type === '电影') return 'SubscribeMovieOrder'
-  if (props.type === '音乐') return 'SubscribeMusicOrder'
   return 'SubscribeTvOrder'
 })
 

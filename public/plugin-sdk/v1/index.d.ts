@@ -27,7 +27,7 @@ export type NativeSubscriptionAction = (typeof PLUGIN_SUBSCRIPTION_ACTIONS)[numb
 /** SDK 所在的联邦宿主界面。 */
 export type PluginHostSurface = 'page' | 'config' | 'dashboard' | 'app' | 'agent-pet';
 /** 能力表示宿主实现可用，不表示当前用户已经获得操作权限。 */
-export type PluginHostCapability = 'api' | 'ui.toast' | 'ui.dialog' | 'ui.confirm' | 'subscription.create' | 'subscription.manage' | `subscription.manage.${NativeSubscriptionAction}` | 'agent' | 'agent.pet' | 'subscription.create.music' | `media.${keyof PluginMediaServices}` | `resources.${keyof PluginResourceServices}` | `files.${keyof PluginFileServices}` | `catalogs.${keyof PluginCatalogServices}` | 'navigation' | 'navigation.back' | 'navigation.close' | 'environment' | 'preferences' | 'events' | 'shell.button' | 'shell.tabs' | 'shell.close' | 'shell.minimize' | 'workflows' | 'native' | 'native.audio' | 'native.audio.record' | 'native.audio.play' | 'native.audio.nowPlaying' | 'native.audio.lyrics' | 'native.audio.customActions' | 'native.audio.systemVolume' | 'native.audio.spectrum' | 'native.media' | 'native.device' | 'native.overlay' | 'native.widget';
+export type PluginHostCapability = 'api' | 'ui.toast' | 'ui.dialog' | 'ui.confirm' | 'subscription.create' | 'subscription.manage' | `subscription.manage.${NativeSubscriptionAction}` | 'agent' | 'agent.pet' | `media.${keyof PluginMediaServices}` | `resources.${keyof PluginResourceServices}` | `files.${keyof PluginFileServices}` | `catalogs.${keyof PluginCatalogServices}` | 'navigation' | 'navigation.back' | 'navigation.close' | 'environment' | 'preferences' | 'events' | 'shell.button' | 'shell.tabs' | 'shell.close' | 'shell.minimize' | 'workflows' | 'native' | 'native.audio' | 'native.audio.record' | 'native.audio.play' | 'native.audio.nowPlaying' | 'native.audio.lyrics' | 'native.audio.customActions' | 'native.audio.systemVolume' | 'native.audio.spectrum' | 'native.media' | 'native.device' | 'native.overlay' | 'native.widget';
 /** 插件请求的公开选项；认证和实例路径由宿主管理。 */
 export interface PluginRequestOptions {
     params?: Record<string, unknown>;
@@ -104,10 +104,6 @@ export type NativeSubscribeResult = {
 };
 /** 复用主程序电影订阅或电视剧选季流程。 */
 export type NativeSubscribe = (media: NativeSubscribeMediaInfo) => Promise<NativeSubscribeResult>;
-export type NativeMusicSubscribe = (media: NativeSubscribeMediaInfo & {
-    type: '音乐' | 'music';
-    music_type: 'album' | 'recording';
-}) => Promise<NativeSubscribeResult>;
 /** 请求只接受订阅 ID，宿主重新读取记录，不能信任插件传入的归属和媒体快照。 */
 export interface NativeSubscriptionRequest {
     action: NativeSubscriptionAction;
@@ -147,7 +143,6 @@ export interface PluginMediaIdentity {
     title?: string;
     year?: string | number;
     season?: number;
-    music_type?: 'recording' | 'album' | 'artist';
 }
 export interface PluginSelectedMedia extends PluginMediaIdentity {
     title: string;
@@ -158,7 +153,6 @@ export interface PluginMediaServices {
     select(options: {
         media_source: string;
         keyword?: string;
-        musicTypes?: ('recording' | 'album' | 'artist')[];
     }): Promise<PluginOperationResult<PluginSelectedMedia>>;
     recognize(options: {
         path: string;
@@ -825,7 +819,6 @@ export interface PluginHostUI {
 export interface PluginHostSubscriptions {
     create?: NativeSubscribe;
     manage?: NativeSubscriptionManager;
-    createMusic?: NativeMusicSubscribe;
 }
 /** SDK 的公开入口，实例身份与 API 客户端随宿主当前实例更新。 */
 export interface PluginHostSDK {

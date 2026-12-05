@@ -37,8 +37,6 @@ export function createPluginHostSDK(services) {
     if (services.subscriptions?.manage) {
         capabilities.push('subscription.manage', ...PLUGIN_SUBSCRIPTION_ACTIONS.map(action => `subscription.manage.${action}`));
     }
-    if (services.subscriptions?.createMusic)
-        capabilities.push('subscription.create.music');
     for (const namespace of ['media', 'resources', 'files', 'catalogs']) {
         const service = services[namespace];
         if (service)

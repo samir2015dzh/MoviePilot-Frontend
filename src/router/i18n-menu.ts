@@ -2,23 +2,14 @@ import type { NavMenu, NavMenuTabItem } from '@/@layouts/types'
 import type { Composer } from 'vue-i18n'
 import { PERMISSION_FEATURE } from '@/utils/permission'
 import { getMediaSourceCatalog, isMediaSourceCatalogLoaded, supportsMediaSourceType } from '@/utils/mediaId'
-import { getModuleCatalog, isModuleCatalogLoaded } from '@/composables/useModuleCatalog'
 import { hasAvailableRecommendSources } from '@/utils/recommendSources'
 
 /** 构建当前语言与全局模式对应的主导航菜单。 */
 export function getNavMenus(t: Composer['t']): NavMenu[] {
   const sourceCatalog = getMediaSourceCatalog()
   const sourceCatalogLoaded = isMediaSourceCatalogLoaded().value
-  const hasVideoSource = sourceCatalog.value.some(source => supportsMediaSourceType(source, 'media'))
-  const moduleCatalogLoaded = isModuleCatalogLoaded().value
-  const activeModuleIds = moduleCatalogLoaded
-    ? new Set(
-        getModuleCatalog()
-          .value.filter(module => module.active)
-          .map(module => module.id),
-      )
-    : undefined
-  const hasRecommendSource = hasAvailableRecommendSources(sourceCatalog.value, activeModuleIds)
+  const hasVideoSource = sourceCatalog.value.some(source => supportsMediaSourceType(source))
+  const hasRecommendSource = hasAvailableRecommendSources(sourceCatalog.value)
   const menus: NavMenu[] = [
     {
       title: t('navItems.dashboard'),
@@ -97,19 +88,6 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       permission: 'subscribe',
       feature: PERMISSION_FEATURE.SUBSCRIBE_TV,
       tabs: getSubscribeTvTabs(t),
-    },
-    {
-      title: t('navItems.music'),
-      full_title: t('navItems.musicSubscribe'),
-      icon: 'mdi-music-note',
-      iconColor: 'primary',
-      to: '/subscribe/music',
-      header: t('menu.subscribe'),
-      admin: false,
-      footer: false,
-      permission: 'subscribe',
-      feature: PERMISSION_FEATURE.SUBSCRIBE_MUSIC,
-      tabs: getSubscribeMusicTabs(t),
     },
     {
       title: t('navItems.workflow'),
@@ -215,7 +193,6 @@ export function getRecommendTabs(t: Composer['t']): NavMenuTabItem[] {
     { title: t('recommend.categoryMovie'), icon: 'mdi-movie', tab: t('recommend.categoryMovie') },
     { title: t('recommend.categoryTV'), icon: 'mdi-television-classic', tab: t('recommend.categoryTV') },
     { title: t('recommend.categoryAnime'), icon: 'mdi-animation', tab: t('recommend.categoryAnime') },
-    { title: t('recommend.categoryMusic'), icon: 'mdi-music-note', tab: t('recommend.categoryMusic') },
     { title: t('recommend.categoryRankings'), icon: 'mdi-trophy', tab: t('recommend.categoryRankings') },
   ]
 }
@@ -305,17 +282,6 @@ export function getSubscribeTvTabs(t: Composer['t']): NavMenuTabItem[] {
   ]
 }
 
-/** 返回音乐订阅页的业务标签。 */
-export function getSubscribeMusicTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('subscribeTabs.music.mysub'),
-      tab: 'mysub',
-      icon: 'mdi-bell-check',
-    },
-  ]
-}
-
 /** 返回插件管理页的业务标签。 */
 export function getPluginTabs(t: Composer['t']): NavMenuTabItem[] {
   return [
@@ -337,14 +303,13 @@ export function getDiscoverTabs(): NavMenuTabItem[] {
   const sourceCatalog = getMediaSourceCatalog()
   if (!isMediaSourceCatalogLoaded().value) return []
 
-  // 只有这五类来源有宿主内置探索视图；名称和是否启用仍来自后端来源目录。
-  const discoverViewSources = new Set(['themoviedb', 'douban', 'bangumi', 'anilist', 'musicbrainz'])
+  // 只有这四类来源有宿主内置探索视图；名称和是否启用仍来自后端来源目录。
+  const discoverViewSources = new Set(['themoviedb', 'douban', 'bangumi', 'anilist'])
   const iconBySource: Record<string, string> = {
     themoviedb: 'mdi-movie-search-outline',
     douban: 'mdi-book-open-page-variant-outline',
     bangumi: 'mdi-calendar-star-outline',
     anilist: 'mdi-alpha-a-circle-outline',
-    musicbrainz: 'mdi-music-note-outline',
   }
 
   return sourceCatalog.value

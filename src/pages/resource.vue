@@ -25,7 +25,6 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { SearchReplaceBatchCollector, isSearchReplaceBatchEvent } from '@/utils/searchStream'
 import { getCurrentLocale } from '@/plugins/i18n'
 import { isMediaDataSource, isValidMediaSourceId } from '@/utils/mediaId'
-import { requiresMusicConfirmation } from '@/utils/music'
 import { useNativePageHeader } from '@/native/page'
 import { nativeChromeActive } from '@/native/layout'
 
@@ -64,7 +63,6 @@ interface SearchParams {
   season: string
   episode: string
   sites: string
-  music_type: string
   result_type: string
 }
 
@@ -111,7 +109,6 @@ function createSearchParams(query: LocationQuery): SearchParams {
     season: query?.season?.toString() ?? '',
     episode: query?.episode?.toString() ?? '',
     sites: query?.sites?.toString() ?? '',
-    music_type: query?.music_type?.toString() ?? '',
     result_type: query?.result_type?.toString() === 'subtitle' ? 'subtitle' : 'torrent',
   }
 }
@@ -128,7 +125,6 @@ function normalizeSearchParams(params?: Partial<SearchParams> | null): SearchPar
     season: params?.season?.toString() ?? '',
     episode: params?.episode?.toString() ?? '',
     sites: params?.sites?.toString() ?? '',
-    music_type: params?.music_type?.toString() ?? '',
     result_type: params?.result_type?.toString() === 'subtitle' ? 'subtitle' : 'torrent',
   }
 }
@@ -156,9 +152,6 @@ function migrateLegacyStoredSearchParams(params: Partial<SearchParams>): Partial
     anilist: 'anilist',
     imdb: 'imdb',
     tvdb: 'tvdb',
-    musicbrainz: 'musicbrainz',
-    theaudiodb: 'theaudiodb',
-    doubanmusic: 'doubanmusic',
     bilibili: 'bilibili',
     mangguodiscover: 'mangguodiscover',
     migu: 'migu',
@@ -345,26 +338,6 @@ interface SearchTorrent extends Context {
   more?: Array<Context>
 }
 const filteredCardDataList = ref<Array<SearchTorrent>>([])
-const musicResultMode = ref<'all' | 'exact' | 'candidate'>('all')
-const hasMusicCandidates = computed(() => rawDataList.value.some(requiresMusicConfirmation))
-const musicCandidateCount = computed(() => Math.max(streamCandidateCount, rawDataList.value.length))
-watch(hasMusicCandidates, available => {
-  if (!available) musicResultMode.value = 'all'
-})
-
-/** 在常规筛选之后切换音乐匹配等级，不改变传给推荐接口的原始资源索引。 */
-function matchesMusicMode(context: Context) {
-  return (
-    musicResultMode.value === 'all' ||
-    (musicResultMode.value === 'candidate' ? requiresMusicConfirmation(context) : !requiresMusicConfirmation(context))
-  )
-}
-
-const visibleRowDataList = computed(() => filteredRowDataList.value.filter(matchesMusicMode))
-const visibleCardDataList = computed(() => filteredCardDataList.value.filter(matchesMusicMode))
-const hasVisibleMusicResults = computed(() =>
-  viewType.value === 'row' ? visibleRowDataList.value.length > 0 : visibleCardDataList.value.length > 0,
-)
 
 // 是否刷新过
 const isRefreshed = ref(false)
@@ -448,11 +421,7 @@ const displayResourceCount = computed(() =>
     ? streamTotalCount.value
     : isSubtitleSearch.value
       ? rawSubtitleDataList.value.length
-      : musicResultMode.value === 'all'
-        ? torrentFilter.totalFilteredCount.value
-        : viewType.value === 'row'
-          ? visibleRowDataList.value.length
-          : visibleCardDataList.value.reduce((count, item) => count + 1 + (item.more?.length || 0), 0),
+      : torrentFilter.totalFilteredCount.value,
 )
 
 // 搜索中只显示进度区域，避免结果抬头和进度条同时占用顶部空间。
@@ -460,7 +429,6 @@ const showResultHeader = computed(() => isRefreshed.value && !progressActive.val
 
 // 记录过滤前的候选资源数，用于过滤后无结果时给出友好提示
 let streamCandidateCount = 0
-let streamHasFilterRejections = false
 
 let pendingStreamItems: Array<Context> = []
 let pendingSubtitleStreamItems: Array<SubtitleInfo> = []
@@ -713,8 +681,6 @@ function buildSearchStreamUrl(params: SearchParams, requestToken?: string) {
     setSearchParam(url.searchParams, 'year', params.year)
     setSearchParam(url.searchParams, 'season', params.season)
     setSearchParam(url.searchParams, 'sites', params.sites)
-    setSearchParam(url.searchParams, 'music_type', params.music_type)
-    if (params.type === '音乐') setSearchParam(url.searchParams, 'include_candidates', 'true')
   } else {
     setSearchParam(url.searchParams, 'keyword', params.keyword)
     setSearchParam(url.searchParams, 'mtype', params.type)
@@ -725,7 +691,7 @@ function buildSearchStreamUrl(params: SearchParams, requestToken?: string) {
     setSearchParam(url.searchParams, '_ts', requestToken)
   }
   setSearchParam(url.searchParams, 'locale', getCurrentLocale())
-  if (params.result_type !== 'subtitle' && params.type !== '音乐') {
+  if (params.result_type !== 'subtitle') {
     url.searchParams.set('manual_paging', 'true')
     url.searchParams.set('page', '0')
   }
@@ -744,8 +710,6 @@ function resetSearchResults() {
   isRefreshed.value = false
   errorDescription.value = t('resource.noResourceFound')
   streamCandidateCount = 0
-  streamHasFilterRejections = false
-  musicResultMode.value = 'all'
   rawDataList.value = []
   rawSubtitleDataList.value = []
   originalDataList.value = []
@@ -844,16 +808,7 @@ function appendSubtitleStreamResults(items: SubtitleInfo[]) {
 }
 
 // 更新候选资源数：优先使用后端显式给出的 candidate_items，否则取搜索阶段事件的 total_items
-function updateStreamCandidateCount(eventData: {
-  candidate_items?: unknown
-  match_counts?: unknown
-  stage?: unknown
-  total_items?: unknown
-}) {
-  if (eventData.match_counts && typeof eventData.match_counts === 'object') {
-    const counts = eventData.match_counts as Record<string, unknown>
-    streamHasFilterRejections = Number(counts.filter_rules || 0) + Number(counts.filter_params || 0) > 0
-  }
+function updateStreamCandidateCount(eventData: { candidate_items?: unknown; stage?: unknown; total_items?: unknown }) {
   if (typeof eventData.candidate_items === 'number') {
     streamCandidateCount = Math.max(streamCandidateCount, eventData.candidate_items)
   } else if (eventData.stage === 'searching' && typeof eventData.total_items === 'number') {
@@ -861,15 +816,10 @@ function updateStreamCandidateCount(eventData: {
   }
 }
 
-/** 根据实际搜索类型说明有候选却没有结果，避免把音乐身份匹配误报为过滤规则。 */
+/** 有候选却没有结果时，说明资源被过滤规则排除。 */
 function applyFilteredEmptyResultMessage(resultCount: number) {
   if (resultCount === 0 && streamCandidateCount > 0) {
-    errorDescription.value = t(
-      activeSearchParams.value.type === '音乐' && !streamHasFilterRejections
-        ? 'resource.musicNoExactResults'
-        : 'resource.filteredNoResults',
-      { count: streamCandidateCount },
-    )
+    errorDescription.value = t('resource.filteredNoResults', { count: streamCandidateCount })
   }
 }
 
@@ -1047,8 +997,6 @@ async function requestSearchResults(params: SearchParams, requestToken?: string)
         year: params.year,
         ...(params.season ? { season: params.season } : {}),
         ...(params.sites ? { sites: params.sites } : {}),
-        ...(params.music_type ? { music_type: params.music_type } : {}),
-        ...(params.type === '音乐' ? { include_candidates: true } : {}),
         _ts: requestToken,
       },
     })
@@ -1613,18 +1561,6 @@ const resultEmptyDescription = computed(() =>
   hasActiveTorrentFilters.value ? t('resource.filteredEmptyHint') : searchEmptyDescription.value,
 )
 
-/** 精确音乐结果为空时，引导用户查看保留的人工候选及其匹配原因。 */
-const musicResultEmptyTitle = computed(() => {
-  if (musicResultMode.value === 'exact' && hasMusicCandidates.value) {
-    return t('resource.musicNoExactResults', { count: musicCandidateCount.value })
-  }
-  return t('torrent.noResults')
-})
-
-const musicResultEmptyDescription = computed(() =>
-  musicResultMode.value === 'exact' && hasMusicCandidates.value ? t('resource.musicCandidateHint') : '',
-)
-
 // 监听 AI_RECOMMEND_ENABLED 状态和数据加载状态
 // 使用 watchEffect 确保计算属性变化时立即响应
 watchEffect(() => {
@@ -1904,13 +1840,6 @@ useNativePageHeader({
 
     <!-- 搜索结果 -->
     <div v-if="isRefreshed && hasData" class="search-results-container">
-      <div v-if="hasMusicCandidates && !progressActive" class="app-filter-bar app-filter-bar--compact mb-3">
-        <VTabs v-model="musicResultMode" density="compact">
-          <VTab value="all">{{ t('torrent.musicMatch.all') }}</VTab>
-          <VTab value="exact">{{ t('torrent.musicMatch.exact') }}</VTab>
-          <VTab value="candidate">{{ t('torrent.musicMatch.candidate') }}</VTab>
-        </VTabs>
-      </div>
       <!-- 筛选栏 -->
       <TorrentFilterBar
         v-if="!progressActive && !isSubtitleSearch"
@@ -1932,7 +1861,7 @@ useNativePageHeader({
       />
 
       <!-- 视图切换区域 -->
-      <VFadeTransition v-if="!hasMusicCandidates || hasVisibleMusicResults || progressActive" mode="out-in">
+      <VFadeTransition mode="out-in">
         <div :key="viewType">
           <!-- 卡片视图模式 -->
           <div v-if="viewType === 'card'">
@@ -1976,14 +1905,14 @@ useNativePageHeader({
               />
             </div>
             <ProgressiveCardGrid
-              v-else-if="visibleCardDataList.length > 0"
-              :items="visibleCardDataList"
+              v-else-if="filteredCardDataList.length > 0"
+              :items="filteredCardDataList"
               :get-item-key="getTorrentItemKey"
               :min-item-width="300"
               :estimated-item-height="400"
             >
               <template #default="{ item }">
-                <TorrentCard :torrent="item" :more="item.more" :target-music-type="activeSearchParams.music_type" />
+                <TorrentCard :torrent="item" :more="item.more" />
               </template>
             </ProgressiveCardGrid>
           </div>
@@ -2064,13 +1993,13 @@ useNativePageHeader({
                     'resource-list-row--divided': index < streamPreviewDataList.length - 1,
                   }"
                 >
-                  <TorrentItem :torrent="item" :target-music-type="activeSearchParams.music_type" />
+                  <TorrentItem :torrent="item" />
                   <VDivider v-if="!isDesktopLayout && index < streamPreviewDataList.length - 1" class="my-2" />
                 </div>
               </div>
-              <div v-else-if="!isSubtitleSearch && visibleRowDataList.length > 0" class="resource-list">
+              <div v-else-if="!isSubtitleSearch && filteredRowDataList.length > 0" class="resource-list">
                 <ProgressiveCardGrid
-                  :items="visibleRowDataList"
+                  :items="filteredRowDataList"
                   :columns="1"
                   :gap="isDesktopLayout ? 0 : 8"
                   :estimated-item-height="240"
@@ -2083,17 +2012,17 @@ useNativePageHeader({
                       :class="{
                         'resource-list-row--divided':
                           index !== undefined
-                            ? index < visibleRowDataList.length - 1
-                            : item !== visibleRowDataList[visibleRowDataList.length - 1],
+                            ? index < filteredRowDataList.length - 1
+                            : item !== filteredRowDataList[filteredRowDataList.length - 1],
                       }"
                     >
-                      <TorrentItem :torrent="item" :target-music-type="activeSearchParams.music_type" />
+                      <TorrentItem :torrent="item" />
                       <VDivider
                         v-if="
                           !isDesktopLayout &&
                           (index !== undefined
-                            ? index < visibleRowDataList.length - 1
-                            : item !== visibleRowDataList[visibleRowDataList.length - 1])
+                            ? index < filteredRowDataList.length - 1
+                            : item !== filteredRowDataList[filteredRowDataList.length - 1])
                         "
                         class="my-2"
                       />
@@ -2105,12 +2034,6 @@ useNativePageHeader({
           </div>
         </div>
       </VFadeTransition>
-      <ResourceSearchEmptyState
-        v-else
-        :title="musicResultEmptyTitle"
-        :description="musicResultEmptyDescription"
-        icon="mdi-music-note-search-outline"
-      />
     </div>
 
     <!-- 无数据显示 -->

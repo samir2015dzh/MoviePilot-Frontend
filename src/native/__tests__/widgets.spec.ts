@@ -87,9 +87,8 @@ afterEach(() => {
 
 describe('默认关闭的小组件前端边界', () => {
   it.each([
-    [['/subscribe/movie', '/subscribe/tv', '/subscribe/music'], '/subscribe/movie'],
+    [['/subscribe/movie', '/subscribe/tv'], '/subscribe/movie'],
     [['/subscribe/tv'], '/subscribe/tv'],
-    [['/subscribe/music'], '/subscribe/music'],
     [[], undefined],
     [['/resource'], undefined],
   ])('合并订阅只进入当前菜单允许的类型 %j', async (routes, target) => {

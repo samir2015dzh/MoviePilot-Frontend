@@ -14,7 +14,7 @@ import { apiFailureJson, apiJson } from '../response'
 
 const API_BASE_URL = 'http://localhost/api/v1/'
 
-export type SubscribeMediaType = '电影' | '电视剧' | '音乐'
+export type SubscribeMediaType = '电影' | '电视剧'
 
 export interface SubscribeMutationResponse {
   success: boolean
@@ -30,7 +30,6 @@ export const subscribeApiUrls = {
         {
           电影: 'DefaultMovieSubscribeConfig',
           电视剧: 'DefaultTvSubscribeConfig',
-          音乐: 'DefaultMusicSubscribeConfig',
         }[type]
       }`,
       API_BASE_URL,
@@ -53,10 +52,7 @@ export const subscribeApiUrls = {
   queryByMedia: (mediaId: string) => new URL(`subscribe/media/${mediaId}`, API_BASE_URL).href,
   list: new URL('subscribe/', API_BASE_URL).href,
   orderConfig: (type: SubscribeMediaType) =>
-    new URL(
-      `user/config/${{ 电影: 'SubscribeMovieOrder', 电视剧: 'SubscribeTvOrder', 音乐: 'SubscribeMusicOrder' }[type]}`,
-      API_BASE_URL,
-    ).href,
+    new URL(`user/config/${{ 电影: 'SubscribeMovieOrder', 电视剧: 'SubscribeTvOrder' }[type]}`, API_BASE_URL).href,
   popular: new URL('subscribe/popular', API_BASE_URL).href,
   resetById: (id: number) => new URL(`subscribe/reset/${id}`, API_BASE_URL).href,
   searchById: (id: number) => new URL(`subscribe/search/${id}`, API_BASE_URL).href,

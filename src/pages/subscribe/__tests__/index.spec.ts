@@ -190,7 +190,7 @@ interface DynamicButtonConfig {
 interface RenderSubscribeOptions {
   appMode?: boolean
   initialRoute?: string
-  subType?: '电影' | '电视剧' | '音乐'
+  subType?: '电影' | '电视剧'
   subscribePermission?: boolean
   superUser?: boolean
 }
@@ -200,8 +200,7 @@ async function renderSubscribe(options: RenderSubscribeOptions = {}) {
   mocks.appMode = options.appMode ?? false
 
   return renderWithProviders(SubscribePage, {
-    initialRoute:
-      options.initialRoute ?? `/subscribe/${subType === '电影' ? 'movie' : subType === '音乐' ? 'music' : 'tv'}`,
+    initialRoute: options.initialRoute ?? `/subscribe/${subType === '电影' ? 'movie' : 'tv'}`,
     initialRouteMeta: { subType },
     initialState: {
       user: {
@@ -400,7 +399,7 @@ describe('subscribe page', () => {
     expect(unref(getDynamicButtonConfig().icon)).toBe('mdi-clipboard-edit-outline')
   })
 
-  it.each(['电影', '电视剧', '音乐'] as const)(
+  it.each(['电影', '电视剧'] as const)(
     'exposes administrator %s history and default-rule actions on desktop and PWA',
     async subType => {
       const { unmount } = await renderSubscribe({ subType, superUser: true })
@@ -446,8 +445,8 @@ describe('subscribe page', () => {
     },
   )
 
-  it('does not expose music default rules to regular subscribers on desktop or PWA', async () => {
-    const { unmount } = await renderSubscribe({ subType: '音乐' })
+  it('does not expose default rules to regular subscribers on desktop or PWA', async () => {
+    const { unmount } = await renderSubscribe({ subType: '电视剧' })
 
     await waitFor(() => expect(document.querySelectorAll('.compact-fab button')).toHaveLength(1))
     const [maintenanceButton] = document.querySelectorAll<HTMLButtonElement>('.compact-fab button')
@@ -455,7 +454,7 @@ describe('subscribe page', () => {
     expect(mocks.openSharedDialog).not.toHaveBeenCalled()
     unmount()
 
-    await renderSubscribe({ appMode: true, subType: '音乐' })
+    await renderSubscribe({ appMode: true, subType: '电视剧' })
     const dynamicButton = getDynamicButtonConfig()
     expect(unref(dynamicButton.show)).toBe(true)
     expect(unref(dynamicButton.icon)).toBe('mdi-magnify-scan')
@@ -491,23 +490,20 @@ describe('subscribe page', () => {
     expect(mocks.searchAllSubscriptions).not.toHaveBeenCalled()
   })
 
-  it.each(['电影', '电视剧', '音乐'] as const)(
-    'limits maintenance commands to the current media type: %s',
-    async subType => {
-      await renderSubscribe({ appMode: true, superUser: true, subType })
-      const items = unref(getDynamicButtonConfig().menuItems) ?? []
+  it.each(['电影', '电视剧'] as const)('limits maintenance commands to the current media type: %s', async subType => {
+    await renderSubscribe({ appMode: true, superUser: true, subType })
+    const items = unref(getDynamicButtonConfig().menuItems) ?? []
 
-      items.find(item => item.titleKey === 'subscribe.maintenance.refresh')?.action()
-      items.find(item => item.titleKey === 'subscribe.maintenance.refreshMetadata')?.action()
+    items.find(item => item.titleKey === 'subscribe.maintenance.refresh')?.action()
+    items.find(item => item.titleKey === 'subscribe.maintenance.refreshMetadata')?.action()
 
-      await waitFor(() => expect(mocks.refreshSubscriptions).toHaveBeenCalledOnce())
-      await waitFor(() => expect(mocks.refreshSubscriptionMetadata).toHaveBeenCalledOnce())
-      expect(mocks.refreshSubscriptions).toHaveBeenCalledWith(subType)
-      expect(mocks.refreshSubscriptionMetadata).toHaveBeenCalledWith(subType)
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('订阅刷新任务已启动！')
-      expect(mocks.toastSuccess).toHaveBeenCalledWith('订阅元数据更新任务已启动！')
-    },
-  )
+    await waitFor(() => expect(mocks.refreshSubscriptions).toHaveBeenCalledOnce())
+    await waitFor(() => expect(mocks.refreshSubscriptionMetadata).toHaveBeenCalledOnce())
+    expect(mocks.refreshSubscriptions).toHaveBeenCalledWith(subType)
+    expect(mocks.refreshSubscriptionMetadata).toHaveBeenCalledWith(subType)
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('订阅刷新任务已启动！')
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('订阅元数据更新任务已启动！')
+  })
 
   it('blocks duplicate all-subscription search submissions while the first request is pending', async () => {
     let resolveSearch: ((value: null) => void) | undefined

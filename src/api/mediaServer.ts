@@ -2,7 +2,7 @@ import api from '@/api'
 import type { MediaServerClient } from '@/api/types'
 
 /** 媒体服务器播放同步模式。 */
-export type MediaServerSyncMode = 'session' | 'userdata' | 'scrobble' | 'none'
+export type MediaServerSyncMode = 'session' | 'userdata' | 'none'
 
 /** 当前用户与媒体服务器账号的绑定状态。 */
 export type MediaServerBindingStatus = 'bound' | 'invalid' | 'unbound' | 'builtin' | 'unsupported'
@@ -28,7 +28,7 @@ export interface MediaServerAccountBindPayload {
   token?: string
 }
 
-const VALID_SYNC_MODES = new Set<MediaServerSyncMode>(['session', 'userdata', 'scrobble', 'none'])
+const VALID_SYNC_MODES = new Set<MediaServerSyncMode>(['session', 'userdata', 'none'])
 const VALID_BINDING_STATUSES = new Set<MediaServerBindingStatus>([
   'bound',
   'invalid',

@@ -159,7 +159,6 @@ async function handleUnbind(item: MediaServerAccountBinding) {
 function statusChipColor(item: MediaServerAccountBinding): string {
   if (item.status === 'invalid') return 'error'
   if (item.sync_mode === 'session') return 'success'
-  if (item.sync_mode === 'scrobble') return 'info'
   if (item.sync_mode === 'userdata') return 'warning'
   return 'default'
 }
@@ -167,7 +166,6 @@ function statusChipColor(item: MediaServerAccountBinding): string {
 function statusChipLabel(item: MediaServerAccountBinding): string {
   if (item.status === 'invalid') return t('mediaServerBinding.statusInvalid')
   if (item.sync_mode === 'session') return t('mediaServerBinding.modeSession')
-  if (item.sync_mode === 'scrobble') return t('mediaServerBinding.modeScrobble')
   if (item.sync_mode === 'userdata') return t('mediaServerBinding.modeUserData')
   return t('mediaServerBinding.modeUnsupported')
 }

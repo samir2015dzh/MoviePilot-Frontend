@@ -898,10 +898,10 @@ html:where([data-glass-color-scheme='dark'], [data-theme='glass']:not([data-glas
   min-inline-size: 0;
 }
 
-.mp-setting-card__stats--grid-3 {
+.mp-setting-card__stats--grid-2 {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .mp-setting-card__stat {

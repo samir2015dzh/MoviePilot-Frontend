@@ -3,14 +3,7 @@ import { useToast } from 'vue-toastification'
 import api, { isApiBusinessFailure, isApiResponse } from '@/api'
 import { doneNProgress, startNProgress } from '@/api/nprogress'
 import { listDownloadDirectories } from '@/api/storage'
-import type {
-  DownloadDirectory,
-  DownloaderConf,
-  MediaDataSource,
-  MediaInfo,
-  MusicEntityType,
-  TorrentInfo,
-} from '@/api/types'
+import type { DownloadDirectory, DownloaderConf, MediaDataSource, MediaInfo, TorrentInfo } from '@/api/types'
 import { formatFileSize } from '@/@core/utils/formatters'
 import { VCardTitle, VChip } from 'vuetify/lib/components/index.mjs'
 import { useI18n } from 'vue-i18n'
@@ -21,7 +14,7 @@ import {
   toDownloadDirectoryValue,
 } from '@/utils/downloadDirectory'
 import type { DownloadDirectoryOption } from '@/utils/downloadDirectory'
-import { isMediaDataSource, isMusicMediaSource, isValidMediaSourceId } from '@/utils/mediaId'
+import { isMediaDataSource, isValidMediaSourceId } from '@/utils/mediaId'
 import { useMediaSources } from '@/composables/useMediaSources'
 import { useGlobalSettingsStore } from '@/stores'
 import { useConfirm } from '@/composables/useConfirm'
@@ -42,7 +35,6 @@ const props = defineProps({
   title: String,
   media: Object as PropType<MediaInfo>,
   torrent: Object as PropType<TorrentInfo>,
-  musicType: String as PropType<Exclude<MusicEntityType, 'artist'>>,
 })
 
 // 媒体类型选择项：自动跟随媒体/种子上下文，其余类型由用户显式指定。
@@ -50,10 +42,9 @@ const mediaTypeItems = computed(() => [
   { title: t('dialog.reorganize.auto'), value: '' },
   { title: t('dialog.reorganize.movie'), value: '电影' },
   { title: t('dialog.reorganize.tv'), value: '电视剧' },
-  { title: t('mediaType.music'), value: '音乐' },
 ])
 
-// 数据源选择项：内置影视/音乐来源 + 插件注册来源，供高级选项手动切换。
+// 数据源选择项：内置影视来源 + 插件注册来源，供高级选项手动切换。
 const { mediaSourceItems: getMediaSourceItems } = useMediaSources()
 const mediaSourceItems = getMediaSourceItems()
 
@@ -63,8 +54,8 @@ function defaultMediaSource(): MediaDataSource {
   return mediaSourceItems.value.some(item => item.value === configuredSource) ? configuredSource : 'themoviedb'
 }
 
-// 当前媒体类型：音乐决定识别源与音乐实体展示，留空表示自动识别。
-type DownloadMediaType = '' | '电影' | '电视剧' | '音乐'
+// 当前媒体类型：留空表示自动识别。
+type DownloadMediaType = '' | '电影' | '电视剧'
 
 /** 从媒体或种子推导数据源：优先使用随传入的完整身份，否则按类别和识别设置兜底。 */
 function deriveMediaSource(media?: MediaInfo, torrent?: TorrentInfo): MediaDataSource {
@@ -72,7 +63,6 @@ function deriveMediaSource(media?: MediaInfo, torrent?: TorrentInfo): MediaDataS
   if (isMediaDataSource(torrent?.media_source) && torrent?.media_id?.trim()) return torrent.media_source
   if (isMediaDataSource(media?.media_source)) return media.media_source
   if (isMediaDataSource(torrent?.media_source)) return torrent.media_source
-  if (torrent?.category === '音乐' || torrent?.category === 'music') return 'musicbrainz'
   return defaultMediaSource()
 }
 
@@ -88,13 +78,11 @@ function resolveDownloadMediaType(type?: string): DownloadMediaType | undefined 
   const normalized = type?.trim().toLowerCase()
   if (['电影', 'movie'].includes(normalized ?? '')) return '电影'
   if (['电视剧', 'tv', 'series'].includes(normalized ?? '')) return '电视剧'
-  if (['音乐', 'music'].includes(normalized ?? '')) return '音乐'
   return undefined
 }
 
-/** 推导初始媒体类型：音乐源直接归为音乐，影视取媒体/种子携带的类别，未知时留空走自动。 */
-function deriveMediaType(source: MediaDataSource, media?: MediaInfo, torrent?: TorrentInfo): DownloadMediaType {
-  if (isMusicMediaSource(source)) return '音乐'
+/** 推导初始媒体类型：取媒体/种子携带的类别，未知时留空走自动。 */
+function deriveMediaType(media?: MediaInfo, torrent?: TorrentInfo): DownloadMediaType {
   const candidates = [media?.type, torrent?.category]
   for (const type of candidates) {
     const resolved = resolveDownloadMediaType(type)
@@ -129,39 +117,18 @@ const loading = ref(false)
 const showAdvancedOptions = ref(false)
 
 // 当前数据源：优先使用已随媒体或种子传入的完整身份，可在高级选项手动切换。
-const mediaSource = ref<MediaDataSource>(
-  props.musicType && !props.media ? 'musicbrainz' : deriveMediaSource(props.media, props.torrent),
-)
+const mediaSource = ref<MediaDataSource>(deriveMediaSource(props.media, props.torrent))
 
 // 当前数据源的原生媒体ID
 const mediaId = ref<string | undefined>(deriveMediaId(props.media, props.torrent))
 
-// 无完整媒体上下文时，音乐原生 ID 需要实体命名空间才能区分单曲和专辑。
-const musicType = ref<Exclude<MusicEntityType, 'artist'>>(
-  (props.media?.music_type || props.musicType) === 'album' ? 'album' : 'recording',
-)
-
 // 当前媒体类型：由媒体/种子类别推导，用户可在高级选项显式切换。
-const mediaType = ref<DownloadMediaType>(
-  props.musicType && !props.media ? '音乐' : deriveMediaType(mediaSource.value, props.media, props.torrent),
-)
+const mediaType = ref<DownloadMediaType>(deriveMediaType(props.media, props.torrent))
 
-const isMusicSelection = computed(() => mediaType.value === '音乐' || isMusicMediaSource(mediaSource.value))
-
-const mediaSearchHint = computed(() => props.title || props.torrent?.title || props.media?.title || '')
-
-const musicEntityOptions = computed(() => [
-  { title: t('setting.cache.musicType.recording'), value: 'recording' },
-  { title: t('setting.cache.musicType.album'), value: 'album' },
-])
-
-// 同步媒体选择器返回的媒体类型与音乐实体，避免只保存 ID 后类型与来源不一致。
-function handleMediaSelected(item: Pick<MediaInfo, 'type' | 'music_type'>) {
+// 同步媒体选择器返回的媒体类型，避免只保存 ID 后类型与来源不一致。
+function handleMediaSelected(item: Pick<MediaInfo, 'type'>) {
   const typeName = resolveDownloadMediaType(item.type)
   if (typeName) mediaType.value = typeName
-  if (item.music_type === 'recording' || item.music_type === 'album') {
-    musicType.value = item.music_type
-  }
 }
 
 // 当前数据源对应的原生ID标签。
@@ -173,9 +140,6 @@ const mediaIdLabel = computed(() => {
     anilist: t('dialog.reorganize.anilistId'),
     imdb: 'IMDb ID',
     tvdb: 'TVDB ID',
-    musicbrainz: 'MusicBrainz ID',
-    theaudiodb: 'TheAudioDB ID',
-    doubanmusic: t('dialog.reorganize.doubanId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
@@ -186,35 +150,20 @@ const mediaSelectorDialog = ref(false)
 // 切换数据源时清空上一来源的原生 ID，避免把同一数字误传给新来源；同步刷新保证与 props 回填的顺序一致。
 watch(
   mediaSource,
-  source => {
+  () => {
     mediaId.value = undefined
     mediaSelectorDialog.value = false
-    if (isMusicMediaSource(source)) mediaType.value = '音乐'
   },
   { flush: 'sync' },
 )
 
-// 切换类型时保持数据源与类型兼容：音乐用音乐源，影视回退到系统默认识别源。
-watch(mediaType, type => {
-  if (type === '音乐' && !isMusicMediaSource(mediaSource.value)) {
-    mediaSource.value = 'musicbrainz'
-  } else if (type !== '音乐' && isMusicMediaSource(mediaSource.value)) {
-    mediaSource.value = defaultMediaSource()
-  }
-})
-
 // 运行中媒体/种子 props 变化时兜底同步身份，弹窗每次打开都是新实例。
 watch(
-  () => [props.media, props.torrent, props.musicType] as const,
-  ([media, torrent, musicHint]) => {
-    mediaSource.value = musicHint && !media ? 'musicbrainz' : deriveMediaSource(media, torrent)
+  () => [props.media, props.torrent] as const,
+  ([media, torrent]) => {
+    mediaSource.value = deriveMediaSource(media, torrent)
     mediaId.value = deriveMediaId(media, torrent)
-    mediaType.value = musicHint && !media ? '音乐' : deriveMediaType(mediaSource.value, media, torrent)
-    if (media?.music_type === 'recording' || media?.music_type === 'album') {
-      musicType.value = media.music_type
-    } else if (musicHint) {
-      musicType.value = musicHint
-    }
+    mediaType.value = deriveMediaType(media, torrent)
   },
 )
 
@@ -284,7 +233,6 @@ async function addDownload() {
       media_id?: string
       media_in?: MediaInfo
       media_source?: MediaDataSource
-      music_type?: Exclude<MusicEntityType, 'artist'>
       allow_unrecognized?: boolean
       save_path: string | null
       torrent_in: TorrentInfo | undefined
@@ -303,7 +251,6 @@ async function addDownload() {
       payload.media_source = mediaSource.value
       payload.media_id = normalizedMediaId
     }
-    if (isMusicSelection.value) payload.music_type = musicType.value
 
     const endpoint = props.media ? 'download/' : 'download/add'
 
@@ -470,17 +417,7 @@ onMounted(() => {
               density="comfortable"
             />
           </VCol>
-          <VCol v-if="isMusicSelection" cols="12" md="6">
-            <VSelect
-              v-model="musicType"
-              :items="musicEntityOptions"
-              :label="t('dialog.reorganize.musicEntity')"
-              prepend-inner-icon="mdi-music-box-multiple-outline"
-              variant="underlined"
-              density="comfortable"
-            />
-          </VCol>
-          <VCol cols="12" :md="isMusicSelection ? 6 : 12">
+          <VCol cols="12">
             <VTextField
               v-model="mediaId"
               :disabled="mediaType === ''"
@@ -509,8 +446,6 @@ onMounted(() => {
       <MediaIdSelector
         v-model="mediaId"
         :type="mediaSource"
-        :music-types="isMusicSelection ? [musicType] : undefined"
-        :initial-keyword="isMusicSelection ? mediaSearchHint : undefined"
         @select="handleMediaSelected"
         @close="mediaSelectorDialog = false"
       />

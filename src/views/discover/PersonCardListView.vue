@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import api from '@/api'
-import type { MusicArtistInfo, PersonSearchResult } from '@/api/types'
-import MusicArtistCard from '@/components/cards/MusicArtistCard.vue'
+import type { Person } from '@/api/types'
 import PersonCard from '@/components/cards/PersonCard.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import NoDataFound from '@/components/states/NoDataFound.vue'
@@ -36,22 +35,14 @@ const isRefreshed = ref(false)
 const loadFailed = ref(false)
 
 // 使用 shallowRef 避免长列表中的深层代理开销
-const dataList = shallowRef<PersonSearchResult[]>([])
+const dataList = shallowRef<Person[]>([])
 
-function appendData(items: PersonSearchResult[]) {
+function appendData(items: Person[]) {
   dataList.value = dataList.value.concat(items)
 }
 
-/** 判断统一人物搜索结果是否为音乐艺术家。 */
-function isMusicArtist(item: PersonSearchResult): item is MusicArtistInfo {
-  return 'music_type' in item && item.music_type === 'artist'
-}
-
-/** 为影视人物和音乐艺术家生成跨来源稳定键，避免分页追加时互相覆盖。 */
-function getPersonSearchItemKey(item: PersonSearchResult) {
-  if (isMusicArtist(item)) {
-    return `music-artist:${item.media_source || ''}:${item.media_id || item.name || ''}`
-  }
+/** 为影视人物生成跨来源稳定键，避免分页追加时互相覆盖。 */
+function getPersonSearchItemKey(item: Person) {
   return `person:${item.source || ''}:${item.id ?? item.name ?? ''}`
 }
 
@@ -60,7 +51,7 @@ async function loadPageData() {
   return api.get(props.apipath!, {
     params,
     ...(Array.isArray(params.media_source) ? { paramsSerializer: { indexes: null } } : {}),
-  }) as Promise<PersonSearchResult[]>
+  }) as Promise<Person[]>
 }
 
 // 拼装参数
@@ -170,8 +161,7 @@ async function fetchData({ done }: { done: (status: 'empty' | 'error' | 'loading
       tabindex="0"
     >
       <template #default="{ item }">
-        <MusicArtistCard v-if="isMusicArtist(item)" :artist="item" />
-        <PersonCard v-else :person="item" />
+        <PersonCard :person="item" />
       </template>
     </ProgressiveCardGrid>
     <NoDataFound

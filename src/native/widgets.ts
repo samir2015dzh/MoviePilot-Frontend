@@ -10,7 +10,6 @@ const widgetRoutes = {
   subscriptions: '/subscribe',
   movieSubscriptions: '/subscribe/movie',
   tvSubscriptions: '/subscribe/tv',
-  musicSubscriptions: '/subscribe/music',
 } as const
 
 /** 与后端有界协议一致的内容枚举，不接受任意网页路径。 */
@@ -77,9 +76,7 @@ export async function navigateNativeWidget(
   availableRoutes: readonly string[] = [],
 ): Promise<boolean> {
   const target =
-    path === '/subscribe'
-      ? ['/subscribe/movie', '/subscribe/tv', '/subscribe/music'].find(route => availableRoutes.includes(route))
-      : path
+    path === '/subscribe' ? ['/subscribe/movie', '/subscribe/tv'].find(route => availableRoutes.includes(route)) : path
   if (!target) return false
   const failure = await router.push(target)
   return !isNavigationFailure(failure) || isNavigationFailure(failure, NavigationFailureType.duplicated)
