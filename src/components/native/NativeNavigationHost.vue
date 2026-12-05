@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { glassAppearancePreference } from '@/utils/themePalette'
 import { computed, nextTick, onScopeDispose, ref, toValue, watch, watchEffect } from 'vue'
 import { NativeCardMenuAdapter } from '@/native/cardInteraction'
 import { NativeStandaloneMenuAdapter } from '@/native/standaloneInteraction'
@@ -334,7 +333,7 @@ const model = computed(() => {
     chrome: {
       topVisible: Boolean(route.meta.requiresAuth),
       bottomVisible: authenticated.value,
-      theme: glassAppearancePreference.value === 'auto' ? 'system' : glassAppearancePreference.value,
+      theme: 'system',
       backgroundColor: theme.global.current.value.colors.background,
       surfaceColor: theme.global.current.value.colors.surface,
       ...(/^#[0-9a-f]{6}$/i.test(theme.global.current.value.colors.primary)
@@ -467,8 +466,7 @@ const overlayObserver = new MutationObserver(records => {
     !records.some(
       record =>
         record.type === 'childList' ||
-        (record.target instanceof Element &&
-          Boolean(record.target.closest('.v-overlay, .theme-customizer-panel-host, .agent-assistant-panel'))),
+        (record.target instanceof Element && Boolean(record.target.closest('.v-overlay, .agent-assistant-panel'))),
     )
   )
     return

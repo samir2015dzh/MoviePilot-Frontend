@@ -394,7 +394,6 @@ onMounted(() => {
 
 .podium-stat {
   border-radius: 6px;
-  backdrop-filter: blur(4px);
   padding-block: 4px;
   padding-inline: 8px;
   transition: all 0.2s ease;

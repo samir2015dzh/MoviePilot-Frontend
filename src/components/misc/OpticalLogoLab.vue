@@ -2,7 +2,6 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useTheme } from 'vuetify'
-import { THEME_CUSTOMIZER_CHANGE_EVENT } from '@/composables/useThemeCustomizer'
 import PrismaticLogo from '@/components/misc/PrismaticLogo.vue'
 import { createDecorativeWebGLContext } from '@/utils/webgl'
 
@@ -565,7 +564,6 @@ let currentDpr = 2
 let slowFrameCount = 0
 let fastFrameCount = 0
 let isPrewarming = false
-let lastCardVisualSignature = ''
 let reducedMotionRenderPending = true
 
 let audioContext: AudioContext | null = null
@@ -1533,57 +1531,6 @@ function updateAdaptiveQuality(deltaMs: number) {
   }
 }
 
-function syncCardVisuals() {
-  if (!cardElement) return
-  const energy = THREE?.MathUtils.clamp(0.22 + opticalState.membrane * 0.28 + opticalState.pulse * 0.34, 0, 1) ?? 0.24
-  const pulse = THREE?.MathUtils.clamp(opticalState.pulse, 0, 1) ?? 0
-  const x = pointerState.x
-  const y = 0.14 + pointerState.y * 0.34
-  const values: Record<string, string> = {
-    '--optical-glass-blur': `${(22 + energy * 8).toFixed(2)}px`,
-    '--optical-glass-caustic-highlight-alpha': (0.13 + pulse * 0.28).toFixed(3),
-    '--optical-glass-caustic-opacity': (0.18 + energy * 0.3).toFixed(3),
-    '--optical-glass-caustic-primary-alpha': (0.07 + energy * 0.17).toFixed(3),
-    '--optical-glass-caustic-scale': (0.82 + pulse * 0.34).toFixed(3),
-    '--optical-glass-contrast': `${(102 + energy * 8).toFixed(2)}%`,
-    '--optical-glass-glow-opacity': (0.28 + energy * 0.34 + pulse * 0.28).toFixed(3),
-    '--optical-glass-pulse-blur': `${(13 - pulse * 4).toFixed(2)}px`,
-    '--optical-glass-rotation': `${(-8 + energy * 12).toFixed(2)}deg`,
-    '--optical-glass-saturate': `${(138 + energy * 34).toFixed(2)}%`,
-    '--optical-glass-scale': (1 + pulse * 0.08).toFixed(3),
-    '--optical-glass-shift-x': `${((x - 0.5) * 18).toFixed(2)}px`,
-    '--optical-glass-shift-y': `${((y - 0.5) * 14).toFixed(2)}px`,
-    '--optical-glass-x': `${(x * 100).toFixed(2)}%`,
-    '--optical-glass-y': `${(y * 100).toFixed(2)}%`,
-  }
-  const signature = Object.values(values).join('|')
-  if (signature === lastCardVisualSignature) return
-  lastCardVisualSignature = signature
-  Object.entries(values).forEach(([name, value]) => cardElement?.style.setProperty(name, value))
-}
-
-function clearCardVisuals() {
-  if (!cardElement) return
-  lastCardVisualSignature = ''
-  ;[
-    '--optical-glass-blur',
-    '--optical-glass-caustic-highlight-alpha',
-    '--optical-glass-caustic-opacity',
-    '--optical-glass-caustic-primary-alpha',
-    '--optical-glass-caustic-scale',
-    '--optical-glass-contrast',
-    '--optical-glass-glow-opacity',
-    '--optical-glass-pulse-blur',
-    '--optical-glass-rotation',
-    '--optical-glass-saturate',
-    '--optical-glass-scale',
-    '--optical-glass-shift-x',
-    '--optical-glass-shift-y',
-    '--optical-glass-x',
-    '--optical-glass-y',
-  ].forEach(name => cardElement?.style.removeProperty(name))
-}
-
 function stopAutonomousTurn() {
   autonomousTween?.kill()
   autonomousTween = null
@@ -1776,7 +1723,6 @@ function renderTick(time: number, deltaMs: number) {
     bloomPass.threshold = bloomProfile.threshold
     bloomPass.strength = lightLevel * (bloomProfile.strength + opticalState.pulse * 0.52)
   }
-  syncCardVisuals()
   const renderStartedAt = performance.now()
   composer.render(delta)
   const renderCostMs = performance.now() - renderStartedAt
@@ -2837,7 +2783,6 @@ onMounted(async () => {
   handleReducedMotionChange()
   reducedMotionQuery.addEventListener('change', handleReducedMotionChange)
   document.addEventListener('visibilitychange', handleVisibilityChange)
-  window.addEventListener(THEME_CUSTOMIZER_CHANGE_EVENT, handleThemeRefresh)
   cardElement = rootRef.value?.closest<HTMLElement>('.login-card') || null
   cardElement?.addEventListener('pointermove', handleCardPointerMove, { passive: true })
   cardElement?.addEventListener('pointerleave', handleCardPointerLeave)
@@ -2869,7 +2814,6 @@ onBeforeUnmount(() => {
   intersectionObserver?.disconnect()
   reducedMotionQuery?.removeEventListener('change', handleReducedMotionChange)
   document.removeEventListener('visibilitychange', handleVisibilityChange)
-  window.removeEventListener(THEME_CUSTOMIZER_CHANGE_EVENT, handleThemeRefresh)
   cardElement?.removeEventListener('pointermove', handleCardPointerMove)
   cardElement?.removeEventListener('pointerleave', handleCardPointerLeave)
   cardElement?.removeEventListener('focusin', handleCardFocusIn)
@@ -2881,7 +2825,6 @@ onBeforeUnmount(() => {
     if (typeof idleWindow.cancelIdleCallback === 'function') idleWindow.cancelIdleCallback(idleTaskId)
     else window.clearTimeout(idleTaskId)
   }
-  clearCardVisuals()
   stopAllAudio()
   void audioContext?.close().catch(() => undefined)
   audioContext = null

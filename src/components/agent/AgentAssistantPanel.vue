@@ -4145,9 +4145,6 @@ onScopeDispose(() => {
   --agent-assistant-assistant-bg: rgba(var(--v-theme-surface), 0.92);
   --agent-assistant-assistant-border: rgba(var(--v-theme-on-surface), 0.08);
   --agent-assistant-panel-bg: rgba(var(--v-theme-surface), 0.94);
-  --agent-assistant-panel-blur: 10px;
-  // 输入相关的临时表面在玻璃主题下复用弹出菜单滤镜，普通主题回退到面板模糊度。
-  --agent-assistant-composer-filter: blur(var(--agent-assistant-panel-blur));
 }
 
 @supports (block-size: 100dvh) {
@@ -4600,7 +4597,6 @@ onScopeDispose(() => {
 
 .agent-assistant-message--assistant .agent-assistant-message__bubble {
   border-color: var(--agent-assistant-assistant-border);
-  backdrop-filter: blur(var(--agent-assistant-panel-blur));
   background: var(--agent-assistant-assistant-bg);
 }
 
@@ -4692,7 +4688,6 @@ onScopeDispose(() => {
   display: grid;
   border: 1px solid var(--agent-assistant-assistant-border);
   border-radius: var(--app-surface-radius);
-  backdrop-filter: blur(var(--agent-assistant-panel-blur));
   background: var(--agent-assistant-assistant-bg);
   gap: 0.65rem;
   grid-template-columns: minmax(0, 1fr);
@@ -4767,7 +4762,6 @@ onScopeDispose(() => {
   flex: 1 1 max-content;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08) !important;
   border-radius: var(--app-control-radius) !important;
-  backdrop-filter: blur(var(--agent-assistant-panel-blur));
   background: rgba(var(--v-theme-surface), 0.9) !important;
   block-size: auto;
   box-shadow: none !important;
@@ -4792,7 +4786,6 @@ onScopeDispose(() => {
   display: inline-flex;
   border: 1px solid var(--agent-assistant-assistant-border);
   border-radius: 999px;
-  backdrop-filter: blur(var(--agent-assistant-panel-blur));
   background: var(--agent-assistant-assistant-bg);
   gap: 0.28rem;
   padding-block: 0.7rem;
@@ -4832,8 +4825,6 @@ onScopeDispose(() => {
   padding: 0.55rem;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: var(--app-surface-radius);
-  -webkit-backdrop-filter: var(--agent-assistant-composer-filter);
-  backdrop-filter: var(--agent-assistant-composer-filter);
   background: var(--agent-assistant-panel-bg);
   box-shadow: var(--app-surface-shadow);
   gap: 0.45rem;
@@ -4883,8 +4874,6 @@ onScopeDispose(() => {
   padding: 0.35rem;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
   border-radius: var(--app-overlay-radius);
-  -webkit-backdrop-filter: var(--agent-assistant-composer-filter);
-  backdrop-filter: var(--agent-assistant-composer-filter);
   background: var(--agent-assistant-panel-bg);
   box-shadow: var(--app-surface-shadow);
   gap: 0.25rem;
@@ -4941,8 +4930,6 @@ onScopeDispose(() => {
   align-items: center;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   border-radius: var(--app-field-radius);
-  -webkit-backdrop-filter: var(--agent-assistant-composer-filter);
-  backdrop-filter: var(--agent-assistant-composer-filter);
   background: var(--agent-assistant-panel-bg);
   box-shadow: var(--app-surface-shadow);
   column-gap: 0.25rem;
@@ -5019,7 +5006,6 @@ onScopeDispose(() => {
   overflow: hidden;
   border: 1px solid var(--agent-assistant-assistant-border);
   border-radius: var(--app-surface-radius);
-  backdrop-filter: blur(var(--agent-assistant-panel-blur));
   background: var(--agent-assistant-assistant-bg);
 }
 

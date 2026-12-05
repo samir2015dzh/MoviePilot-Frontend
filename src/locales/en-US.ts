@@ -366,6 +366,7 @@ export default {
     reset: 'Reset',
     theme: 'Theme',
     uiMode: 'UI Layout',
+    autoUI: 'Auto',
     sideNavigation: 'Side navigation',
     appNavigation: 'App navigation',
     language: 'Language',

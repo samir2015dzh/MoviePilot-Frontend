@@ -203,11 +203,11 @@ describe('原生面板声明与当前业务回调隔离', () => {
           id: 'settings',
           items: [
             {
-              id: 'theme',
-              title: '主题',
+              id: 'language',
+              title: '语言',
               children: [
-                { id: 'glass', title: '玻璃设置' },
-                { id: 'glass', title: '重复' },
+                { id: 'locale-zh-CN', title: '简体中文' },
+                { id: 'locale-zh-CN', title: '重复' },
               ],
             },
           ],

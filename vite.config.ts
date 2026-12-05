@@ -331,6 +331,8 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/composables/useScheduleProgress.ts',
         'src/composables/useServerConnectionProbe.ts',
         'src/composables/useTorrentFilter.ts',
+        'src/composables/useSystemColorScheme.ts',
+        'src/utils/themePalette.ts',
         'src/plugins/vuetify/AppInput.ts',
         'src/layouts/default/components/OfflinePage.vue',
         'src/components/cards/SubscribeCard.vue',

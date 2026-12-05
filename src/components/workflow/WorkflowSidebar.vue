@@ -187,7 +187,6 @@ onMounted(() => {
 
 .workflow-sidebar {
   --workflow-sidebar-background: rgb(var(--v-theme-background));
-  --workflow-sidebar-backdrop-filter: none;
   --workflow-sidebar-header-background: rgb(var(--v-theme-background));
   --workflow-sidebar-footer-background: rgb(var(--v-theme-background));
   --workflow-sidebar-border-color: rgba(var(--v-theme-on-background), 0.06);
@@ -198,8 +197,6 @@ onMounted(() => {
   position: absolute;
   z-index: 100;
   overflow: hidden;
-  -webkit-backdrop-filter: var(--workflow-sidebar-backdrop-filter);
-  backdrop-filter: var(--workflow-sidebar-backdrop-filter);
   background-color: var(--workflow-sidebar-background);
   box-shadow: 0 0 15px rgba(0, 0, 0, 8%);
   inline-size: 280px;

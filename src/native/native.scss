@@ -79,8 +79,6 @@ html[data-native-chrome='active'] {
   .v-menu > .v-overlay__scrim {
     background: rgba(var(--v-theme-background), 0.74) !important;
     opacity: 1 !important;
-    backdrop-filter: blur(22px) saturate(0.75);
-    -webkit-backdrop-filter: blur(22px) saturate(0.75);
   }
 
   .medal-showcase .medal-showcase__close {
@@ -88,19 +86,6 @@ html[data-native-chrome='active'] {
     position: absolute;
     inset-block-start: 12px;
     inset-inline-end: 12px;
-  }
-
-  .theme-customizer-panel-host[role='dialog'] {
-    inset-block-start: var(--native-top) !important;
-    block-size: calc(100dvh - var(--native-top)) !important;
-    min-block-size: 0 !important;
-    inline-size: 100% !important;
-    padding-block-end: var(--native-bottom);
-  }
-
-  .theme-customizer-panel--dialog {
-    // 状态栏已计入原生顶边距，定制器内部不再重复添加安全区。
-    padding-block-start: 0;
   }
 
   .v-dialog--fullscreen > .v-overlay__content > .v-card,
@@ -118,7 +103,6 @@ html[data-native-chrome='active'][data-native-confirmations='active'] .v-overlay
 
 html[data-native-chrome='active'][data-native-sheets='active']:not([data-native-sheet]) {
   .v-overlay--active.v-dialog,
-  .theme-customizer-panel-host[role='dialog'],
   .agent-assistant-panel.is-open[role='dialog'] {
     visibility: hidden !important;
     opacity: 0 !important;
@@ -129,7 +113,6 @@ html[data-native-chrome='active'][data-native-sheets='active']:not([data-native-
 html[data-native-chrome='active'][data-native-sheet-preparing] {
   .v-overlay--active.v-dialog,
   .v-menu,
-  .theme-customizer-panel-host[role='dialog'],
   .agent-assistant-panel.is-open[role='dialog'],
   .agent-assistant-fab,
   .agent-pet-stage-layer {
@@ -162,7 +145,6 @@ html[data-native-chrome='active'][data-native-sheet] {
   }
 
   .v-dialog:not([data-native-sheet-current]),
-  .theme-customizer-panel-host:not([data-native-sheet-current]),
   .agent-assistant-panel:not([data-native-sheet-current]) {
     visibility: hidden !important;
   }
@@ -183,8 +165,6 @@ html[data-native-chrome='active'][data-native-sheet] {
       border: 0 !important;
       border-radius: 0 !important;
       box-shadow: none !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
 
       // 输入框紧邻 Sheet 底部安全区，保留填充和细边框，移除会在 WebView 边界截断的大幅外投影。
       .agent-assistant-input {
@@ -227,7 +207,6 @@ html[data-native-chrome='active'][data-native-sheet] {
 
     > .v-overlay__content > .v-card,
     > .v-overlay__content > .medal-showcase,
-    > .theme-customizer-panel,
     > .agent-assistant-shell {
       inline-size: 100% !important;
       block-size: 100% !important;
@@ -237,8 +216,6 @@ html[data-native-chrome='active'][data-native-sheet] {
       border-radius: 0 !important;
       box-shadow: none !important;
       background: transparent !important;
-      backdrop-filter: none !important;
-      -webkit-backdrop-filter: none !important;
       padding-block: 0 !important;
     }
 
@@ -249,14 +226,8 @@ html[data-native-chrome='active'][data-native-sheet] {
     }
 
     > .v-overlay__content > .v-card::before,
-    > .v-overlay__content > .v-card::after,
-    > .theme-customizer-panel::before,
-    > .theme-customizer-panel::after {
+    > .v-overlay__content > .v-card::after {
       display: none !important;
-    }
-
-    > .theme-customizer-panel > .v-divider {
-      display: none;
     }
 
     // Agent 标题操作已由原生左上角接管，消息区独占剩余网格行。

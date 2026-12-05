@@ -519,8 +519,6 @@ watch(
   padding: 0;
   border: 1px solid rgba(248, 250, 252, 0.24);
   border-radius: 50%;
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   background: rgba(11, 19, 34, 0.76) !important;
   block-size: 40px;
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);

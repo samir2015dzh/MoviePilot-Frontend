@@ -30,10 +30,8 @@ export interface NativeVisualTokens {
   onAccentHex?: string
   textPrimaryHex: string
   textSecondaryHex: string
-  surfaceGlassRgba: string
   surfaceElevatedRgba: string
   surfaceBorderRgba: string
-  surfaceBlurPx: number
   solidSurfaceHex: string
   fieldFillRgba: string
   fieldBorderRgba: string

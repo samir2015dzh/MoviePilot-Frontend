@@ -1382,7 +1382,6 @@ onMounted(() => {
   overflow: auto hidden;
   border: var(--app-grouped-list-border);
   border-radius: var(--app-control-radius);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background: var(--app-grouped-list-background);
   block-size: 28px;
   max-inline-size: 100%;

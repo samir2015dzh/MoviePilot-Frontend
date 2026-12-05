@@ -1,9 +1,7 @@
 <script lang="ts" setup>
 import DefaultLayout from './default/components/DefaultLayout.vue'
-import { usePagePresentationMotion } from '@/composables/usePagePresentationMotion'
 
 const route = useRoute()
-const pagePresentationMotion = usePagePresentationMotion()
 
 // keep-alive 缓存按页面身份命中，避免 query 变化导致同一页面反复新建实例。
 const routeCacheKey = computed(() => {
@@ -13,22 +11,6 @@ const routeCacheKey = computed(() => {
   if (route.meta.keepAliveByFullPath) return route.fullPath
 
   return route.path
-})
-
-// 页面身份按缓存键同步给材质层；keep-alive 页面避免 query 变化时重复提交。
-const routeTransitionKey = computed(() => (route.meta.keepAlive ? routeCacheKey.value : route.fullPath))
-
-/** 即时提交路由呈现状态，材质层随后按新页面几何自行更新。 */
-function syncPagePresentation() {
-  pagePresentationMotion.start(routeTransitionKey.value)
-}
-
-watch(routeTransitionKey, syncPagePresentation, { flush: 'post' })
-
-onMounted(syncPagePresentation)
-
-onBeforeUnmount(() => {
-  pagePresentationMotion.cancel()
 })
 </script>
 

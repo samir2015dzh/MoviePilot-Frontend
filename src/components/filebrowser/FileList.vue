@@ -1456,7 +1456,7 @@ const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
   padding-inline: 1rem 0.5rem;
   gap: 1rem;
   font-size: 0.75rem;
-  // 表头不铺底色，只用分隔线与弱化文字区分；玻璃主题下整条底色会显得过曝。
+  // 表头不铺底色，只用分隔线与弱化文字区分。
   border-block-end: 1px solid var(--mp-list-row-divider);
 }
 .file-list__sort {

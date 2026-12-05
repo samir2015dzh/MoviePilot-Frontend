@@ -1,5 +1,5 @@
 import type { ThemeInstance } from 'vuetify'
-import { getGlassThemePalette } from '@/utils/themePalette'
+import { getThemePalette } from '@/utils/themePalette'
 import type { NativeVisualTokens, SafeAreaInsets } from './types'
 
 const DEFAULT_DARK_TOKENS: NativeVisualTokens = {
@@ -12,10 +12,8 @@ const DEFAULT_DARK_TOKENS: NativeVisualTokens = {
   onAccentHex: '#FFFFFF',
   textPrimaryHex: '#F5F2FF',
   textSecondaryHex: '#B8B2CC',
-  surfaceGlassRgba: 'rgba(255, 255, 255, 0.08)',
   surfaceElevatedRgba: 'rgba(48, 43, 66, 0.84)',
   surfaceBorderRgba: 'rgba(255, 255, 255, 0.14)',
-  surfaceBlurPx: 18,
   solidSurfaceHex: '#473B52',
   fieldFillRgba: 'rgba(255, 255, 255, 0.09)',
   fieldBorderRgba: 'rgba(255, 255, 255, 0.14)',
@@ -64,14 +62,14 @@ function hexToRgbTriplet(hex: string | undefined, fallback: string): string {
 /**
  * 将原生实时下发的 NativeVisualTokens 全量写入 Vuetify 主题与 CSS 变量：
  * - 接管 Vuetify 3 主题色板（primary/success/warning/error/info/surface/on-surface）
- * - 同步 --mp-* / --app-* / --transparent-* 语义与几何变量，零改动对齐主站插件与 App 视觉风格
+ * - 同步 --mp-* / --app-* 语义与几何变量，零改动对齐主站插件与 App 视觉风格
  * - 支持 Android AMOLED 纯黑与高对比度降级模式
  */
 export function applyNativeVisualTokens(theme: ThemeInstance, tokens: NativeVisualTokens): void {
   const mode = tokens.mode === 'light' ? 'light' : 'dark'
-  const basePalette = getGlassThemePalette(mode)
-  const themeKey = 'glass'
-  const targetTheme = theme.themes.value[themeKey]
+  // 外壳只跟随宿主下发的明暗，直接改写对应的浅色或深色主题。
+  const basePalette = getThemePalette(mode)
+  const targetTheme = theme.themes.value[mode]
 
   if (targetTheme) {
     targetTheme.dark = mode === 'dark'
@@ -97,25 +95,23 @@ export function applyNativeVisualTokens(theme: ThemeInstance, tokens: NativeVisu
       'border-color': mode === 'dark' ? '#FFFFFF' : '#000000',
     }
   }
-  theme.global.name.value = themeKey
+  theme.global.name.value = mode
 
   if (typeof document === 'undefined') return
   const root = document.documentElement
-  root.setAttribute('data-theme', 'glass')
-  root.setAttribute('data-glass-color-scheme', mode)
+  root.setAttribute('data-color-scheme', mode)
   root.dataset.mpShellTheme = mode
   root.dataset.mpShellPlatform = tokens.platform || 'ios'
   root.dataset.mpShellAmoled = tokens.isAmoledBlack ? 'true' : 'false'
   root.dataset.mpShellHighContrast = tokens.highContrast ? 'true' : 'false'
   root.style.colorScheme = mode
 
-  const blurPx = tokens.isAmoledBlack ? 0 : Math.max(0, Math.min(36, Number(tokens.surfaceBlurPx) || 18))
   const panelRadiusPx = Math.max(12, Math.min(28, Number(tokens.panelRadiusPx) || 24))
   const sheetRadiusPx = Math.max(16, Math.min(32, Number(tokens.sheetRadiusPx) || 28))
   const controlRadiusPx = Math.max(10, Math.min(14, Math.round(panelRadiusPx * 0.65)))
   const fieldRadiusPx = Math.max(12, Math.min(16, Math.round(panelRadiusPx * 0.72)))
   const borderWidthPx = Math.max(0.5, Number(tokens.borderWidthPx) || 0.7)
-  const surfaceGlass = tokens.isAmoledBlack ? 'rgba(20, 20, 24, 0.96)' : tokens.surfaceGlassRgba
+  const surfaceSolid = tokens.isAmoledBlack ? '#121216' : tokens.solidSurfaceHex
   const surfaceElevated = tokens.isAmoledBlack ? 'rgba(24, 24, 30, 0.98)' : tokens.surfaceElevatedRgba
   const surfaceBorder = `${borderWidthPx}px solid ${tokens.surfaceBorderRgba}`
   const isDark = mode === 'dark'
@@ -125,11 +121,9 @@ export function applyNativeVisualTokens(theme: ThemeInstance, tokens: NativeVisu
     '--mp-on-accent': tokens.onAccentHex || '#FFFFFF',
     '--mp-text-primary': tokens.textPrimaryHex,
     '--mp-text-secondary': tokens.textSecondaryHex,
-    '--mp-surface-glass': surfaceGlass,
     '--mp-surface-elevated': surfaceElevated,
     '--mp-surface-border': tokens.surfaceBorderRgba,
-    '--mp-surface-blur': `${blurPx}px`,
-    '--mp-solid-surface': tokens.solidSurfaceHex,
+    '--mp-solid-surface': surfaceSolid,
     '--mp-field-fill': tokens.fieldFillRgba,
     '--mp-field-border': tokens.fieldBorderRgba,
     '--mp-chip-fill': tokens.chipFillRgba,
@@ -149,8 +143,8 @@ export function applyNativeVisualTokens(theme: ThemeInstance, tokens: NativeVisu
     '--mp-surface-rgb': hexToRgbTriplet(tokens.solidSurfaceHex, isDark ? '24, 34, 53' : '255, 255, 255'),
     '--mp-primary-rgb': hexToRgbTriplet(tokens.accentHex, '141, 81, 249'),
     '--mp-bg': 'transparent',
-    '--mp-surface': surfaceGlass,
-    '--mp-card': surfaceGlass,
+    '--mp-surface': surfaceSolid,
+    '--mp-card': surfaceSolid,
     '--mp-popover': surfaceElevated,
     '--mp-fg': tokens.textPrimaryHex,
     '--mp-muted-fg': tokens.textSecondaryHex,
@@ -181,10 +175,6 @@ export function applyNativeVisualTokens(theme: ThemeInstance, tokens: NativeVisu
     '--mp-motion-duration-overlay': '160ms',
     '--mp-motion-ease-standard': 'cubic-bezier(0.2, 0.8, 0.2, 1)',
     '--mp-motion-ease-exit': 'cubic-bezier(0.4, 0, 1, 1)',
-    // 对齐 MoviePilot 官方透明插件变量约定（如 BrushFlowWorkbench.vue）
-    '--transparent-blur': `${blurPx}px`,
-    '--transparent-opacity': isDark ? '0.14' : '0.68',
-    '--transparent-opacity-heavy': isDark ? '0.84' : '0.90',
     '--v-border-opacity': isDark ? '0.14' : '0.12',
   }
 

@@ -73,7 +73,6 @@ vi.mock('vuetify', async () => {
     }),
   }
 })
-vi.mock('@/composables/useThemeCustomizer', () => ({ THEME_CUSTOMIZER_CHANGE_EVENT: 'theme-change' }))
 vi.mock('@/utils/webgl', () => ({ createDecorativeWebGLContext: runtime.createContext }))
 vi.mock('@/components/misc/PrismaticLogo.vue', () => ({ default: { template: '<span />' } }))
 

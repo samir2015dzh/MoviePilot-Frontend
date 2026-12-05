@@ -1962,7 +1962,6 @@ defineExpose({
 
   border: 1px solid rgba(var(--v-theme-on-surface), 0.1);
   border-radius: 18px;
-  backdrop-filter: blur(12px);
   background: var(--agent-assistant-bubble-bg);
   box-shadow: var(--app-surface-shadow);
   padding-block: 0.7rem;

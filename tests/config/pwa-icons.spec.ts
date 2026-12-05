@@ -107,6 +107,5 @@ describe('PWA 跨平台图标资源', () => {
     expect(publicLogo).toContain('shape-rendering:geometricPrecision')
     expect(publicLogo).not.toContain('stroke-width')
     expect(publicLogo).not.toContain('<feDropShadow')
-    expect(indexHtml).toContain("const themeLogoCacheKey = 'moviepilot-themed-logo-cache-v2'")
   })
 })

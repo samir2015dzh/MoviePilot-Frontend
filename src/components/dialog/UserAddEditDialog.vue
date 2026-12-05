@@ -829,7 +829,6 @@ onMounted(() => {
   --permission-editor-hover-bg: rgba(var(--v-theme-primary), 0.04);
   --permission-editor-active-bg: rgba(var(--v-theme-primary), 0.1);
   --permission-editor-selected-bg: rgba(var(--v-theme-primary), 0.08);
-  --permission-editor-backdrop-filter: none;
   --permission-editor-shadow: none;
 
   display: flex;
@@ -853,8 +852,6 @@ onMounted(() => {
 .permission-category-option,
 .permission-feature-item,
 .permission-feature-panel {
-  -webkit-backdrop-filter: var(--permission-editor-backdrop-filter);
-  backdrop-filter: var(--permission-editor-backdrop-filter);
   box-shadow: var(--permission-editor-shadow);
 }
 

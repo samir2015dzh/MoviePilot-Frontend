@@ -42,7 +42,7 @@ function renderNavigation() {
       stubs: {
         PerfectScrollbar: { template: '<ul><slot /></ul>' },
         RouterLink: { template: '<a><slot /></a>' },
-        ThemeLogoMark: true,
+        LogoMark: true,
         VIcon: { props: ['ariaLabel'], template: '<span>{{ ariaLabel }}</span>' },
         VTooltip: { template: '<span><slot /></span>' },
       },

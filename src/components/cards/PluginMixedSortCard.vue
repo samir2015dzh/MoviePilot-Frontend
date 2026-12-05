@@ -181,7 +181,6 @@ function handleDropToFolder(event: DragEvent) {
     position: absolute;
     z-index: 10;
     border-radius: 50%;
-    backdrop-filter: blur(4px);
     background: rgba(255, 255, 255, 10%);
     inset-block-start: 4px;
     inset-inline-end: 4px;

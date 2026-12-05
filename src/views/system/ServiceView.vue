@@ -298,7 +298,6 @@ const { loading: schedulerLoading } = useDataRefresh(
 }
 
 .mobile-scheduler-view {
-  --mobile-scheduler-card-backdrop-filter: none;
   --mobile-scheduler-card-background: rgb(var(--v-theme-surface));
   --mobile-scheduler-card-border: 0;
   --mobile-scheduler-card-shadow: none;
@@ -321,8 +320,6 @@ const { loading: schedulerLoading } = useDataRefresh(
   padding: 18px;
   border: var(--mobile-scheduler-card-border);
   border-radius: var(--app-surface-radius);
-  -webkit-backdrop-filter: var(--mobile-scheduler-card-backdrop-filter);
-  backdrop-filter: var(--mobile-scheduler-card-backdrop-filter);
   background: var(--mobile-scheduler-card-background);
   box-shadow: var(--mobile-scheduler-card-shadow);
   column-gap: 14px;

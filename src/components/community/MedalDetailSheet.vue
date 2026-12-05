@@ -243,7 +243,7 @@ function evidenceUrl(repository: string, kind: 'commits' | 'prs'): string | null
     font-variant-numeric: tabular-nums;
   }
 
-  // 证据链接用正文色加下划线，主题色不用于文字，玻璃主题下也清楚。
+  // 证据链接用正文色加下划线，主题色不用于文字，深浅配色下都清楚。
   &__links {
     display: flex;
     gap: 12px;

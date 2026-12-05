@@ -50,10 +50,8 @@ svg.iconify {
   --mp-on-accent: #ffffff;
   --mp-text-primary: #f5f2ff;
   --mp-text-secondary: #b8b2cc;
-  --mp-surface-glass: rgba(255, 255, 255, 0.08);
   --mp-surface-elevated: rgba(48, 43, 66, 0.86);
   --mp-surface-border: rgba(255, 255, 255, 0.14);
-  --mp-surface-blur: 18px;
   --mp-solid-surface: #473b52;
   --mp-field-fill: rgba(255, 255, 255, 0.09);
   --mp-field-border: rgba(255, 255, 255, 0.14);
@@ -141,14 +139,14 @@ body::-webkit-scrollbar,
   color: transparent;
 }
 
-/* Layer 2: 分级玻璃卡片体系——只给一级容器应用玻璃材质，保留语义色与防嵌套套娃边框 */
+/* Layer 2: 分级卡片体系——只给一级容器应用不透明表面，保留语义色与防嵌套套娃边框 */
 .mp-shell-root .v-card:not([class*='bg-'], .v-card--variant-tonal, .v-card--variant-text, .v-card--variant-plain),
-.mp-shell-root .v-sheet:not(.bg-transparent, .v-theme--transparent, [class*='bg-']),
+.mp-shell-root .v-sheet:not(.bg-transparent, [class*='bg-']),
 .mp-shell-root .v-expansion-panel,
 .mp-shell-root .v-list:not(.bg-transparent, [class*='bg-']) {
   border: var(--mp-border-width) solid var(--mp-surface-border);
   border-radius: var(--mp-panel-radius) !important;
-  background: var(--mp-surface-glass);
+  background: var(--mp-solid-surface);
   box-shadow: none !important;
   color: var(--mp-text-primary);
 }
@@ -158,24 +156,6 @@ body::-webkit-scrollbar,
   box-shadow: none !important;
 }
 
-@supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  html:not([data-mp-shell-amoled='true'])
-    .mp-shell-root
-    .v-card:not([class*='bg-'], .v-card--variant-tonal, .v-card--variant-text, .v-card--variant-plain),
-  html:not([data-mp-shell-amoled='true']) .mp-shell-root .v-expansion-panel {
-    backdrop-filter: blur(var(--mp-surface-blur));
-    -webkit-backdrop-filter: blur(var(--mp-surface-blur));
-  }
-}
-
-/* 嵌套在卡片/折叠面板内部的次级容器（含 Teleport 弹窗内嵌套卡片）：取消二次模糊与双层重边框 */
-:is(.mp-shell-root, .v-overlay-container)
-  :is(.v-card, .v-expansion-panel)
-  :is(.v-card, .v-sheet, .v-list, .v-table, .v-data-table) {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-
 :is(.mp-shell-root, .v-overlay-container) :is(.v-card, .v-expansion-panel) :is(.v-list, .v-table, .v-data-table) {
   border: 0 !important;
   background: transparent !important;
@@ -183,7 +163,7 @@ body::-webkit-scrollbar,
 
 :is(.mp-shell-root, .v-overlay-container)
   :is(.v-card, .v-expansion-panel)
-  :is(.v-card, .v-sheet):not(.bg-transparent, .v-theme--transparent, [class*='bg-'], .v-card--variant-tonal) {
+  :is(.v-card, .v-sheet):not(.bg-transparent, [class*='bg-'], .v-card--variant-tonal) {
   border: var(--mp-border-width) solid var(--mp-divider);
   border-radius: max(10px, calc(var(--mp-panel-radius) - 4px)) !important;
   background: var(--mp-field-fill);
@@ -198,11 +178,11 @@ body::-webkit-scrollbar,
 :is(.mp-shell-root, .v-overlay-container) .app-surface-static {
   border: var(--mp-border-width) solid var(--mp-surface-border);
   border-radius: var(--mp-panel-radius) !important;
-  background: var(--mp-surface-glass);
+  background: var(--mp-solid-surface);
   box-shadow: none !important;
 }
 
-/* 浮层、弹窗与下拉菜单：采用高不透明重磨砂表面保证文字清晰不穿底 */
+/* 浮层、弹窗与下拉菜单：采用宿主下发的高不透明表面保证文字清晰不穿底 */
 .v-overlay__content > .v-card,
 .v-overlay__content > .v-sheet,
 .v-overlay__content > .v-list,
@@ -210,8 +190,6 @@ body::-webkit-scrollbar,
 .v-menu > .v-overlay__content > .v-card {
   border: var(--mp-border-width) solid var(--mp-surface-border) !important;
   border-radius: var(--mp-sheet-radius) !important;
-  backdrop-filter: blur(24px) saturate(1.25);
-  -webkit-backdrop-filter: blur(24px) saturate(1.25);
   background: var(--mp-surface-elevated) !important;
   color: var(--mp-text-primary);
 }
@@ -220,8 +198,6 @@ body::-webkit-scrollbar,
 .v-menu > .v-overlay__content {
   border: 0 !important;
   border-radius: var(--mp-sheet-radius) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
   background: transparent !important;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.2) !important;
 }
@@ -230,11 +206,6 @@ body::-webkit-scrollbar,
 .v-menu > .v-overlay__content > :is(.v-card, .v-sheet, .v-list) {
   border-radius: inherit !important;
   box-shadow: none !important;
-}
-
-/* WebKit 中为带磨砂的滚动列表建立独立合成层，避免弹出后内容未绘制。 */
-.v-menu > .v-overlay__content > .v-list {
-  transform: translateZ(0);
 }
 
 /* 插件内顶部工具栏默认透明融合原生背景 */

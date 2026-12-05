@@ -2,7 +2,7 @@
 import type { Component } from 'vue'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
-import ThemeLogoMark from '@/components/misc/ThemeLogoMark.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 import { useGlobalSettingsStore } from '@/stores'
 
 interface Props {
@@ -64,7 +64,7 @@ function handleNavScroll(evt: Event) {
     <div class="nav-header">
       <slot name="nav-header">
         <RouterLink to="/" class="app-logo d-flex align-center app-title-wrapper">
-          <ThemeLogoMark />
+          <LogoMark />
 
           <h1 class="leading-normal text-xl">
             <span class="moviepilot-wordmark">MOVIEPILOT</span>
@@ -176,13 +176,6 @@ function handleNavScroll(evt: Event) {
     margin-inline-end: auto;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  // 👉 Collapsed
-  .layout-vertical-nav-collapsed & {
-    &:not(.hovered) {
-      inline-size: variables.$layout-vertical-nav-collapsed-width;
-    }
   }
 
   // 👉 Overlay nav

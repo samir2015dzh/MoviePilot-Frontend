@@ -82,7 +82,6 @@ const nativeCardMenu = computed(() =>
           :style="cardStyle"
           :role="nativeChromeActive ? 'group' : undefined"
           :aria-label="nativeChromeActive ? props.media?.title : undefined"
-          :data-glass-optical-mode="isImageLoaded && !imageLoadError ? 'excluded' : undefined"
           class="poster-card app-hover-lift-card outline-none"
           :class="{
             'app-hover-lift-card--hovering': hover.isHovering && !nativeChromeActive,
@@ -165,8 +164,6 @@ const nativeCardMenu = computed(() =>
 
 .poster-card-chip {
   border: 1px solid rgba(248, 250, 252, 0.22);
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
   color: var(--mp-on-media) !important;
   font-size: 0.75rem;

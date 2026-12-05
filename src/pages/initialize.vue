@@ -7,7 +7,7 @@ import { copyToClipboard } from '@/@core/utils/navigator'
 import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
 import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { getInitializationStatus, markInitialized } from '@/utils/initialization'
-import ThemeLogoMark from '@/components/misc/ThemeLogoMark.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 import GithubTokenAuthDialog from '@/components/github/GithubTokenAuthDialog.vue'
 import GithubTokenSetupCard from '@/components/github/GithubTokenSetupCard.vue'
 import { useGithubTokenAuth } from '@/composables/useGithubTokenAuth'
@@ -217,7 +217,7 @@ const nativeLanguageMenu = computed<NativeStandaloneMenuBinding>(() => ({
         <div class="initialize-card__topline" aria-hidden="true" />
         <div class="initialize-card__header">
           <div class="initialize-brand-mark">
-            <ThemeLogoMark class="initialize-brand-logo" decorative />
+            <LogoMark class="initialize-brand-logo" decorative />
           </div>
           <div>
             <div class="initialize-brand">MoviePilot</div>
@@ -477,7 +477,6 @@ const nativeLanguageMenu = computed<NativeStandaloneMenuBinding>(() => ({
   border-radius: 1.5rem;
   background: var(--initialize-surface);
   box-shadow: 0 1.5rem 4rem rgba(15, 23, 42, 0.12);
-  backdrop-filter: blur(1.25rem);
 }
 
 .initialize-card__topline {

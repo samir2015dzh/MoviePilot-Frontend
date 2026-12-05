@@ -30,7 +30,7 @@ const emit = defineEmits(['delete', 'update'])
 // 分享时间（响应式计算，确保列表复用或属性刷新时同步更新）
 const dateText = computed(() => (props.workflow?.date ? formatDateDifference(props.workflow.date) : ''))
 
-// 暴露色相通道，由主题横幅染色层按浅深与玻璃材质统一控制透光和对比度
+// 暴露色相通道，由主题横幅染色层按浅深配色统一控制透光和对比度
 const gradientStyle = computed(() => {
   const { startRgb, endRgb } = getWorkflowGradient(props.workflow?.id)
 

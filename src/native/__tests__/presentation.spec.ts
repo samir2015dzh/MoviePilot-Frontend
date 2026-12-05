@@ -19,15 +19,13 @@ describe('菜单与全屏弹窗的导航语义', () => {
     expect(readNativePresentation(document)).toEqual({ overlayOpen: false, fullscreen: false })
   })
 
-  it('自定义主题全屏设置同样参与返回、遮挡与底栏互锁', () => {
-    const customizer = document.createElement('aside')
-    customizer.className = 'theme-customizer-panel-host'
-    customizer.setAttribute('role', 'dialog')
-    document.body.append(customizer)
+  it('智能助手全屏面板同样参与返回、遮挡与底栏互锁', () => {
+    const panel = document.createElement('aside')
+    panel.className = 'agent-assistant-panel is-open'
+    panel.setAttribute('role', 'dialog')
+    document.body.append(panel)
     expect(readNativePresentation(document)).toEqual({ overlayOpen: true, fullscreen: true })
-    customizer.dataset.nativeSheetSize = 'medium'
-    expect(readNativePresentation(document)).toEqual({ overlayOpen: true, fullscreen: false })
-    customizer.remove()
+    panel.classList.remove('is-open')
     expect(readNativePresentation(document)).toEqual({ overlayOpen: false, fullscreen: false })
   })
 })

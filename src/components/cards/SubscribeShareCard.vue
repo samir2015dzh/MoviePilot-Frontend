@@ -132,7 +132,7 @@ function doDelete() {
           >
             <VCard
               :key="props.media?.id"
-              class="subscribe-share-card no-blur flex flex-col h-full overflow-hidden"
+              class="subscribe-share-card flex flex-col h-full overflow-hidden"
               min-height="150"
               @click="showForkSubscribe"
             >

@@ -14,7 +14,7 @@ const hasProgressValue = computed(() => typeof props.value === 'number' && Numbe
 <template>
   <!-- Progress Dialog -->
   <VDialog :scrim="false" width="25rem" data-native-progress :aria-label="t('dialog.progress.processing')">
-    <!-- 弹窗材质可能覆盖背景色，文字需跟随表面语义色，避免浅色玻璃上的白字。 -->
+    <!-- 文字跟随表面语义色，避免浅色表面上的白字。 -->
     <VCard elevation="3" class="text-on-surface">
       <VCardText class="text-center">
         <span data-native-progress-text>{{ props.text || t('dialog.progress.processing') }}</span>

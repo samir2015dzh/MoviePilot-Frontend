@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from 'vue'
 import logoUrl from '@images/logo.svg'
-import ThemeLogoMark from '@/components/misc/ThemeLogoMark.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -72,7 +72,7 @@ onBeforeUnmount(() => {
     @pointermove="handlePointerMove"
     @pointerleave="resetPointerResponse"
   >
-    <ThemeLogoMark class="prismatic-logo__base" decorative />
+    <LogoMark class="prismatic-logo__base" decorative />
     <span class="prismatic-logo__spectrum" aria-hidden="true" />
     <span class="prismatic-logo__specular" aria-hidden="true" />
     <span class="prismatic-logo__reveal" aria-hidden="true" />
@@ -134,9 +134,7 @@ onBeforeUnmount(() => {
   position: absolute;
   display: block;
   block-size: calc(100% - 14px);
-  filter:
-    drop-shadow(0 8px 12px rgba(24, 8, 52, 0.3))
-    drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.22));
+  filter: drop-shadow(0 8px 12px rgba(24, 8, 52, 0.3)) drop-shadow(0 0 10px rgba(var(--v-theme-primary), 0.22));
   inline-size: calc(100% - 14px);
   inset: 7px;
   pointer-events: none;

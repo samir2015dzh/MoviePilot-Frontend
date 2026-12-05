@@ -90,21 +90,19 @@ const imageLoadError = ref(false)
 // 图片请求代际隔离复用卡片的迟到事件，避免旧海报改变新媒体的 renderer 资格。
 const imageRequestRevision = ref(0)
 
-// renderer 只能在真实海报完成可见淡入后退出，资源 load 本身不代表像素已完全覆盖卡片。
-const hasCompletedPosterReveal = ref(false)
+// 海报完成可见淡入后才登记为已展示，资源 load 本身不代表像素已完全覆盖卡片。
 const POSTER_REVEAL_FALLBACK_MS = 400
 let posterRevealFallbackTimer: number | null = null
 
-/** 清理当前海报的视觉覆盖状态与兜底提交。 */
+/** 清理当前海报的兜底提交。 */
 function resetPosterRevealState() {
-  hasCompletedPosterReveal.value = false
   if (posterRevealFallbackTimer === null) return
 
   window.clearTimeout(posterRevealFallbackTimer)
   posterRevealFallbackTimer = null
 }
 
-/** 仅允许当前真实海报请求完成 renderer 排除提交。 */
+/** 仅允许当前真实海报请求登记已展示状态。 */
 function completePosterReveal(revision: number, src: string) {
   if (revision !== imageRequestRevision.value || !src || !isImageLoaded.value || imageLoadError.value) return
 
@@ -112,7 +110,6 @@ function completePosterReveal(revision: number, src: string) {
     window.clearTimeout(posterRevealFallbackTimer)
     posterRevealFallbackTimer = null
   }
-  hasCompletedPosterReveal.value = true
   rememberMediaPosterReveal(src)
 }
 
@@ -496,10 +493,6 @@ const resolvedPosterUrl = computed(() => {
 
 const getImgUrl = computed(() => (imageLoadError.value ? '' : resolvedPosterUrl.value))
 
-const hasLoadedRealPoster = computed(
-  () => Boolean(getImgUrl.value) && isImageLoaded.value && hasCompletedPosterReveal.value && !imageLoadError.value,
-)
-
 /** 为当前图片实例绑定不可跨媒体复用的成功与失败回调。 */
 const imageRequest = computed(() => {
   const revision = imageRequestRevision.value
@@ -685,7 +678,6 @@ onBeforeUnmount(() => {
           :height="props.height"
           :width="props.width"
           :ripple="false"
-          :data-glass-optical-mode="hasLoadedRealPoster ? 'excluded' : undefined"
           class="app-hover-lift-card outline-none media-card"
           :class="{
             'app-hover-lift-card--hovering': isMediaCardActive(hover.isHovering),
@@ -890,8 +882,6 @@ onBeforeUnmount(() => {
   padding-inline: 0.4375rem !important;
   border: 1px solid rgba(248, 250, 252, 0.14) !important;
   border-radius: 9999px !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   background: rgba(11, 19, 34, 0.7) !important;
   background-image: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;

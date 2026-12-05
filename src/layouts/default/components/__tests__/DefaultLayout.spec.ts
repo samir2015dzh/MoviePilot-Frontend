@@ -1,5 +1,4 @@
 import DefaultLayout from '@/layouts/default/components/DefaultLayout.vue'
-import { THEME_CUSTOMIZER_CHANGE_EVENT, THEME_CUSTOMIZER_OPEN_EVENT } from '@/composables/useThemeCustomizer'
 import { flushPromises, shallowMount } from '@vue/test-utils'
 import type { PluginSidebarNavItem } from '@/api/types'
 import { nextTick, type Component } from 'vue'
@@ -51,9 +50,8 @@ vi.mock('@layouts/components/VerticalNavLayout.vue', () => ({ default: mocks.ver
 vi.mock('@layouts/components/VerticalNavLink.vue', () => ({ default: mocks.navLink }))
 vi.mock('@layouts/components/VerticalNavSectionTitle.vue', () => ({ default: mocks.emptyComponent }))
 vi.mock('@/components/agent/AgentAssistantWidget.vue', () => ({ default: mocks.emptyComponent }))
-vi.mock('@/components/misc/ThemeLogoMark.vue', () => ({ default: mocks.emptyComponent }))
+vi.mock('@/components/misc/LogoMark.vue', () => ({ default: mocks.emptyComponent }))
 vi.mock('@/components/system/SystemUpdatePrompt.vue', () => ({ default: mocks.emptyComponent }))
-vi.mock('@/components/theme/ThemeCustomizer.vue', () => ({ default: mocks.emptyComponent }))
 vi.mock('@/layouts/default/components/Footer.vue', () => ({ default: mocks.emptyComponent }))
 vi.mock('@/layouts/default/components/HeaderTab.vue', () => ({ default: mocks.emptyComponent }))
 vi.mock('@/layouts/default/components/OfflinePage.vue', () => ({ default: mocks.emptyComponent }))
@@ -135,7 +133,7 @@ describe('DefaultLayout', () => {
     mocks.userStore!.superUser = false
   })
 
-  it('removes theme customizer listeners while sidebar loading is still pending', async () => {
+  it('renders built-in menus while sidebar loading is still pending and stops the runtime on unmount', async () => {
     let resolveSidebarNav!: () => void
     mocks.ensureSidebarNav.mockImplementation(
       () =>
@@ -143,8 +141,6 @@ describe('DefaultLayout', () => {
           resolveSidebarNav = resolve
         }),
     )
-    const addEventListener = vi.spyOn(window, 'addEventListener')
-    const removeEventListener = vi.spyOn(window, 'removeEventListener')
     const wrapper = shallowMount(DefaultLayout, {
       global: {
         renderStubDefaultSlot: true,
@@ -159,62 +155,14 @@ describe('DefaultLayout', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Built-in dashboard')
-
-    const changeHandler = addEventListener.mock.calls.find(
-      ([event]) => String(event) === THEME_CUSTOMIZER_CHANGE_EVENT,
-    )?.[1]
-    const openHandler = addEventListener.mock.calls.find(
-      ([event]) => String(event) === THEME_CUSTOMIZER_OPEN_EVENT,
-    )?.[1]
-
-    expect(changeHandler).toBeTypeOf('function')
-    expect(openHandler).toBeTypeOf('function')
+    mocks.stopPluginRuntime.mockClear()
 
     wrapper.unmount()
 
-    expect(removeEventListener).toHaveBeenCalledWith(THEME_CUSTOMIZER_CHANGE_EVENT, changeHandler)
-    expect(removeEventListener).toHaveBeenCalledWith(THEME_CUSTOMIZER_OPEN_EVENT, openHandler)
+    expect(mocks.stopPluginRuntime).toHaveBeenCalled()
 
     resolveSidebarNav()
     await flushPromises()
-  })
-
-  it('keeps horizontal navigation actions outside the scrollable menu area', async () => {
-    const wrapper = shallowMount(DefaultLayout, {
-      global: {
-        renderStubDefaultSlot: true,
-        stubs: {
-          IconBtn: mocks.emptyComponent,
-          RouterLink: mocks.emptyComponent,
-          VerticalNavLayout: mocks.verticalNavLayout,
-          VerticalNavLink: mocks.navLink,
-        },
-      },
-    })
-    await flushPromises()
-
-    window.dispatchEvent(
-      new CustomEvent(THEME_CUSTOMIZER_CHANGE_EVENT, {
-        detail: { layout: 'horizontal' },
-      }),
-    )
-    await nextTick()
-
-    window.__VUE_INJECT_DYNAMIC_HEADER_TAB__?.({
-      items: [{ tab: 'installed', title: 'Installed' }],
-      modelValue: 'installed',
-      appendButtons: [{ icon: 'mdi-arrow-left' }],
-    })
-    await nextTick()
-
-    const nav = wrapper.get('.theme-horizontal-nav')
-    const menuItems = nav.get('.theme-horizontal-nav__menu-items')
-    const actions = nav.get('.theme-horizontal-nav__actions')
-
-    expect(menuItems.element.nextElementSibling).toBe(actions.element)
-    expect(menuItems.find('.theme-horizontal-nav__actions').exists()).toBe(false)
-
-    wrapper.unmount()
   })
 
   it('does not poll the superuser runtime endpoint for an ordinary authenticated user', async () => {

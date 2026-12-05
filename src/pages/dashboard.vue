@@ -13,7 +13,7 @@ import { openSharedDialog } from '@/composables/useSharedDialog'
 import { usePluginRuntimeStore, useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
-import { useDisplay, useTheme } from 'vuetify'
+import { useDisplay } from 'vuetify'
 import { onBeforeRouteLeave } from 'vue-router'
 
 const ContentToggleSettingsDialog = defineAsyncComponent(
@@ -26,7 +26,6 @@ const { t } = useI18n()
 // PWA模式检测
 const { appMode } = usePWA()
 const display = useDisplay()
-const vuetifyTheme = useTheme()
 const userStore = useUserStore()
 const pluginRuntimeStore = usePluginRuntimeStore()
 const userPermissionContext = computed(() => buildUserPermissionContext(userStore.superUser, userStore.permissions))
@@ -416,11 +415,9 @@ function scheduleDashboardReveal() {
   })
 }
 
-// 玻璃浏览态直接提交自动布局，普通主题和显式编辑交互保留 GridStack 过渡。
-function shouldAnimateDashboardGrid(editable = isLayoutEditing.value) {
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-
-  return !reduceMotion && (editable || vuetifyTheme.global.name.value !== 'glass')
+// 系统要求减少动态效果时直接提交布局，其余情况保留 GridStack 过渡。
+function shouldAnimateDashboardGrid() {
+  return !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 }
 
 // 动画状态只由此函数写入，避免结构同步、主题和编辑状态各自提前恢复过渡。
@@ -1790,11 +1787,6 @@ watch(isLayoutEditing, value => {
   updateDashboardGridEditableState(value)
   refreshDashboardGridAnimationPolicy()
 })
-
-watch(
-  () => vuetifyTheme.global.name.value,
-  () => refreshDashboardGridAnimationPolicy(),
-)
 
 watch(
   dashboardGridItems,

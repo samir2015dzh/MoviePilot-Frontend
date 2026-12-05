@@ -2160,7 +2160,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
     v-if="isDesktop"
     ref="desktopHistoryRef"
     class="transfer-history-desktop-page"
-    data-glass-optical-mode="static-material"
     :style="{ blockSize: `${desktopPageHeight}px` }"
   >
     <header ref="desktopToolbarRef" class="transfer-history-desktop-toolbar">
@@ -2352,7 +2351,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
       height="100%"
       :item-height="100"
       class="transfer-history-desktop-virtual"
-      data-glass-optical-surface
       :aria-label="t('transferHistory.desktop.title')"
     >
       <template v-slot:group-header="{ item, columns, toggleGroup, isGroupOpen }">
@@ -2925,17 +2923,13 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
   gap: 4px;
   min-inline-size: 0;
 }
-// 玻璃主题下顶栏右侧裸放图标按钮补充轻量阅读底色，避免高反差壁纸干扰识别。
-html[data-theme='glass'] .transfer-history-desktop-tools > .v-btn.v-btn--icon {
-  border: 1px solid var(--mp-reading-border);
-  background: var(--mp-reading-surface) !important;
-}
+
 .transfer-history-desktop-search {
   inline-size: clamp(12rem, 24vw, 24rem);
   flex: 0 1 auto;
   margin-inline-end: 8px;
 }
-// 搜索框独立位于主卡上方，直接复用阅读衬底，避免在玻璃壁纸上失真发灰。
+// 搜索框独立位于主卡上方，直接复用阅读衬底。
 .transfer-history-desktop-search .v-field {
   border: 1px solid var(--mp-reading-border) !important;
   border-radius: var(--app-vuetify-rounded-pill);
@@ -2943,19 +2937,7 @@ html[data-theme='glass'] .transfer-history-desktop-tools > .v-btn.v-btn--icon {
   box-shadow: none !important;
   min-block-size: 42px;
 }
-html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-desktop-search .v-field {
-  border: 1px solid var(--mp-reading-border) !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  background-color: var(--mp-reading-surface) !important;
-  background-image: none !important;
-  box-shadow: none !important;
-}
-html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-desktop-search .v-field__prepend-inner,
-html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-desktop-search input::placeholder {
-  color: var(--mp-muted-fg) !important;
-  opacity: 1;
-}
+
 .transfer-history-desktop-pagination .transfer-history-pagination__size .v-field {
   border: 0 !important;
   border-radius: var(--app-vuetify-rounded-pill);
@@ -2972,7 +2954,7 @@ html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-deskt
 .transfer-history-desktop-search .v-field__prepend-inner {
   color: rgba(var(--v-theme-on-surface), 0.45);
 }
-// 桌面端整理历史由外层表格容器承接整体大玻璃卡片，内部记录行仅使用透明细分割线与轻量悬停。
+// 桌面端整理历史由外层表格容器承接整体卡片，内部记录行仅使用透明细分割线与轻量悬停。
 .transfer-history-desktop-selection {
   flex-wrap: wrap;
   padding: 8px 16px;
@@ -2981,8 +2963,6 @@ html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-deskt
   border-radius: var(--app-field-radius);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-card-rest-shadow);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
-  -webkit-backdrop-filter: var(--app-grouped-list-backdrop-filter);
 }
 .transfer-history-desktop-selection > .v-input {
   flex: 0 0 auto;
@@ -3002,7 +2982,7 @@ html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-deskt
   font-size: 0.85rem;
 }
 
-/* 虚拟表格承载单一整体大玻璃/平面容器材质；内部记录行透明平铺，不再逐行叠加玻璃效果。 */
+/* 虚拟表格承载单一整体容器表面；内部记录行透明平铺，不再逐行叠加卡片。 */
 .transfer-history-desktop-virtual.v-table {
   flex: 1 1 0;
   min-block-size: 0;
@@ -3011,19 +2991,8 @@ html[data-theme='glass'] .transfer-history-desktop-tools .transfer-history-deskt
   border-radius: var(--app-surface-radius);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-card-rest-shadow);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
-  -webkit-backdrop-filter: var(--app-grouped-list-backdrop-filter);
 }
-html[data-theme='glass'] .transfer-history-desktop-page {
-  .transfer-history-desktop-selection,
-  .transfer-history-desktop-virtual.v-table {
-    border: 1px solid var(--glass-border) !important;
-    background: var(--glass-v3-card-background) !important;
-    box-shadow: var(--glass-v3-surface-edge, inset 0 1px 0 var(--glass-highlight)), var(--glass-v3-shadow) !important;
-    backdrop-filter: var(--glass-native-surface-backdrop-filter) !important;
-    -webkit-backdrop-filter: var(--glass-native-surface-backdrop-filter) !important;
-  }
-}
+
 .transfer-history-desktop-virtual > .v-table__wrapper {
   padding-inline: 0;
   // 队列悬浮按钮压在列表右下角，末尾留白让最后一条记录能滚到按钮上方（原生套壳下自动归零）。
@@ -3049,8 +3018,6 @@ html[data-theme='glass'] .transfer-history-desktop-page {
   border-block-end: 1px solid var(--mp-list-row-divider);
   border-radius: 0;
   box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 .transfer-history-desktop-group-summary {
   background: var(--mp-list-group-bg);
@@ -3258,20 +3225,6 @@ html[data-theme='glass'] .transfer-history-desktop-page {
   padding-block: 0;
 }
 
-// 玻璃主题下底部分页条直接浮在壁纸上，补充静态可读底色确保深色海面与亮空背景下的页码辨识度。
-html[data-theme='glass'] .transfer-history-desktop-pagination {
-  padding-block: 0.375rem;
-  padding-inline: 0.875rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--app-theme-surface-radius);
-  background: rgba(15, 23, 42, 0.56);
-}
-
-html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desktop-pagination {
-  border-color: rgba(255, 255, 255, 0.82);
-  background: rgba(255, 255, 255, 0.78);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
 // 仅移除桌面分页按钮的垂直外边距，保留横向间距和原有点击面积。
 .transfer-history-desktop-pagination .v-pagination__item,
 .transfer-history-desktop-pagination .v-pagination__first,
@@ -3377,7 +3330,6 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desk
   --transfer-history-mobile-search-bg: var(--mp-muted);
   --transfer-history-mobile-muted-bg: var(--mp-muted);
   --transfer-history-mobile-border: var(--mp-border);
-  --transfer-history-mobile-surface-blur: var(--app-grouped-list-backdrop-filter);
 
   display: flex;
   flex-direction: column;
@@ -3458,7 +3410,6 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .transfer-history-desk
   overflow: hidden;
   border: var(--app-grouped-list-border);
   border-radius: var(--app-surface-radius);
-  backdrop-filter: var(--transfer-history-mobile-surface-blur);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-card-rest-shadow);
 }

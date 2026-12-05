@@ -179,9 +179,3 @@ type Notification = {
   | { img?: never; text: string; icon?: never }
   | { img?: never; text?: never; icon: string }
 )
-
-interface ThemeSwitcherTheme {
-  name: string
-  title: string
-  icon: string
-}

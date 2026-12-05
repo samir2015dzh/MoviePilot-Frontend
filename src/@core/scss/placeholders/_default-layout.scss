@@ -13,9 +13,3 @@
   background-color: rgb(var(--v-theme-surface));
   box-shadow: var(--app-surface-shadow);
 }
-
-// Floating navbar overlay
-%default-layout-vertical-nav-floating-navbar-overlay {
-  backdrop-filter: blur(8px);
-  background-color: rgba(var(--v-theme-surface), 0.9);
-}

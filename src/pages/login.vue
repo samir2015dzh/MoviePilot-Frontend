@@ -15,7 +15,6 @@ import type { NavMenu } from '@/@layouts/types'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
 import { loadRemoteComponentFromModule, type RemoteModule } from '@/utils/federationLoader'
 import type { MfaMethod } from '@/types/auth'
-import { useGlassEffectsEnabled } from '@/composables/useThemeCustomizer'
 
 type LabTapTarget = 'logo' | 'title'
 
@@ -25,8 +24,6 @@ const labTapSequences: Record<LabTapTarget, { count: number; startedAt: number }
   logo: { count: 0, startedAt: 0 },
   title: { count: 0, startedAt: 0 },
 }
-const glassEnabled = useGlassEffectsEnabled()
-const loginVisualProfile = computed(() => (glassEnabled.value ? 'glass' : 'plain'))
 
 /** 在指定区域连续点击五次时进入隐藏的 Logo 实验室。 */
 function handleLabTap(target: LabTapTarget) {
@@ -832,17 +829,7 @@ onUnmounted(() => {
 
 <template>
   <!-- 登录页面容器 -->
-  <div class="login-root" :data-login-visual-profile="loginVisualProfile">
-    <svg v-if="glassEnabled" class="login-glass-filter-defs" aria-hidden="true">
-      <defs>
-        <filter id="login-glass-static-refraction" x="-12%" y="-12%" width="124%" height="124%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="8" result="noise" />
-          <feGaussianBlur in="noise" stdDeviation="0.35" result="softNoise" />
-          <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="11" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-    </svg>
-
+  <div class="login-root">
     <!-- 顶部漂浮语言切换 -->
     <VMenu v-model="langMenu" :close-on-content-click="false">
       <template #activator="{ props }">
@@ -872,12 +859,7 @@ onUnmounted(() => {
 
     <!-- 登录表单 -->
     <div class="auth-wrapper d-flex align-center justify-center">
-      <VCard
-        class="auth-card login-card no-blur pa-7 pa-sm-9 w-full h-full login-card--enter"
-        :class="{ 'glass-effect': glassEnabled }"
-        max-width="24rem"
-        flat
-      >
+      <VCard class="auth-card login-card pa-7 pa-sm-9 w-full h-full login-card--enter" max-width="24rem" flat>
         <div class="login-card__surface" aria-hidden="true" />
 
         <!-- 卡片头部：Logo + 标题 + 欢迎语 -->
@@ -1101,15 +1083,7 @@ onUnmounted(() => {
   padding-inline: 16px;
 }
 
-.login-glass-filter-defs {
-  position: absolute;
-  overflow: hidden;
-  block-size: 0;
-  inline-size: 0;
-  pointer-events: none;
-}
-
-/* ===================== 玻璃卡片 ===================== */
+/* ===================== 登录卡片 ===================== */
 .login-card {
   position: relative;
   z-index: 1;
@@ -1122,31 +1096,6 @@ onUnmounted(() => {
     position: relative;
     z-index: 2;
   }
-
-  /* 顶部迎光棱镜保持单方向，不随指针另建一套光源。 */
-  &.glass-effect::before {
-    position: absolute;
-    z-index: 4;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.42) 32%,
-      rgba(255, 255, 255, 0.7) 50%,
-      transparent
-    );
-    block-size: 1px;
-    content: '';
-    inset-block-start: 0;
-    inset-inline: 13% 38%;
-    opacity: 0.34;
-    pointer-events: none;
-  }
-}
-
-/* 登录卡片使用独立光学表面。 */
-.glass-effect {
-  backdrop-filter: none !important;
-  background: transparent !important;
 }
 
 .login-card__surface {
@@ -1157,12 +1106,6 @@ onUnmounted(() => {
   inset: 0;
   pointer-events: none;
   transform: translateZ(0);
-}
-
-.login-root[data-login-visual-profile='glass'] .login-card__surface {
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.08), transparent 34%),
-    linear-gradient(rgba(7, 14, 25, 0.04), rgba(7, 14, 25, 0.1));
 }
 
 /* ===================== 卡片头部 ===================== */
@@ -1214,7 +1157,6 @@ onUnmounted(() => {
   min-block-size: 56px;
   border-radius: 12px;
   background: rgba(var(--v-theme-surface), 0.13);
-  backdrop-filter: blur(10px) saturate(118%);
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease,
@@ -1446,7 +1388,7 @@ onUnmounted(() => {
 }
 
 /* 浅色主题下 passkey 按钮保持绿色辨识度 */
-:deep([data-glass-color-scheme='light']) .passkey-btn.v-btn--variant-outlined {
+:global(html[data-color-scheme='light'] .passkey-btn.v-btn--variant-outlined) {
   color: rgb(86, 170, 0) !important;
 }
 
@@ -1512,15 +1454,6 @@ onUnmounted(() => {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .login-card__surface,
-  .native-login-field {
-    backdrop-filter: none !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    filter: none !important;
-  }
-}
-
 @media (prefers-contrast: more) {
   .login-card__surface {
     background: rgba(var(--v-theme-surface), 0.94);
@@ -1528,13 +1461,6 @@ onUnmounted(() => {
 
   .native-login-field {
     border-color: rgba(var(--v-theme-on-surface), 0.68);
-  }
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-  .login-card__surface,
-  .native-login-field {
-    background: rgba(var(--v-theme-surface), 0.96) !important;
   }
 }
 

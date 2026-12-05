@@ -189,7 +189,7 @@ describe('原生 Sheet 与原 Vue 内容交接', () => {
 
   it('自定义弹窗留在页面中时只隔离旁支，弹窗内原有 Teleport 菜单继续交互', () => {
     document.body.innerHTML =
-      '<div id="app"><main><input value="页面状态" /></main><aside class="theme-customizer-panel-host" role="dialog" aria-label="主题"><button data-native-dialog-close>关闭</button><input value="主题状态" aria-owns="theme-options" /></aside></div><div class="v-overlay-container"><div id="theme-options" class="v-menu v-overlay--active"><button>选项</button></div><div class="v-dialog">退出中的旧内容</div></div>'
+      '<div id="app"><main><input value="页面状态" /></main><aside class="agent-assistant-panel is-open" role="dialog" aria-label="助手"><button data-native-dialog-close>关闭</button><input value="助手状态" aria-owns="assistant-options" /></aside></div><div class="v-overlay-container"><div id="assistant-options" class="v-menu v-overlay--active"><button>选项</button></div><div class="v-dialog">退出中的旧内容</div></div>'
     const adapter = new NativeSheetAdapter(document)
     const first = adapter.read('页面')!
     adapter.execute('presentation.attach', { id: first.id })
@@ -201,7 +201,7 @@ describe('原生 Sheet 与原 Vue 内容交接', () => {
     expect(document.querySelector('.v-dialog')!.hasAttribute('data-native-sheet-background')).toBe(true)
     adapter.setActive(false)
     expect(document.querySelector('[data-native-sheet-background]')).toBeNull()
-    expect(current.querySelector('input')!.value).toBe('主题状态')
+    expect(current.querySelector('input')!.value).toBe('助手状态')
     expect(document.querySelector('main input')!.getAttribute('value')).toBe('页面状态')
   })
 
@@ -220,25 +220,6 @@ describe('原生 Sheet 与原 Vue 内容交接', () => {
     root.remove()
     adapter.read('页面')
     expect(adapter.execute('presentation.attach', { id: current.id })).toBe(false)
-  })
-
-  it('主题面板声明半屏时保留原生标题和关闭职责，不声明网页全屏', () => {
-    const root = document.createElement('aside')
-    root.className = 'theme-customizer-panel-host'
-    root.setAttribute('role', 'dialog')
-    root.setAttribute('aria-label', '主题定制')
-    root.innerHTML =
-      '<header class="theme-customizer-header"><h2 class="theme-customizer-title">主题定制</h2><button data-native-dialog-close>关闭</button></header><button>Blue</button>'
-    document.body.append(root)
-    const adapter = new NativeSheetAdapter(document)
-    expect(adapter.read('页面')).toMatchObject({ title: '主题定制', fullscreen: true, canDismiss: true })
-    root.dataset.nativeSheetSize = 'medium'
-    expect(adapter.read('页面')).toMatchObject({
-      title: '主题定制',
-      fullscreen: false,
-      canDismiss: true,
-      prefersMediumDetent: true,
-    })
   })
 
   it('旧助手没有显式动作声明时仍保留 HTML 菜单的实际锚点', () => {

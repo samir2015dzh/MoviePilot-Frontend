@@ -638,7 +638,7 @@ const CACHE_SIZE = 3
 
 /**
  * 创建精绘渲染器。勋章墙打开期间只建这一个 WebGL 上下文，共用一份环境光，切换勋章只换场景内容；
- * 每次新建上下文会累积，浏览器超过上限后会丢掉最早的上下文，包括玻璃主题自己的渲染器。
+ * 每次新建上下文会累积，浏览器超过上限后会丢掉最早的上下文，包括页面其他 WebGL 渲染器。
  * 浏览器不支持 WebGL 时抛错，调用方退回倾斜卡片。
  */
 export function createReliefRenderer(canvas: HTMLCanvasElement): ReliefRenderer {

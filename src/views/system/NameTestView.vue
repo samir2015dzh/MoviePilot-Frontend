@@ -761,7 +761,6 @@ async function saveCustomWords() {
   padding: 0;
   border: 0;
   border-radius: 0;
-  backdrop-filter: none;
   background: transparent;
   box-shadow: none;
 }

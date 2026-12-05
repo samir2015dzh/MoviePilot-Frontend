@@ -354,6 +354,7 @@ export default {
     reset: '重置',
     theme: '主題',
     uiMode: '界面佈局',
+    autoUI: '自動',
     sideNavigation: '側欄導航',
     appNavigation: 'App 導航',
     language: '語言',

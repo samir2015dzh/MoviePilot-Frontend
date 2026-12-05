@@ -242,9 +242,6 @@ function writeSanitizedUserSnapshot(payload: PluginMountPayload): void {
     if (payload.locale) {
       window.localStorage.setItem('MP_LOCALE', payload.locale)
     }
-    if (payload.visualTokens?.mode) {
-      window.localStorage.setItem('theme', payload.visualTokens.mode)
-    }
   } catch {
     // 忽略沙箱存储不可用场景
   }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import ThemeLogoMark from '@/components/misc/ThemeLogoMark.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 import router from '@/router'
 import { getInitializationState } from '@/utils/initialization'
 import { useTheme } from 'vuetify'
@@ -45,7 +45,7 @@ onBeforeUnmount(() => {
       <VCard class="service-status-card" elevation="0">
         <div class="service-status-card__topline" aria-hidden="true" />
         <div class="service-status-brand-mark">
-          <ThemeLogoMark class="service-status-brand-logo" decorative />
+          <LogoMark class="service-status-brand-logo" decorative />
         </div>
 
         <div class="service-status-kicker">{{ t('serviceStatus.kicker') }}</div>
@@ -117,7 +117,6 @@ onBeforeUnmount(() => {
   border-radius: 1.5rem;
   background: var(--service-status-surface);
   box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.12);
-  backdrop-filter: blur(20px);
 }
 
 .service-status-card__topline {

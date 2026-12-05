@@ -1342,7 +1342,7 @@ button.subscribe-card-mobile-state:active {
   --subscribe-card-tone-fallback: #1d2026;
 }
 
-/* 底板铺满整张卡片，位于图片层最底部；玻璃等主题会以 !important 覆盖卡片背景，所以不画在卡片本身上。 */
+/* 底板铺满整张卡片，位于图片层最底部，不画在卡片本身上，避免与卡片表面背景互相覆盖。 */
 .subscribe-card-window-base {
   position: absolute;
   background-color: var(--subscribe-card-tone, var(--subscribe-card-tone-fallback, #1d2026));
@@ -1480,8 +1480,7 @@ button.subscribe-card-mobile-state:active {
 
 /**
  * 洗版标识：桌面端左上角使用 24x24 圆形徽标。
- * 分集：深色半透底 + 模糊
- * 全集：磨砂玻璃半透白底 + 大模糊
+ * 统一使用深色半透底，保证压在剧照上时清晰可读。
  */
 .best-version-badge {
   position: absolute;
@@ -1490,7 +1489,6 @@ button.subscribe-card-mobile-state:active {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  backdrop-filter: blur(6px);
   background: rgba(0, 0, 0, 75%);
   block-size: 24px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 50%);
@@ -1500,7 +1498,6 @@ button.subscribe-card-mobile-state:active {
 }
 
 .best-version-badge-full {
-  backdrop-filter: blur(10px);
   background: rgba(255, 255, 255, 22%);
   box-shadow: 0 2px 8px rgba(255, 255, 255, 15%);
 }
@@ -1540,7 +1537,7 @@ button.subscribe-card-mobile-state:active {
     min-block-size: 0 !important;
   }
 
-  :global(html[data-glass-color-scheme='dark']) .subscribe-card {
+  :global(html[data-color-scheme='dark']) .subscribe-card {
     --subscribe-mobile-media-base: #1b2434;
     --subscribe-mobile-placeholder-bg: linear-gradient(145deg, #273449 0%, #151e2e 100%);
     --subscribe-mobile-divider: rgba(255, 255, 255, 0.075);
@@ -1555,12 +1552,6 @@ button.subscribe-card-mobile-state:active {
     --app-surface-hover-shadow: var(--app-surface-shadow);
 
     border-color: rgba(255, 255, 255, 0.085);
-  }
-
-  :global(html[data-theme='glass']) .subscribe-card {
-    --subscribe-mobile-dock-bg: var(--mp-card-dock-bg);
-
-    border-color: var(--glass-border);
   }
 
   /* 多段平滑缓动渐变遮罩：保护顶部角标与底部片名对比度，同时保持画面主体通透 */

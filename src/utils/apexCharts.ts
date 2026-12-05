@@ -1,4 +1,4 @@
-import { getThemeColorScheme } from '@/utils/themePalette'
+import { getAppliedColorScheme } from '@/utils/themePalette'
 
 declare global {
   interface Window {
@@ -13,7 +13,7 @@ export function configureApexChartsTheme() {
   }
 
   try {
-    const isDark = getThemeColorScheme() === 'dark'
+    const isDark = getAppliedColorScheme() === 'dark'
 
     window.Apex.dataLabels = {
       formatter: function (_: number, { seriesIndex, w }: { seriesIndex: number; w: any }) {

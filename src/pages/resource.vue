@@ -1677,7 +1677,7 @@ useNativePageHeader({
 </script>
 
 <template>
-  <div data-glass-optical-mode="static-material">
+  <div>
     <!-- 搜索加载状态 -->
     <VFadeTransition>
       <div
@@ -1919,11 +1919,7 @@ useNativePageHeader({
 
           <!-- 列表视图模式 -->
           <div v-else-if="viewType === 'row'">
-            <VCard
-              class="resource-list-container"
-              :class="{ 'resource-list-container--desktop': isDesktopLayout }"
-              :data-glass-optical-surface="isDesktopLayout ? '' : undefined"
-            >
+            <VCard class="resource-list-container" :class="{ 'resource-list-container--desktop': isDesktopLayout }">
               <div
                 v-if="isSubtitleSearch && progressActive && streamPreviewSubtitleDataList.length > 0"
                 class="resource-list overflow-visible"
@@ -2119,7 +2115,6 @@ useNativePageHeader({
 .search-progress-card {
   padding: 16px;
   border: var(--app-grouped-list-border);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background:
     linear-gradient(135deg, rgba(var(--v-theme-primary), 0.08), transparent 42%), var(--app-grouped-list-background);
   inline-size: 100%;

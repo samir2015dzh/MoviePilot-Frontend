@@ -126,7 +126,7 @@ watch(
       class="pa-3 torrent-item overflow-hidden"
       :class="{
         'app-hover-lift-card mb-2 rounded': !isDesktopLayout,
-        'torrent-item--desktop no-blur': isDesktopLayout,
+        'torrent-item--desktop': isDesktopLayout,
         'border-start border-success border-3 opacity-85': isDownloaded,
       }"
       @click="handleAddDownload"
@@ -312,7 +312,6 @@ watch(
 
 .torrent-item--desktop {
   border-radius: 0 !important;
-  backdrop-filter: none !important;
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;

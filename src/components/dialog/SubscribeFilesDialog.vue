@@ -864,7 +864,7 @@ onBeforeMount(() => {
   border-block-end: 1px solid var(--mp-border);
 }
 
-/* 背景剧照仅做极轻柔氛围晕染，确保深浅与玻璃四态下前景文字始终锐利可读。 */
+/* 背景剧照仅做极轻柔氛围晕染，确保深浅配色下前景文字始终锐利可读。 */
 .subscribe-files-hero__backdrop {
   position: absolute;
   background-image: var(--subscribe-files-backdrop);

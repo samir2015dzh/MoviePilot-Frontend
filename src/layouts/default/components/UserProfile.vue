@@ -6,19 +6,10 @@ import api from '@/api'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useAuthStore, useGlobalSettingsStore, useUserStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
-import { useTheme } from 'vuetify'
 import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
 import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
-import type { ThemeSwitcherTheme } from '@layouts/types'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePWA, type UIMode } from '@/composables/usePWA'
-import {
-  readThemeCustomizerSettings,
-  useGlassEffectsEnabled,
-  THEME_CUSTOMIZER_CHANGE_EVENT,
-  THEME_CUSTOMIZER_OPEN_EVENT,
-  type ThemeCustomizerSettings,
-} from '@/composables/useThemeCustomizer'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
 import { useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
@@ -33,8 +24,6 @@ import { nativeProfileAvatar } from '@/native/profile'
 
 const AboutDialog = defineAsyncComponent(() => import('@/components/dialog/AboutDialog.vue'))
 const CommunityMedalDialog = defineAsyncComponent(() => import('@/components/dialog/CommunityMedalDialog.vue'))
-const CustomCssDialog = defineAsyncComponent(() => import('@/components/dialog/CustomCssDialog.vue'))
-const GlassSettingsDialog = defineAsyncComponent(() => import('@/components/dialog/GlassSettingsDialog.vue'))
 const ProgressDialog = defineAsyncComponent(() => import('@/components/dialog/ProgressDialog.vue'))
 const UserAuthDialog = defineAsyncComponent(() => import('@/components/dialog/UserAuthDialog.vue'))
 
@@ -45,8 +34,7 @@ const userStore = useUserStore()
 // 国际化
 const { t } = useI18n()
 // PWA
-const { appMode, uiMode, setUIMode } = usePWA()
-const glassEnabled = useGlassEffectsEnabled()
+const { uiMode, setUIMode } = usePWA()
 
 // 提示框
 const $toast = useToast()
@@ -68,14 +56,8 @@ useNativeGlobalAction({
 })
 const userAvatarRef = ref<{ $el: HTMLElement } | null>(null)
 
-// 主题菜单是否显示
-const showThemeMenu = ref(false)
-
 // 语言菜单是否显示
 const showLanguageMenu = ref(false)
-
-// 自定义CSS
-const customCSS = ref('')
 
 // 重启轮询控制标识
 const restartPollingId = ref<number | null>(null)
@@ -88,7 +70,6 @@ const {
 } = useSystemUpdateStatus()
 let progressDialogController: ReturnType<typeof openSharedDialog> | null = null
 let siteAuthDialogController: ReturnType<typeof openSharedDialog> | null = null
-let customCssDialogController: ReturnType<typeof openSharedDialog> | null = null
 
 // 确认框
 const { createConfirm } = useConfirm()
@@ -422,7 +403,7 @@ watch(
 const uiModes = computed(() => [
   {
     name: 'auto',
-    title: t('theme.autoUI'),
+    title: t('common.autoUI'),
     icon: 'mdi-devices',
   },
   {
@@ -448,123 +429,6 @@ const getUIModeIcon = computed(() => {
   const mode = uiModes.value.find(m => m.name === uiMode.value)
   return mode?.icon || 'mdi-devices'
 })
-
-// 主题相关功能
-const { global: globalTheme } = useTheme()
-const themeCustomizerSettings = ref(readThemeCustomizerSettings())
-const currentThemeName = computed(() => themeCustomizerSettings.value.theme)
-
-const themes: ThemeSwitcherTheme[] = [
-  { name: 'light', title: t('theme.light'), icon: 'mdi-weather-sunny' },
-  { name: 'dark', title: t('theme.dark'), icon: 'mdi-weather-night' },
-  { name: 'auto', title: t('theme.auto'), icon: 'mdi-laptop' },
-]
-
-function getThemeLayoutTitle(layout: ThemeCustomizerSettings['layout']) {
-  switch (layout) {
-    case 'collapsed':
-      return t('theme.customizer.layoutCollapsed')
-    case 'horizontal':
-      return t('theme.customizer.layoutHorizontal')
-    case 'vertical':
-    default:
-      return t('theme.customizer.layoutVertical')
-  }
-}
-
-const currentThemeSummary = computed(() => {
-  const themeTitle = themes.find(theme => theme.name === currentThemeName.value)?.title || t('theme.glass')
-  const layoutTitle = appMode.value ? '' : getThemeLayoutTitle(themeCustomizerSettings.value.layout)
-
-  if (layoutTitle) return `${themeTitle} · ${layoutTitle}`
-  return themeTitle
-})
-
-// Ace 跟随 Vuetify 当前生效主题，避免 auto 模式或弹窗打开后切主题时颜色不同步。
-const editorTheme = computed(() => (globalTheme.current.value.dark ? 'github_dark' : 'github_light_default'))
-
-/** 同步主题定制面板的选择，不重复提交服务端设置。 */
-function handleThemeCustomizerSettingsChange(event: Event) {
-  themeCustomizerSettings.value = (event as CustomEvent<ThemeCustomizerSettings>).detail
-}
-
-/** 获取自定义 CSS */
-async function getCustomCSS() {
-  if (!canAdmin.value) return
-
-  try {
-    const result = await api.get<{ value?: string }>('system/setting/UserCustomCSS')
-    if (result.value) {
-      customCSS.value = result.value
-      if (customCSS.value) {
-        const style = document.createElement('style')
-        style.innerHTML = result.value
-        document.head.appendChild(style)
-      }
-    }
-  } catch (error) {
-    console.error(error)
-  }
-}
-
-/** 打开自定义 CSS 共享弹窗。 */
-function showCustomCssDialog() {
-  if (!canAdmin.value) return
-
-  customCssDialogController?.close()
-  customCssDialogController = openSharedDialog(
-    CustomCssDialog,
-    {
-      css: customCSS.value,
-      editorTheme: editorTheme.value,
-    },
-    {
-      save: saveCustomCSS,
-    },
-    { closeOn: ['close', 'update:modelValue'] },
-  )
-}
-
-// 共享弹窗打开后也要同步主题变化，否则 Ace 会停留在打开时的配色。
-watch(editorTheme, theme => {
-  customCssDialogController?.updateProps({ editorTheme: theme })
-})
-
-/** 打开玻璃主题的外观与质量设置共享弹窗。 */
-function showGlassSettingsDialog() {
-  if (!glassEnabled.value || nativeChromeActive.value) return
-
-  openSharedDialog(GlassSettingsDialog, {}, {}, { closeOn: ['close', 'update:modelValue'] })
-}
-
-/** 从用户菜单打开主题定制器，原生套壳显示明暗与主色选择。 */
-function showThemeCustomizerDrawer() {
-  showUserMenu.value = false
-  showThemeMenu.value = false
-
-  // 主题定制器由 DefaultLayout 统一挂载
-  window.dispatchEvent(new CustomEvent(THEME_CUSTOMIZER_OPEN_EVENT))
-}
-
-/** 保存自定义 CSS。 */
-async function saveCustomCSS(css: string) {
-  if (!canAdmin.value) return
-
-  customCSS.value = css
-  try {
-    await api.post<null>('system/setting/UserCustomCSS', css, {
-      headers: {
-        'Content-Type': 'text/plain',
-      },
-    })
-
-    customCssDialogController?.close()
-    customCssDialogController = null
-    $toast.success(t('theme.customCssSaveSuccess'))
-  } catch {
-    console.error(t('theme.customCssSaveFailed'))
-  }
-}
 
 // 语言相关功能
 const currentLocale = ref<SupportedLocale>(getCurrentLocale())
@@ -621,15 +485,6 @@ function nativeProfilePanel(): NativePanelSource {
         invoke: showSiteAuthDialog,
       })
   }
-  const themeItems: NativePanelEntry[] = [
-    {
-      id: 'customizer',
-      title: t('common.theme'),
-      subtitle: t(`theme.${currentThemeName.value}`),
-      icon: 'mdi-tune',
-      invoke: showThemeCustomizerDrawer,
-    },
-  ]
   const information: NativePanelEntry[] = [
     {
       id: 'help',
@@ -675,11 +530,9 @@ function nativeProfilePanel(): NativePanelSource {
     },
     sections: [
       { id: 'account', items: account },
-      // 明暗、主色与语言放在同组，保留原顺序且不重复显示主题分类标题。
       {
         id: 'preferences',
         items: [
-          ...themeItems,
           {
             id: 'language',
             title: t('common.language'),
@@ -722,16 +575,8 @@ const getCurrentIcon = computed(() => {
   return locale?.flag || '🌐'
 })
 
-// 获取当前主题图标
-const getThemeIcon = computed(() => {
-  const theme = themes.find(t => t.name === currentThemeName.value)
-  return theme?.icon || 'mdi-laptop'
-})
-
 onMounted(() => {
   window.addEventListener(COMMUNITY_AUTH_CHANGED_EVENT, community.authChanged)
-  if (canAdmin.value) getCustomCSS()
-  window.addEventListener(THEME_CUSTOMIZER_CHANGE_EVENT, handleThemeCustomizerSettingsChange)
 })
 
 // 组件卸载时清理轮询
@@ -747,8 +592,6 @@ onUnmounted(() => {
   if (canAdmin.value) stopSystemUpdatePolling()
   closeRestartProgress()
   siteAuthDialogController?.close()
-  customCssDialogController?.close()
-  window.removeEventListener(THEME_CUSTOMIZER_CHANGE_EVENT, handleThemeCustomizerSettingsChange)
 })
 </script>
 
@@ -844,7 +687,7 @@ onUnmounted(() => {
                 </template>
                 <VListItemTitle>{{ t('common.uiMode') }}</VListItemTitle>
                 <VListItemSubtitle>
-                  {{ uiModes.find(m => m.name === uiMode)?.title || t('theme.autoUI') }}
+                  {{ uiModes.find(m => m.name === uiMode)?.title || t('common.autoUI') }}
                 </VListItemSubtitle>
                 <template #append>
                   <VIcon icon="mdi-chevron-right" size="small" />
@@ -865,64 +708,6 @@ onUnmounted(() => {
                 <VListItemTitle>{{ mode.title }}</VListItemTitle>
                 <template #append v-if="uiMode === mode.name">
                   <VIcon icon="mdi-check" color="primary" size="small" />
-                </template>
-              </VListItem>
-            </VList>
-          </VMenu>
-
-          <!-- 👉 主题设置 - 使用嵌套菜单 -->
-          <VMenu
-            class="user-profile-menu"
-            location="end"
-            offset-x
-            width="15rem"
-            v-model="showThemeMenu"
-            :close-on-content-click="true"
-          >
-            <template v-slot:activator="{ props: menuProps }">
-              <VListItem v-bind="menuProps" class="mb-1 rounded-lg" hover>
-                <template #prepend>
-                  <VIcon :icon="getThemeIcon" />
-                </template>
-                <VListItemTitle>{{ t('common.theme') }}</VListItemTitle>
-                <VListItemSubtitle>
-                  {{ currentThemeSummary }}
-                </VListItemSubtitle>
-                <template #append>
-                  <VIcon icon="mdi-chevron-right" size="small" />
-                </template>
-              </VListItem>
-            </template>
-            <VList>
-              <VListItem @click="showThemeCustomizerDrawer">
-                <template #prepend>
-                  <VIcon icon="mdi-tune-variant" />
-                </template>
-                <VListItemTitle>{{ t('theme.customizer.title') }}</VListItemTitle>
-                <template #append>
-                  <VIcon icon="mdi-chevron-right" size="small" />
-                </template>
-              </VListItem>
-
-              <VDivider class="my-2" />
-
-              <VListItem v-if="glassEnabled && !nativeChromeActive" @click="showGlassSettingsDialog">
-                <template #prepend>
-                  <VIcon icon="mdi-blur-radial" />
-                </template>
-                <VListItemTitle>{{ t('theme.glassSettings') }}</VListItemTitle>
-                <template #append>
-                  <VIcon icon="mdi-chevron-right" size="small" />
-                </template>
-              </VListItem>
-
-              <VListItem v-if="canAdmin" @click="showCustomCssDialog">
-                <template #prepend>
-                  <VIcon icon="mdi-palette" />
-                </template>
-                <VListItemTitle>{{ t('theme.custom') }}</VListItemTitle>
-                <template #append>
-                  <VIcon icon="mdi-chevron-right" size="small" />
                 </template>
               </VListItem>
             </VList>

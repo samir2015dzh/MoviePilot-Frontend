@@ -621,7 +621,6 @@ window.addEventListener(SYSTEM_UPDATE_MENU_EVENT, handleMenuUpdate)
   border-radius: var(--app-overlay-radius) !important;
   box-shadow: var(--app-overlay-shadow);
   background: color-mix(in srgb, rgb(var(--v-theme-surface)) 92%, rgb(var(--v-theme-primary)) 8%);
-  backdrop-filter: blur(18px);
 }
 
 .system-update-prompt__section {

@@ -620,8 +620,6 @@ onMounted(() => {
   padding: 0.125rem;
   border: var(--app-grouped-list-border);
   border-radius: var(--app-control-radius);
-  -webkit-backdrop-filter: var(--app-grouped-list-backdrop-filter);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-surface-shadow);
   gap: 0.125rem;
@@ -677,8 +675,6 @@ onMounted(() => {
   flex: 1;
   border: var(--app-grouped-list-border);
   border-radius: var(--app-grouped-list-radius);
-  -webkit-backdrop-filter: var(--app-grouped-list-backdrop-filter);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-surface-shadow);
   min-block-size: 0;
@@ -688,8 +684,6 @@ onMounted(() => {
 .plugin-market-repo-list {
   border: 0;
   border-radius: inherit !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   background: transparent !important;
   box-shadow: none !important;
 }
@@ -744,8 +738,6 @@ onMounted(() => {
   flex: 1;
   border: var(--app-grouped-list-border);
   border-radius: var(--app-grouped-list-radius);
-  -webkit-backdrop-filter: var(--app-grouped-list-backdrop-filter);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background: var(--app-grouped-list-background);
   box-shadow: var(--app-surface-shadow);
   min-block-size: 0;
