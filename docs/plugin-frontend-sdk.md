@@ -52,7 +52,7 @@ async function editSubscription(subscriptionId: number) {
 | `ui.toast`、`ui.dialog`、`ui.confirm`                                     | 支持                                | 不提供   |
 | `subscription.create`                                                     | 支持                                | 不提供   |
 | `subscription.manage` 及各动作                                            | 支持                                | 不提供   |
-| `media.*`、`resources.*`、`files.*`、`workflows`                          | 支持                                | 不提供   |
+| `media.*`、`resources.*`、`files.*`                                       | 支持                                | 不提供   |
 | `shell.button`                                                            | 仅 AppPage                          | 不提供   |
 | `shell.tabs`                                                              | 仅具备原生页签注册桥的 AppPage      | 不提供   |
 | `agent`                                                                   | 支持                                | 支持     |
@@ -96,22 +96,19 @@ async function editSubscription(subscriptionId: number) {
 
 以下交互返回 `PluginOperationResult<T>`，沿用 `success/status/code`。选择器的 `completed` 结果在 `data` 中返回所选值；关闭为 `CANCELLED`，卸载或切换账号/实例为 `HOST_DISPOSED`。媒体选择和文件选择均会在取消或宿主失效时结算 Promise。
 
-| 入口                                                                  | 参数与行为                                                               |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `media.detail(media)`                                                 | 使用 `media_source + media_id` 进入影视原生详情，无需订阅 ID             |
-| `media.select({media_source, keyword?})`                              | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
-| `media.recognize({path})`                                             | 原生文件名识别接口及识别结果弹窗                                         |
-| `resources.search({keyword?, media?, sites?})`                        | 进入原生资源搜索页，保留媒体来源、季及站点条件                           |
-| `resources.download({title?, media?, torrent?})`                      | 原生添加下载弹窗，由用户完成确认；`torrent` 使用后端资源 payload         |
-| `files.browse()`                                                      | 进入原生文件管理页                                                       |
-| `files.select({instances?, storage?, initial?, kind?, multiple?})`    | 文件/目录选择，支持分页、单选及多选，保留云盘 `fileid/pickcode/drive_id` |
-| `files.reorganize({items, targetStorage?, targetPath?})`              | 原生手动整理流程，保留预览与确认                                         |
-| `files.scrape({items, onChanged?})`                                   | 原生刮削参数弹窗，用户确认后按各文件存储提交，显示进度                   |
-| `workflows.manage({action, workflowId?, fromBeginning?, onChanged?})` | `create/edit/design/run/execution/logs`；除 create/logs 外须传正整数 ID  |
+| 入口                                                               | 参数与行为                                                               |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `media.detail(media)`                                              | 使用 `media_source + media_id` 进入影视原生详情，无需订阅 ID             |
+| `media.select({media_source, keyword?})`                           | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
+| `media.recognize({path})`                                          | 原生文件名识别接口及识别结果弹窗                                         |
+| `resources.search({keyword?, media?, sites?})`                     | 进入原生资源搜索页，保留媒体来源、季及站点条件                           |
+| `resources.download({title?, media?, torrent?})`                   | 原生添加下载弹窗，由用户完成确认；`torrent` 使用后端资源 payload         |
+| `files.browse()`                                                   | 进入原生文件管理页                                                       |
+| `files.select({instances?, storage?, initial?, kind?, multiple?})` | 文件/目录选择，支持分页、单选及多选，保留云盘 `fileid/pickcode/drive_id` |
+| `files.reorganize({items, targetStorage?, targetPath?})`           | 原生手动整理流程，保留预览与确认                                         |
+| `files.scrape({items, onChanged?})`                                | 原生刮削参数弹窗，用户确认后按各文件存储提交，显示进度                   |
 
-工作流 `edit/design` 分别打开基础配置和流程画布；`run` 重新读取授权记录，确认后提交；`execution` 复用原生工作流卡片显示当前执行状态和结果，可手动刷新。主程序没有独立的工作流历史日志界面，`logs` 打开管理员系统日志，不声称返回某个工作流的独立历史。
-
-媒体浏览及选择沿用原生接口和路由授权；资源搜索要求搜索及资源搜索功能权限；下载要求资源搜索或下载管理功能权限；文件操作要求管理及文件管理功能权限；工作流要求管理及工作流功能权限，系统日志另要求管理员。所有交互仍由后端最终授权。打开弹窗只返回 `opened`，不表示下载、整理或刮削已成功。
+媒体浏览及选择沿用原生接口和路由授权；资源搜索要求搜索及资源搜索功能权限；下载要求资源搜索或下载管理功能权限；文件操作要求管理及文件管理功能权限。所有交互仍由后端最终授权。打开弹窗只返回 `opened`，不表示下载、整理或刮削已成功。
 
 ```ts
 if (sdk.supports('media.select')) {

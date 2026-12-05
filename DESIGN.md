@@ -26,7 +26,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报、
 | `filter-pill`（`--mp-filter-pill-*`）          | `#FFFFFF` 微胶囊                              | `#182235` 微胶囊                              | 订阅无框筛选轨道（`AppFilterBar`）内的逐粒自衬底满圆胶囊与紧凑评分舱，选中态采用克制柔染语义前景                                |
 | `primary`                                      | `#8D51F9`                                     | `#8D51F9`                                     | 主操作按钮、激活导航、选中态与焦点环，品牌主色固定不可自定义                                                                    |
 | `success` / `warning` / `info` / `destructive` | `#248A3D` / `#D97706` / `#007AFF` / `#DC2626` | `#69C59A` / `#E4B863` / `#7C9CC4` / `#FF7B7B` | 运行正常与星级或已完成、需要注意、中性状态标签、失败与卸载删除，配套 `*-soft` 浅底与 `*-border` 描边用于全站胶囊徽标            |
-| `banner-tint`（`--mp-card-accent-rgb`）        | 右侧图标局部柔和光晕（全彩主题卡除外）        | 品牌色 28% 至 10% 柔光渐变                    | 有图标运维卡在浅色下保持纯净白卡加局部图标光晕，无图标工作流卡保持饱满全彩渐变加 `on-media` 纯白前景                            |
+| `banner-tint`（`--mp-card-accent-rgb`）        | 右侧图标局部柔和光晕                          | 品牌色 28% 至 10% 柔光渐变                    | 有图标运维卡与插件卡在浅色下保持纯净白卡加局部图标光晕                                                                          |
 | `border` / `border-subtle` / `input`           | 深墨 8% / 5% / 14%                            | 纯白 8% / 5% / 14%                            | 卡片细描边、内部分隔线、输入框与次要按钮边框                                                                                    |
 | `ring`（`--mp-ring`）                          | 主色 68% 混合透明                             | 主色 68% 混合透明                             | 键盘可见焦点环唯一来源                                                                                                          |
 | `radius`                                       | 表面 `20px`                                   | 表面 `20px`                                   | 固定一档几何尺度：输入框 `16px`、内部控件与图标框 `14px`、浮层 `22px`                                                           |
@@ -57,7 +57,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报、
 
 1. **海报与封面媒体卡**（`MediaCard`、`PosterCard`、`BackdropCard`、`PlayingBackdropCard` 等全铺实图卡） 底部叠 `media-scrim` 渐变遮罩，文字固定使用 `on-media`，无图占位回退到标准 `card`。
 2. **影像底图运维卡**（`SubscribeCard`、`DownloadingCard`、`LibraryCard` 等） 剧照加载成功时走 `media-scrim`、`on-media` 与烟熏暗底镜头徽标，未加载或无图态回退到标准 `card` 与语义前景。
-3. **品牌色与全彩主题卡**（`PluginCard`、`PluginAppCard`、`WorkflowTaskCard`、`WorkflowShareCard`） 插件卡保持整卡一体材质（浅色局部图标柔光、深色透光渐变，创作者铭牌栏靠留白与字阶分层）；无图标的工作流双卡采用饱满彩色渐变卡身配 `on-media` 浅白文字。
+3. **品牌色插件卡**（`PluginCard`、`PluginAppCard`） 插件卡保持整卡一体材质（浅色局部图标柔光、深色透光渐变，创作者铭牌栏靠留白与字阶分层）。
 4. **彩色配置摘要卡**（存储、下载器、媒体服务器、通知、规则组卡片） 沿用 `.app-card-colorful` 紧凑摘要骨架与统一内边距。
 5. **高密度工作台与资源面板**（资源搜索种子行、整理历史、文件浏览、日志、缓存） 面板外框复用 `card`，工具栏与表头复用 `muted`，种子属性标签统一消费语义柔和胶囊（`*-soft` 与 `*-border`），不硬编码实底彩色色块。
 6. **分组设置卡片**（各系统设置页与 `.app-grouped-list`） 桌面端使用标准 `card` 圆角与内部分隔线，移动端小屏表单行使用 `.app-responsive-input` 左说明右控件紧凑排版。
