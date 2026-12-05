@@ -126,7 +126,7 @@ describe('PluginInstanceManageDialog', () => {
 
     expect(
       await screen.findByText(
-        '尚未指定默认调用目标：在指定之前，没有点名实例的外部调用（例如工作流动作）会直接失败——系统不会随机挑一个，也不会取第一个实例。',
+        '尚未指定默认调用目标：在指定之前，没有点名实例的外部调用会直接失败——系统不会随机挑一个，也不会取第一个实例。',
       ),
     ).toBeInTheDocument()
   })
