@@ -1,5 +1,4 @@
 import type { UserPermissions } from '@/utils/permission'
-import type { WorkflowCardActionItem, WorkflowCardFlowItem } from '@/@core/utils/workflowGradient'
 
 /** 主程序内置的媒体来源常量；插件可以注册额外的稳定来源标识。 */
 export enum MediaSource {
@@ -318,42 +317,6 @@ export interface SubscribeShare {
   count?: number
   // 自定义剧集组
   episode_group?: string
-}
-
-// 工作流分享
-export interface WorkflowShare {
-  // 分享ID
-  id?: string
-  // 工作流ID
-  workflow_id?: string
-  // 分享标题
-  share_title?: string
-  // 分享说明
-  share_comment?: string
-  // 分享人
-  share_user?: string
-  // 分享人唯一ID
-  share_uid?: string
-  // 工作流名称
-  name?: string
-  // 工作流描述
-  description?: string
-  // 定时器
-  timer?: string
-  // 触发类型：timer-定时触发 event-事件触发 manual-手动触发
-  trigger_type?: string
-  // 事件类型（当trigger_type为event时使用）
-  event_type?: string
-  // 动作列表（接口以JSON字符串返回，兼容数组形式）
-  actions?: WorkflowAction[] | string
-  // 动作流（接口以JSON字符串返回，兼容数组形式）
-  flows?: WorkflowFlow[] | string
-  // 上下文
-  context?: string
-  // 时间
-  date?: string
-  // 复用次数
-  count?: number
 }
 
 // 历史记录
@@ -2552,48 +2515,6 @@ export interface SiteCategory {
   id: number
   cat: string
   desc: string
-}
-
-/** 工作流节点保留编辑器和插件扩展字段，已知展示字段复用卡片契约。 */
-export type WorkflowAction = WorkflowCardActionItem & Record<string, unknown>
-
-/** 工作流连线保留编辑器扩展字段及来源、目标身份。 */
-export type WorkflowFlow = WorkflowCardFlowItem & Record<string, unknown>
-
-// 工作流
-export interface Workflow {
-  // 工作流ID
-  id?: string
-  // 工作流名称
-  name?: string
-  // 工作流描述
-  description?: string
-  // 定时器
-  timer?: string
-  // 触发类型：timer-定时触发 event-事件触发 manual-手动触发
-  trigger_type?: string
-  // 事件类型（当trigger_type为event时使用）
-  event_type?: string
-  // 状态
-  state?: string
-  // 当前执行动作
-  current_action?: string
-  // 任务执行结果
-  result?: string
-  // 已执行次数
-  run_count?: number
-  // 动作列表
-  actions?: WorkflowAction[]
-  // 动作流
-  flows?: WorkflowFlow[]
-  // 工作流执行配置
-  execution_config?: Record<string, unknown>
-  // 工作流结构化执行状态
-  execution_state?: { nodes?: Record<string, unknown>; runtime?: Record<string, unknown> }
-  // 创建时间
-  add_time?: string
-  // 最后执行时间
-  last_time?: string
 }
 
 // 种子缓存项

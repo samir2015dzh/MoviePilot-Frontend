@@ -27,7 +27,7 @@ export type NativeSubscriptionAction = (typeof PLUGIN_SUBSCRIPTION_ACTIONS)[numb
 /** SDK 所在的联邦宿主界面。 */
 export type PluginHostSurface = 'page' | 'config' | 'dashboard' | 'app' | 'agent-pet';
 /** 能力表示宿主实现可用，不表示当前用户已经获得操作权限。 */
-export type PluginHostCapability = 'api' | 'ui.toast' | 'ui.dialog' | 'ui.confirm' | 'subscription.create' | 'subscription.manage' | `subscription.manage.${NativeSubscriptionAction}` | 'agent' | 'agent.pet' | `media.${keyof PluginMediaServices}` | `resources.${keyof PluginResourceServices}` | `files.${keyof PluginFileServices}` | `catalogs.${keyof PluginCatalogServices}` | 'navigation' | 'navigation.back' | 'navigation.close' | 'environment' | 'preferences' | 'events' | 'shell.button' | 'shell.tabs' | 'shell.close' | 'shell.minimize' | 'workflows' | 'native' | 'native.audio' | 'native.audio.record' | 'native.audio.play' | 'native.audio.nowPlaying' | 'native.audio.lyrics' | 'native.audio.customActions' | 'native.audio.systemVolume' | 'native.audio.spectrum' | 'native.media' | 'native.device' | 'native.overlay' | 'native.widget';
+export type PluginHostCapability = 'api' | 'ui.toast' | 'ui.dialog' | 'ui.confirm' | 'subscription.create' | 'subscription.manage' | `subscription.manage.${NativeSubscriptionAction}` | 'agent' | 'agent.pet' | `media.${keyof PluginMediaServices}` | `resources.${keyof PluginResourceServices}` | `files.${keyof PluginFileServices}` | `catalogs.${keyof PluginCatalogServices}` | 'navigation' | 'navigation.back' | 'navigation.close' | 'environment' | 'preferences' | 'events' | 'shell.button' | 'shell.tabs' | 'shell.close' | 'shell.minimize' | 'native' | 'native.audio' | 'native.audio.record' | 'native.audio.play' | 'native.audio.nowPlaying' | 'native.audio.lyrics' | 'native.audio.customActions' | 'native.audio.systemVolume' | 'native.audio.spectrum' | 'native.media' | 'native.device' | 'native.overlay' | 'native.widget';
 /** 插件请求的公开选项；认证和实例路径由宿主管理。 */
 export interface PluginRequestOptions {
     params?: Record<string, unknown>;
@@ -379,14 +379,6 @@ export interface PluginShellServices {
     onCapsuleAction(listener: (event: {
         actionId: string;
     }) => void): () => void;
-}
-export interface PluginWorkflowServices {
-    manage(request: {
-        action: 'create' | 'edit' | 'design' | 'run' | 'execution' | 'logs';
-        workflowId?: number;
-        fromBeginning?: boolean;
-        onChanged?: () => unknown;
-    }): Promise<PluginOperationResult>;
 }
 export type PluginNativeHapticStyle = 'light' | 'medium' | 'heavy' | 'selection' | 'success' | 'warning' | 'error';
 export type PluginNativePermissionName = 'microphone' | 'camera' | 'photos' | 'notifications' | 'overlay';
@@ -839,7 +831,6 @@ export interface PluginHostSDK {
     readonly preferences?: Readonly<PluginPreferenceServices>;
     readonly events?: Readonly<PluginEventServices>;
     readonly shell?: Readonly<Partial<PluginShellServices>>;
-    readonly workflows?: Readonly<PluginWorkflowServices>;
     readonly pet?: AgentPetContext;
     readonly native?: Readonly<PluginNativeHostServices>;
     /** 未识别的能力名返回 false，不能按主程序版本猜测接口是否存在。 */
@@ -880,7 +871,6 @@ export interface PluginHostServices {
     preferences?: PluginPreferenceServices;
     events?: PluginEventServices;
     shell?: Partial<PluginShellServices>;
-    workflows?: PluginWorkflowServices;
     native?: PluginNativeHostServices;
 }
 /** 根据实际服务生成 SDK，保留动态实例 getter，防止路由切换后仍绑定旧实例。 */

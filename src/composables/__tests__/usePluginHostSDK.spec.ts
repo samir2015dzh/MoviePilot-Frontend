@@ -67,7 +67,6 @@ describe('统一联邦宿主 SDK 注入', () => {
         expect(sdk.supports(capability)).toBe(true)
       expect(sdk.supports('shell.button')).toBe(surface === 'app')
       expect(sdk.supports('media.select')).toBe(surface !== 'agent-pet')
-      expect(sdk.supports('workflows')).toBe(surface !== 'agent-pet')
       expect(sdk.api).toBe(first)
       id.value = 'clone-b'
       client.value = second

@@ -30,7 +30,6 @@ export const PERMISSION_FEATURE = {
   SUBSCRIBE_TV: 'subscribe.tv',
   SUBSCRIBE_CALENDAR: 'subscribe.calendar',
   SUBSCRIBE_SHARE: 'subscribe.share',
-  MANAGE_WORKFLOW: 'manage.workflow',
   MANAGE_DOWNLOADING: 'manage.downloading',
   MANAGE_HISTORY: 'manage.history',
   MANAGE_FILEMANAGER: 'manage.filemanager',
@@ -77,14 +76,6 @@ export const USER_PERMISSION_FEATURES: UserPermissionFeatureOption[] = [
     descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.subscribeShare',
     icon: 'mdi-share-variant',
     path: '/subscribe-share',
-  },
-  {
-    key: PERMISSION_FEATURE.MANAGE_WORKFLOW,
-    permission: 'manage',
-    titleKey: 'dialog.userAddEdit.permissions.features.workflow',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.workflow',
-    icon: 'mdi-state-machine',
-    path: '/workflow',
   },
   {
     key: PERMISSION_FEATURE.MANAGE_DOWNLOADING,

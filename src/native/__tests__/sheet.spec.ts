@@ -112,9 +112,9 @@ describe('原生 Sheet 与原 Vue 内容交接', () => {
   it('工具栏和声明式自定义标题使用同一原生栏，原按钮仍是唯一动作来源', () => {
     const root = dialog('旧标题')
     root.innerHTML =
-      '<div class="v-overlay__content"><div class="v-card"><header class="v-toolbar"><h2 class="v-toolbar-title">工作流</h2><button data-native-dialog-close>关闭</button><button aria-label="导入">导入</button></header></div></div>'
+      '<div class="v-overlay__content"><div class="v-card"><header class="v-toolbar"><h2 class="v-toolbar-title">站点</h2><button data-native-dialog-close>关闭</button><button aria-label="导入">导入</button></header></div></div>'
     const adapter = new NativeSheetAdapter(document)
-    expect(adapter.read('页面')).toMatchObject({ title: '工作流', canDismiss: true, actions: [{ title: '导入' }] })
+    expect(adapter.read('页面')).toMatchObject({ title: '站点', canDismiss: true, actions: [{ title: '导入' }] })
     root.innerHTML =
       '<div data-native-dialog-header><h3 data-native-dialog-title>分类</h3><button data-native-dialog-close>取消</button><button aria-label="保存">保存</button></div>'
     expect(adapter.read('页面')).toMatchObject({ title: '分类', canDismiss: true, actions: [{ title: '保存' }] })

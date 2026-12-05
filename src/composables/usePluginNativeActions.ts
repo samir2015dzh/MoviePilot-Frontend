@@ -1,12 +1,11 @@
 import { defineAsyncComponent, type Component } from 'vue'
 import api, { getApiBusinessErrorMessage } from '@/api'
-import type { Context, FileItem, ManualScrapeOptions, Workflow } from '@/api/types'
+import type { Context, FileItem, ManualScrapeOptions } from '@/api/types'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
 import { useRouter } from 'vue-router'
 import { isMediaDataSource } from '@/utils/mediaId'
 import { openSharedDialog } from './useSharedDialog'
-import { useConfirm } from './useConfirm'
 import type {
   PluginFileServices,
   PluginMediaIdentity,
@@ -14,7 +13,6 @@ import type {
   PluginOperationResult,
   PluginPermission,
   PluginResourceServices,
-  PluginWorkflowServices,
   NativeSubscriptionErrorCode,
 } from '@/sdk/plugin'
 import type { PluginSDKScope } from './usePluginSDKScope'
@@ -26,10 +24,6 @@ const AddDownload = defineAsyncComponent(() => import('@/components/dialog/AddDo
 const Reorganize = defineAsyncComponent(() => import('@/components/dialog/ReorganizeDialog.vue'))
 const Scrape = defineAsyncComponent(() => import('@/components/dialog/ScrapeDialog.vue'))
 const Progress = defineAsyncComponent(() => import('@/components/dialog/ProgressDialog.vue'))
-const WorkflowEdit = defineAsyncComponent(() => import('@/components/dialog/WorkflowAddEditDialog.vue'))
-const WorkflowDesign = defineAsyncComponent(() => import('@/components/dialog/WorkflowActionsDialog.vue'))
-const WorkflowExecution = defineAsyncComponent(() => import('@/components/plugin-sdk/WorkflowExecutionDialog.vue'))
-const SystemLogs = defineAsyncComponent(() => import('@/components/dialog/ShortcutLogDialog.vue'))
 const result = (status: 'opened' | 'completed'): PluginOperationResult => ({ success: true, status })
 
 /** 在现有原生组件外增加稳定的参数和生命周期合同，不复制内部业务。 */
@@ -37,7 +31,6 @@ export function usePluginNativeActions(scope: PluginSDKScope) {
   const router = useRouter()
   const { t } = useI18n()
   const toast = useToast()
-  const confirm = useConfirm()
   function errorResult(error: unknown): PluginOperationResult<never> {
     const code = (error as { code?: string })?.code
     return {
@@ -293,49 +286,5 @@ export function usePluginNativeActions(scope: PluginSDKScope) {
         'manage.filemanager',
       ),
   }
-  const workflows: PluginWorkflowServices = {
-    manage: request =>
-      run(
-        'manage',
-        async check => {
-          if (!request || !['create', 'edit', 'design', 'run', 'execution', 'logs'].includes(request.action))
-            scope.fail('INVALID_REQUEST')
-          if (request.action === 'logs') {
-            if (!scope.can('admin')) scope.fail('PERMISSION_DENIED')
-            open(SystemLogs, {}, check)
-            return result('opened')
-          }
-          const changed = () => notifyChanged(check, request.onChanged)
-          if (request.action === 'create') {
-            open(WorkflowEdit, {}, check, { save: changed }, ['save', 'close'])
-            return result('opened')
-          }
-          if (!Number.isSafeInteger(request.workflowId) || (request.workflowId || 0) <= 0) scope.fail('INVALID_REQUEST')
-          const workflow = await api.get<Workflow>(`workflow/${request.workflowId}`, { feedback: 'silent' })
-          check()
-          if (!workflow?.id || String(workflow.id) !== String(request.workflowId)) scope.fail('INVALID_REQUEST')
-          if (request.action === 'run') {
-            if (!(await confirm({ title: workflow.name, content: workflow.description || workflow.name })))
-              scope.fail('CANCELLED')
-            check()
-            await api.post(`workflow/${request.workflowId}/run`, undefined, {
-              params: { from_begin: request.fromBeginning ?? true },
-              feedback: 'silent',
-            })
-            await notifyChanged(check, request.onChanged)
-            return result('completed')
-          }
-          open(
-            request.action === 'edit' ? WorkflowEdit : request.action === 'design' ? WorkflowDesign : WorkflowExecution,
-            { workflow },
-            check,
-            { save: changed },
-            ['save', 'close'],
-          )
-          return result('opened')
-        },
-        'manage.workflow',
-      ),
-  }
-  return { media, resources, files: fileServices, workflows }
+  return { media, resources, files: fileServices }
 }

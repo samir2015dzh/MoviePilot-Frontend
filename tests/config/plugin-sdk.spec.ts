@@ -33,7 +33,6 @@ const action: NativeSubscriptionAction = 'edit';
 sdk.files?.select({kind: 'directory', multiple: true}).then(result => {
   if (result.success) result.data?.forEach(file => file.path.toUpperCase());
 });
-sdk.workflows?.manage({action: 'design', workflowId: 7});
 sdk.environment?.subscribe(snapshot => snapshot.permissions.manage);
 // @ts-expect-error 文件选择模式必须使用公开枚举。
 sdk.files?.select({kind: 'folder'});

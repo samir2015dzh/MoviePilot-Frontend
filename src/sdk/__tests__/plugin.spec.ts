@@ -15,7 +15,7 @@ describe('联邦插件 SDK 契约', () => {
     expect(sdk.supports('subscription.manage.edit')).toBe(false)
     expect(sdk.supports('future.unknown')).toBe(false)
     expect(sdk.ui).toBeUndefined()
-    for (const capability of ['environment', 'preferences', 'events', 'media.select', 'workflows', 'shell.tabs'])
+    for (const capability of ['environment', 'preferences', 'events', 'media.select', 'shell.tabs'])
       expect(sdk.supports(capability)).toBe(false)
   })
 

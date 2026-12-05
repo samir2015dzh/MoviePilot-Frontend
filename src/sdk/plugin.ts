@@ -65,7 +65,6 @@ export type PluginHostCapability =
   | 'shell.tabs'
   | 'shell.close'
   | 'shell.minimize'
-  | 'workflows'
   | 'native'
   | 'native.audio'
   | 'native.audio.record'
@@ -395,14 +394,6 @@ export interface PluginShellServices {
   restore(): Promise<{ restored: boolean }>
   /** 监听用户在展开的小悬浮窗上点击的快捷操作按钮。 */
   onCapsuleAction(listener: (event: { actionId: string }) => void): () => void
-}
-export interface PluginWorkflowServices {
-  manage(request: {
-    action: 'create' | 'edit' | 'design' | 'run' | 'execution' | 'logs'
-    workflowId?: number
-    fromBeginning?: boolean
-    onChanged?: () => unknown
-  }): Promise<PluginOperationResult>
 }
 
 export type PluginNativeHapticStyle = 'light' | 'medium' | 'heavy' | 'selection' | 'success' | 'warning' | 'error'
@@ -872,7 +863,6 @@ export interface PluginHostSDK {
   readonly preferences?: Readonly<PluginPreferenceServices>
   readonly events?: Readonly<PluginEventServices>
   readonly shell?: Readonly<Partial<PluginShellServices>>
-  readonly workflows?: Readonly<PluginWorkflowServices>
   readonly pet?: AgentPetContext
   readonly native?: Readonly<PluginNativeHostServices>
   /** 未识别的能力名返回 false，不能按主程序版本猜测接口是否存在。 */
@@ -913,7 +903,6 @@ export interface PluginHostServices {
   preferences?: PluginPreferenceServices
   events?: PluginEventServices
   shell?: Partial<PluginShellServices>
-  workflows?: PluginWorkflowServices
   native?: PluginNativeHostServices
 }
 
@@ -943,7 +932,7 @@ export function createPluginHostSDK(services: PluginHostServices): PluginHostSDK
           capabilities.push(`${namespace}.${method}` as PluginHostCapability)
       }
   }
-  for (const namespace of ['navigation', 'environment', 'preferences', 'events', 'workflows'] as const) {
+  for (const namespace of ['navigation', 'environment', 'preferences', 'events'] as const) {
     if (services[namespace]) capabilities.push(namespace)
   }
   if (services.navigation?.onBack) capabilities.push('navigation.back')
@@ -1002,7 +991,6 @@ export function createPluginHostSDK(services: PluginHostServices): PluginHostSDK
     preferences: services.preferences ? Object.freeze({ ...services.preferences }) : undefined,
     events: services.events ? Object.freeze({ ...services.events }) : undefined,
     shell: services.shell ? Object.freeze({ ...services.shell }) : undefined,
-    workflows: services.workflows ? Object.freeze({ ...services.workflows }) : undefined,
     agent: services.agent,
     pet: services.pet,
     native: services.native ? Object.freeze({ ...services.native }) : undefined,

@@ -1369,7 +1369,6 @@ describe('AccountSettingSystem', () => {
       '分享订阅数据',
       '上报插件安装数据',
       '上报安装版本统计',
-      '分享工作流数据',
       '社区勋章',
       '大内存模式',
       '数据库WAL模式',
@@ -1394,7 +1393,6 @@ describe('AccountSettingSystem', () => {
         PLUGIN_STATISTIC_SHARE: false,
         SUBSCRIBE_STATISTIC_SHARE: false,
         USAGE_STATISTIC_SHARE: false,
-        WORKFLOW_STATISTIC_SHARE: false,
         COMMUNITY_MEDALS_ENABLE: false,
       }),
     )

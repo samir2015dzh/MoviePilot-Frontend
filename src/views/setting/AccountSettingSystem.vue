@@ -106,7 +106,6 @@ const systemSettingsDefaults = {
     SUBSCRIBE_STATISTIC_SHARE: true,
     PLUGIN_STATISTIC_SHARE: true,
     USAGE_STATISTIC_SHARE: true,
-    WORKFLOW_STATISTIC_SHARE: true,
     // 社区勋章：关闭后不展示勋章，也不为此访问官方服务器与 Wiki
     COMMUNITY_MEDALS_ENABLE: true,
     BIG_MEMORY_MODE: false,
@@ -2377,14 +2376,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     v-model="SystemSettings.Advanced.USAGE_STATISTIC_SHARE"
                     :label="t('setting.system.usageStatisticShare')"
                     :hint="t('setting.system.usageStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.WORKFLOW_STATISTIC_SHARE"
-                    :label="t('setting.system.workflowStatisticShare')"
-                    :hint="t('setting.system.workflowStatisticShareHint')"
                     persistent-hint
                   />
                 </VCol>

@@ -45,7 +45,7 @@ export function createPluginHostSDK(services) {
                     capabilities.push(`${namespace}.${method}`);
             }
     }
-    for (const namespace of ['navigation', 'environment', 'preferences', 'events', 'workflows']) {
+    for (const namespace of ['navigation', 'environment', 'preferences', 'events']) {
         if (services[namespace])
             capabilities.push(namespace);
     }
@@ -100,7 +100,6 @@ export function createPluginHostSDK(services) {
         preferences: services.preferences ? Object.freeze({ ...services.preferences }) : undefined,
         events: services.events ? Object.freeze({ ...services.events }) : undefined,
         shell: services.shell ? Object.freeze({ ...services.shell }) : undefined,
-        workflows: services.workflows ? Object.freeze({ ...services.workflows }) : undefined,
         agent: services.agent,
         pet: services.pet,
         native: services.native ? Object.freeze({ ...services.native }) : undefined,

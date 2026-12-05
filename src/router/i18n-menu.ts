@@ -52,19 +52,6 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       tabs: getSubscribeTvTabs(t),
     },
     {
-      title: t('navItems.workflow'),
-      full_title: t('navItems.workflow'),
-      icon: 'mdi-state-machine',
-      iconColor: 'primary',
-      to: '/workflow',
-      header: t('menu.subscribe'),
-      admin: true,
-      footer: false,
-      permission: 'manage',
-      feature: PERMISSION_FEATURE.MANAGE_WORKFLOW,
-      tabs: getWorkflowTabs(t),
-    },
-    {
       title: t('navItems.calendar'),
       full_title: t('navItems.calendar'),
       icon: 'mdi-calendar',
@@ -245,22 +232,6 @@ export function getPluginTabs(t: Composer['t']): NavMenuTabItem[] {
       title: t('pluginTabs.market'),
       tab: 'market',
       icon: 'mdi-shopping',
-    },
-  ]
-}
-
-/** 返回工作流页的业务标签。 */
-export function getWorkflowTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('workflowTabs.list'),
-      tab: 'list',
-      icon: 'mdi-workflow-outline',
-    },
-    {
-      title: t('workflowTabs.share'),
-      tab: 'share',
-      icon: 'mdi-share-variant',
     },
   ]
 }
