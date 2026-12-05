@@ -1337,30 +1337,7 @@ describe('AccountSettingSystem', () => {
     )
   })
 
-  it.each([
-    [false, false],
-    [false, true],
-    [true, false],
-    [true, true],
-  ])('loads and saves independent update switches (%s, %s)', async (autoUpdate, updateDev) => {
-    systemEnv.MOVIEPILOT_AUTO_UPDATE = autoUpdate
-    systemEnv.MOVIEPILOT_UPDATE_DEV = updateDev
-    await renderSettings()
-    const dialog = await openAdvancedTab('系统')
-    const autoSwitch = dialog.getByLabelText('自动检查版本更新')
-    const devSwitch = dialog.getByLabelText('跟踪 Dev 开发版')
-    expect((autoSwitch as HTMLInputElement).checked).toBe(autoUpdate)
-    expect((devSwitch as HTMLInputElement).checked).toBe(updateDev)
-    await fireEvent.click(autoSwitch)
-    expect((devSwitch as HTMLInputElement).checked).toBe(updateDev)
-    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
-    expect(findPost('system/env')?.[1]).toEqual(
-      expect.objectContaining({ MOVIEPILOT_AUTO_UPDATE: !autoUpdate, MOVIEPILOT_UPDATE_DEV: updateDev }),
-    )
-  })
-
-  it('round-trips all advanced system switches with independent boolean update settings', async () => {
+  it('round-trips all advanced system switches', async () => {
     await renderSettings()
     const dialog = await openAdvancedTab('系统')
     for (const label of [
@@ -1371,8 +1348,6 @@ describe('AccountSettingSystem', () => {
       '上报安装版本统计',
       '大内存模式',
       '数据库WAL模式',
-      '自动检查版本更新',
-      '跟踪 Dev 开发版',
       '自动更新站点资源',
     ]) {
       await fireEvent.click(dialog.getByLabelText(label))
@@ -1387,13 +1362,14 @@ describe('AccountSettingSystem', () => {
         BIG_MEMORY_MODE: true,
         DB_WAL_ENABLE: true,
         GLOBAL_IMAGE_CACHE: true,
-        MOVIEPILOT_AUTO_UPDATE: true,
-        MOVIEPILOT_UPDATE_DEV: true,
         PLUGIN_STATISTIC_SHARE: false,
         SUBSCRIBE_STATISTIC_SHARE: false,
         USAGE_STATISTIC_SHARE: false,
       }),
     )
+    // 主程序在线更新已删除，保存时不再回写自动检查和 Dev 跟踪开关。
+    expect(findPost('system/env')?.[1]).not.toHaveProperty('MOVIEPILOT_AUTO_UPDATE')
+    expect(findPost('system/env')?.[1]).not.toHaveProperty('MOVIEPILOT_UPDATE_DEV')
   })
 
   it.each([true, false])('loads the lab knowledge switch %s and saves its opposite', async enabled => {

@@ -4,7 +4,7 @@ import { nativeGlobalActions } from '@/native/registry'
 import { useAuthStore, useUserStore } from '@/stores'
 import { flushPromises } from '@vue/test-utils'
 import { computed, toValue } from 'vue'
-import { fireEvent, screen } from '@testing-library/vue'
+import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ get: vi.fn(), confirm: vi.fn(), routerPush: vi.fn() }))
@@ -95,6 +95,46 @@ describe('原生用户菜单与网页状态同步', () => {
     expect(
       entries.value.some(item => ['customizer', 'theme', 'css', 'ui', 'glass', 'transparency'].includes(item.id)),
     ).toBe(false)
+  })
+
+  it('原生菜单只为站点资源更新提供入口，并转交全局更新提示处理', async () => {
+    const resource = {
+      state: 'available',
+      auth_version: '3.0.3',
+      indexer_version: '3.0.8',
+      downloaded_bytes: 0,
+      total_bytes: 0,
+      progress: 0,
+      can_update: true,
+      can_install: false,
+    }
+    mocks.get.mockImplementation((path: string) => {
+      if (path === 'system/update/status')
+        return Promise.resolve({
+          auto_update_resource: true,
+          updates: [
+            { ...resource, type: 'application', auth_version: null, indexer_version: null },
+            { ...resource, type: 'resources' },
+          ],
+        })
+      return Promise.resolve({ value: '' })
+    })
+    const menuEvent = vi.fn()
+    window.addEventListener('moviepilot:system-update-menu', menuEvent)
+    try {
+      const { entries } = await renderProfile(2)
+      await waitFor(() => expect(entries.value.some(item => item.id === 'update-resources')).toBe(true))
+      expect(entries.value.filter(item => item.id.startsWith('update-')).map(item => item.id)).toEqual([
+        'update-resources',
+      ])
+      const update = entries.value.find(item => item.id === 'update-resources')!
+      expect(toValue(update.title)).toBe('更新站点资源 3.0.3 / 3.0.8')
+
+      await update.invoke?.()
+      expect(menuEvent).toHaveBeenCalledOnce()
+    } finally {
+      window.removeEventListener('moviepilot:system-update-menu', menuEvent)
+    }
   })
 
   it('认证等级和身份变化使用最新 store，普通用户不继承管理员设置或认证入口', async () => {

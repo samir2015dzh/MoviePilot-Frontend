@@ -2617,27 +2617,22 @@ export interface SubscribeShareStatistics {
   total_reuse_count?: number
 }
 
-/** 后端 API 的固定 envelope；失败及无返回值操作允许 data 为 null。 */
+/** 站点资源后台更新状态机阶段。 */
 export type SystemUpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed'
 
-/** 后台更新支持的两类升级目标。 */
-export type SystemUpdateType = 'application' | 'resources'
-export type SystemUpdateTarget = SystemUpdateType | 'all'
+/** 后台更新只剩站点资源一类目标；主程序在线更新已删除。 */
+export type SystemUpdateType = 'resources'
 
-/** 单类升级的后台状态。 */
+/** 站点资源包的后台更新状态。 */
 export interface SystemUpdateItemStatus {
   type: SystemUpdateType
   state: SystemUpdateState
-  current_version?: string | null
+  /** 站点资源整体目标标识，与认证、索引资源版本一起区分一次更新。 */
   version?: string | null
-  frontend_version?: string | null
   current_auth_version?: string | null
   auth_version?: string | null
   current_indexer_version?: string | null
   indexer_version?: string | null
-  release_name?: string | null
-  release_notes?: string | null
-  published_at?: string | null
   checked_at?: string | null
   downloaded_bytes: number
   total_bytes: number
@@ -2647,31 +2642,14 @@ export interface SystemUpdateItemStatus {
   can_install: boolean
 }
 
-/** 后端主程序与站点资源后台更新状态机快照。 */
+/** 后端站点资源后台更新状态快照，前端只读取其中的站点资源条目。 */
 export interface SystemUpdateStatus {
-  /** 新后端支持合并下载与一次重启安装，旧后端继续使用单类入口。 */
-  supports_batch_update?: boolean
-  /** 当前自动检查开关；由后端实时返回，避免旧缓存继续触发提醒。 */
-  auto_update?: boolean
-  /** 站点资源单独控制自动检查和提醒。 */
+  /** 站点资源自动检查和提醒开关，由后端实时返回。 */
   auto_update_resource?: boolean
-  state: SystemUpdateState
-  current_version: string
-  version?: string | null
-  frontend_version?: string | null
-  release_name?: string | null
-  release_notes?: string | null
-  published_at?: string | null
-  checked_at?: string | null
-  downloaded_bytes: number
-  total_bytes: number
-  progress: number
-  error?: string | null
-  can_update: boolean
-  can_install: boolean
   updates?: SystemUpdateItemStatus[]
 }
 
+/** 后端 API 的固定 envelope；失败及无返回值操作允许 data 为 null。 */
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string

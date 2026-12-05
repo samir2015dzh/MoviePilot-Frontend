@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import api from '@/api'
-import type { DashboardSystemInfo, SystemUpdateItemStatus, SystemUpdateStatus } from '@/api/types'
+import type { DashboardSystemInfo } from '@/api/types'
 import { useBackground } from '@/composables/useBackground'
-import { useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
+import { resourceUpdateItem, useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
 
@@ -53,24 +53,17 @@ function formatRuntime(totalSeconds: number) {
   return t('dashboard.systemInfo.runtimeValue', { days, hours, minutes })
 }
 
-/** 判断聚合更新状态中是否存在需要用户处理的更新。 */
-function hasAvailableUpdate(status: SystemUpdateStatus) {
-  const updates: Array<Partial<SystemUpdateItemStatus>> = status.updates?.length ? status.updates : [status]
-  return updates.some(
-    item =>
-      item.can_update ||
-      item.can_install ||
-      ['available', 'downloading', 'ready', 'installing'].includes(item.state || 'idle'),
-  )
-}
-
-/** 立即检查更新，并通过共享状态触发现有更新提示。 */
-async function checkSystemUpdate() {
+/** 立即检查站点资源更新，并通过共享状态触发现有更新提示。 */
+async function checkResourceUpdate() {
   try {
-    const status = await checkSystemUpdateStatus()
-    toast.success(t(hasAvailableUpdate(status) ? 'systemUpdate.checkFound' : 'systemUpdate.upToDate'))
+    const item = resourceUpdateItem(await checkSystemUpdateStatus())
+    const pending = Boolean(
+      item &&
+      (item.can_update || item.can_install || ['available', 'downloading', 'ready', 'installing'].includes(item.state)),
+    )
+    toast.success(t(pending ? 'systemUpdate.checkFound' : 'systemUpdate.upToDate'))
   } catch (error) {
-    console.error('[SystemUpdate] 检查更新失败', error)
+    console.error('[SystemUpdate] 检查站点资源更新失败', error)
     toast.error(t('systemUpdate.checkFailed'))
   }
 }
@@ -119,9 +112,9 @@ onBeforeUnmount(() => {
           prepend-icon="mdi-refresh"
           :loading="updateChecking"
           :disabled="updateChecking"
-          @click="checkSystemUpdate"
+          @click="checkResourceUpdate"
         >
-          {{ t('dashboard.systemInfo.checkUpdate') }}
+          {{ t('dashboard.systemInfo.checkResourceUpdate') }}
         </VBtn>
       </div>
     </VCardText>

@@ -1,4 +1,4 @@
-import type { DashboardSystemInfo as DashboardSystemInfoData, SystemUpdateStatus } from '@/api/types'
+import type { DashboardSystemInfo as DashboardSystemInfoData, SystemUpdateState, SystemUpdateStatus } from '@/api/types'
 import DashboardSystemInfo from '@/views/dashboard/DashboardSystemInfo.vue'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
@@ -29,7 +29,8 @@ vi.mock('@/composables/useBackground', () => ({
   }),
 }))
 
-vi.mock('@/composables/useSystemUpdateStatus', () => ({
+vi.mock('@/composables/useSystemUpdateStatus', async importOriginal => ({
+  resourceUpdateItem: (await importOriginal<typeof import('@/composables/useSystemUpdateStatus')>()).resourceUpdateItem,
   useSystemUpdateStatus: () => ({ checking, checkStatus: mocks.checkStatus }),
 }))
 
@@ -44,18 +45,22 @@ const systemInfo: DashboardSystemInfoData = {
   version: 'v3.0.0',
 }
 
-/** 构造主动检查接口的最小聚合状态。 */
-function updateStatus(state: SystemUpdateStatus['state']): SystemUpdateStatus {
+/** 构造主动检查接口返回的最小站点资源状态。 */
+function updateStatus(state: SystemUpdateState): SystemUpdateStatus {
   return {
-    state,
-    current_version: 'v3.0.0',
-    version: state === 'available' ? 'v3.1.0' : null,
-    frontend_version: null,
-    downloaded_bytes: 0,
-    total_bytes: 0,
-    progress: 0,
-    can_update: state === 'available',
-    can_install: false,
+    auto_update_resource: true,
+    updates: [
+      {
+        type: 'resources',
+        state,
+        auth_version: state === 'available' ? '3.0.3' : null,
+        downloaded_bytes: 0,
+        total_bytes: 0,
+        progress: 0,
+        can_update: state === 'available',
+        can_install: false,
+      },
+    ],
   }
 }
 
@@ -67,32 +72,32 @@ describe('DashboardSystemInfo', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('checks updates through the structured endpoint and reports an available version', async () => {
+  it('checks site resource updates and reports an available resource package', async () => {
     mocks.checkStatus.mockResolvedValue(updateStatus('available'))
     await renderWithProviders(DashboardSystemInfo)
 
-    await fireEvent.click(await screen.findByRole('button', { name: '检查更新' }))
+    await fireEvent.click(await screen.findByRole('button', { name: '检查站点资源更新' }))
 
     await waitFor(() => expect(mocks.checkStatus).toHaveBeenCalledOnce())
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('已发现可用更新')
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('已发现站点资源更新')
   })
 
   it('reports the up-to-date state without opening a second update surface', async () => {
     mocks.checkStatus.mockResolvedValue(updateStatus('idle'))
     await renderWithProviders(DashboardSystemInfo)
 
-    await fireEvent.click(await screen.findByRole('button', { name: '检查更新' }))
+    await fireEvent.click(await screen.findByRole('button', { name: '检查站点资源更新' }))
 
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('当前已是最新版本'))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('站点资源已是最新'))
   })
 
   it('reports a failed check and remains retryable', async () => {
     mocks.checkStatus.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(updateStatus('idle'))
     await renderWithProviders(DashboardSystemInfo)
-    const button = await screen.findByRole('button', { name: '检查更新' })
+    const button = await screen.findByRole('button', { name: '检查站点资源更新' })
 
     await fireEvent.click(button)
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('检查更新失败，请稍后重试'))
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('检查站点资源更新失败，请稍后重试'))
     await fireEvent.click(button)
 
     await waitFor(() => expect(mocks.checkStatus).toHaveBeenCalledTimes(2))
