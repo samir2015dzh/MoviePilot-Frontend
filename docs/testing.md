@@ -16,8 +16,8 @@ MoviePilot-Frontend 使用 Vitest 运行单元测试和组件测试，使用 jsd
 src/
 ├── pages/
 │   ├── discover/
-│   │   ├── index.vue
-│   │   └── __tests__/index.spec.ts
+│   │   ├── media.vue
+│   │   └── __tests__/media.spec.ts
 │   └── subscribe/
 │       ├── index.vue
 │       └── __tests__/index.spec.ts
@@ -28,8 +28,8 @@ src/
 │   ├── permission.ts
 │   └── __tests__/permission.spec.ts
 └── views/dashboard/
-    ├── MediaRecommend.vue
-    └── __tests__/MediaRecommend.spec.ts
+    ├── AnalyticsStorage.vue
+    └── __tests__/AnalyticsStorage.spec.ts
 ```
 
 跨业务 spec 复用的测试设施位于 `tests/`：

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
 
-/** 探索与订阅列表共用的无框流式筛选轨道，移动端默认仅常驻首行并支持原位平滑展开。 */
+/** 订阅列表共用的无框流式筛选轨道，移动端默认仅常驻首行并支持原位平滑展开。 */
 interface Props {
   /** 已生效的次级筛选数量，移动端收起态以数字角标提示当前处于过滤状态。 */
   activeCount?: number

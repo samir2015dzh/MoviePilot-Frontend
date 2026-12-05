@@ -78,7 +78,7 @@ function getMediaIdentity(item: MediaInfo) {
   ])
 }
 
-/** 只过滤本次列表生命周期已呈现的条目，不改写共享榜单数据。 */
+/** 只过滤本次列表生命周期已呈现的条目，不改写共享列表数据。 */
 function deduplicate(items: MediaInfo[]): MediaInfo[] {
   return items.filter(item => {
     const key = getMediaIdentity(item)

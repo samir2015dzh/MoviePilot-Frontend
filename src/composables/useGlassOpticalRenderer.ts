@@ -443,7 +443,7 @@ const SURFACE_SELECTORS = [
     space: 'scroll',
   },
   { rank: 3, selector: '[data-glass-optical-surface]', space: 'scroll' },
-  // 推荐、订阅、媒体详情与设置页共用该交互卡片契约，不按业务路由维护 renderer 白名单。
+  // 订阅、媒体详情与设置页共用该交互卡片契约，不按业务路由维护 renderer 白名单。
   { rank: 4, selector: '.app-hover-lift-card', space: 'scroll' },
   // 顶层业务卡片共享玻璃表面语义；嵌套卡片由表面收集阶段折叠，避免按页面维护白名单。
   { rank: 5, selector: '.layout-page-content .v-card', space: 'scroll' },
