@@ -390,7 +390,6 @@ describe('media review regression ownership and serialization', () => {
 
   it('B003 normalizes a configured combobox directory object before previewing', async () => {
     mocks.post.mockResolvedValue({
-      secondary_categories: [],
       changed: false,
       current_save_path: '/downloads/old',
       target_save_path: '/downloads/movies',

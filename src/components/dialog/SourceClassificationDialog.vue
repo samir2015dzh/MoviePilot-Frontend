@@ -23,7 +23,6 @@ interface OrganizationPlan {
   target_save_path: string
   current_content_path?: string
   category?: string
-  secondary_categories: string[]
   current_root_name?: string
   proposed_root_name?: string
   rename_supported: boolean
@@ -204,8 +203,7 @@ async function submit(execute = false) {
                 ><b>识别：</b>{{ plan.title || '未识别' }}{{ plan.year ? ` (${plan.year})` : '' }}</VCol
               >
               <VCol cols="12" md="6"><b>类型：</b>{{ plan.media_type || '-' }}</VCol>
-              <VCol cols="12" md="6"><b>主分类：</b>{{ plan.category || '-' }}</VCol>
-              <VCol cols="12" md="6"><b>副分类：</b>{{ plan.secondary_categories.join('、') || '-' }}</VCol>
+              <VCol cols="12" md="6"><b>分类：</b>{{ plan.category || '-' }}</VCol>
             </VRow>
             <VDivider class="my-3" />
             <div>
