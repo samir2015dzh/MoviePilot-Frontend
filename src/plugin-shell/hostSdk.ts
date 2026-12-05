@@ -1,4 +1,5 @@
 import { markRaw, provide, reactive, type Component, type Ref } from 'vue'
+import { normalizeLegacyPluginPermission } from '@/stores/pluginSidebarNav'
 import {
   createPluginHostSDK,
   PLUGIN_HOST_KEYS,
@@ -483,7 +484,7 @@ export function providePluginShellSDK(options: {
       hasPermission: (permission: PluginPermission, feature?: string) => {
         const snap = getEnvironmentSnapshot()
         if (snap.user.isAdmin) return true
-        if (!snap.permissions[permission]) return false
+        if (!snap.permissions[normalizeLegacyPluginPermission(permission)]) return false
         if (feature) return Boolean(snap.features[feature])
         return true
       },

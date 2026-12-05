@@ -16,6 +16,13 @@ export function normalizePluginSidebarNavItem(item: PluginSidebarNavItem): Plugi
 }
 
 /**
+ * 旧插件仍可能传入已删除的 `discovery` 权限分类，按其迁移去向视为 `search`。
+ */
+export function normalizeLegacyPluginPermission<T extends string>(permission: T): T {
+  return (permission === 'discovery' ? 'search' : permission) as T
+}
+
+/**
  * 缓存 GET plugin/sidebar_nav 结果，供 DefaultLayout 与 appcenter 等共用，避免重复请求。
  */
 export const usePluginSidebarNavStore = defineStore('pluginSidebarNav', {

@@ -2,6 +2,7 @@ import { onScopeDispose, ref, watch } from 'vue'
 import { useDisplay, useTheme } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { normalizeLegacyPluginPermission } from '@/stores/pluginSidebarNav'
 import type { MediaSourceInfo } from '@/api/types'
 import { listDownloadDirectories, listStorageOptions, listTransferDirectories } from '@/api/storage'
 import { listFilterRuleGroups } from '@/api/rule'
@@ -44,7 +45,7 @@ export function usePluginDataServices(scope: PluginSDKScope) {
         ) as ReturnType<PluginEnvironmentServices['getSnapshot']>['permissions'],
         features: Object.freeze({ ...scope.user.permissions.features }),
       }),
-    hasPermission: (permission, feature) => scope.can(permission, feature),
+    hasPermission: (permission, feature) => scope.can(normalizeLegacyPluginPermission(permission), feature),
     subscribe(listener) {
       const check = scope.capture()
       check()

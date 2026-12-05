@@ -1,5 +1,5 @@
 import type { PluginSidebarNavItem } from '@/api/types'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
+import { normalizeLegacyPluginPermission, usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -187,5 +187,14 @@ describe('plugin sidebar navigation store', () => {
     await store.ensureSidebarNav()
     expect(apiMocks.get).toHaveBeenCalledTimes(3)
     expect(store.items.map(item => item.plugin_id)).toEqual(['retry'])
+  })
+})
+
+describe('normalizeLegacyPluginPermission', () => {
+  it('maps the removed discovery category to search and leaves other permissions unchanged', () => {
+    expect(normalizeLegacyPluginPermission('discovery')).toBe('search')
+    expect(normalizeLegacyPluginPermission('search')).toBe('search')
+    expect(normalizeLegacyPluginPermission('subscribe')).toBe('subscribe')
+    expect(normalizeLegacyPluginPermission('admin')).toBe('admin')
   })
 })
