@@ -1,8 +1,13 @@
-import type { SystemUpdateStatus, SystemUpdateType } from '@/api/types'
+import type { SystemUpdateItemStatus, SystemUpdateStatus } from '@/api/types'
 import api from '@/api'
 
-/** 头像菜单向全局升级提示发送的升级动作事件。 */
+/** 头像菜单向全局站点资源更新提示发送的更新动作事件。 */
 export const SYSTEM_UPDATE_MENU_EVENT = 'moviepilot:system-update-menu'
+
+/** 从后台更新快照中取出站点资源条目；主程序在线更新已删除，其他条目一律忽略。 */
+export function resourceUpdateItem(status: SystemUpdateStatus | null | undefined): SystemUpdateItemStatus | null {
+  return status?.updates?.find(item => item.type === 'resources') ?? null
+}
 
 const status = ref<SystemUpdateStatus | null>(null)
 const checking = ref(false)
@@ -10,7 +15,7 @@ let pollingConsumers = 0
 let pollingTimer: ReturnType<typeof setTimeout> | null = null
 let checkRequest: Promise<SystemUpdateStatus> | null = null
 
-/** 共享后台更新状态，避免升级提示和头像菜单各自维护过期快照。 */
+/** 共享站点资源后台更新状态，避免更新提示和头像菜单各自维护过期快照。 */
 export function useSystemUpdateStatus() {
   async function loadStatus() {
     try {
@@ -28,7 +33,7 @@ export function useSystemUpdateStatus() {
     schedulePolling()
   }
 
-  /** 立即检查更新并合并并发请求，成功后写入共享状态。 */
+  /** 立即检查站点资源更新并合并并发请求，成功后写入共享状态。 */
   function checkStatus(): Promise<SystemUpdateStatus> {
     if (checkRequest) return checkRequest
 
@@ -54,7 +59,8 @@ export function useSystemUpdateStatus() {
   function schedulePolling() {
     clearPollingTimer()
     if (pollingConsumers <= 0) return
-    const hasActiveDownload = status.value?.updates?.some(item => ['downloading', 'installing'].includes(item.state))
+    const state = resourceUpdateItem(status.value)?.state
+    const hasActiveDownload = state === 'downloading' || state === 'installing'
     pollingTimer = setTimeout(
       async () => {
         await loadStatus()
@@ -75,8 +81,8 @@ export function useSystemUpdateStatus() {
     if (pollingConsumers === 0) clearPollingTimer()
   }
 
-  function requestMenuUpdate(target: SystemUpdateType) {
-    window.dispatchEvent(new CustomEvent(SYSTEM_UPDATE_MENU_EVENT, { detail: { target } }))
+  function requestMenuUpdate() {
+    window.dispatchEvent(new CustomEvent(SYSTEM_UPDATE_MENU_EVENT))
   }
 
   return { status, checking, checkStatus, loadStatus, setStatus, startPolling, stopPolling, requestMenuUpdate }

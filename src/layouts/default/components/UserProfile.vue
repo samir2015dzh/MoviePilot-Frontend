@@ -11,9 +11,8 @@ import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePWA, type UIMode } from '@/composables/usePWA'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
-import { useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
+import { resourceUpdateItem, useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import type { SystemUpdateItemStatus } from '@/api/types'
 import { useLocalStorage } from '@vueuse/core'
 import { COMMUNITY_AUTH_CHANGED_EVENT, useCommunityContribution } from '@/composables/useCommunityContribution'
 import CommunityMedalEntry from '@/layouts/default/components/CommunityMedalEntry.vue'
@@ -356,38 +355,23 @@ watch(showUserMenu, value => {
   if (value) void community.refresh()
 })
 
-const systemUpdateItems = computed<SystemUpdateItemStatus[]>(() => {
-  if (systemUpdateStatus.value?.updates?.length) return systemUpdateStatus.value.updates
-  if (!systemUpdateStatus.value) return []
-  return [
-    {
-      type: 'application',
-      state: systemUpdateStatus.value.state,
-      current_version: systemUpdateStatus.value.current_version,
-      version: systemUpdateStatus.value.version,
-      frontend_version: systemUpdateStatus.value.frontend_version,
-      downloaded_bytes: systemUpdateStatus.value.downloaded_bytes,
-      total_bytes: systemUpdateStatus.value.total_bytes,
-      progress: systemUpdateStatus.value.progress,
-      error: systemUpdateStatus.value.error,
-      can_update: systemUpdateStatus.value.can_update,
-      can_install: systemUpdateStatus.value.can_install,
-    },
-  ]
+/** 待下载或待重启应用的站点资源更新，供头像菜单直接触发全局更新流程。 */
+const resourceUpdateMenuItem = computed(() => {
+  const item = resourceUpdateItem(systemUpdateStatus.value)
+  return item && ['available', 'ready'].includes(item.state) ? item : null
 })
 
-const systemUpdateMenuItems = computed(() =>
-  systemUpdateItems.value.filter(item => ['available', 'ready'].includes(item.state)),
-)
+const resourceUpdateMenuTitle = computed(() => {
+  const item = resourceUpdateMenuItem.value
+  if (!item) return ''
+  return t(item.state === 'ready' ? 'systemUpdate.menuRestartTo' : 'systemUpdate.menuUpdateTo', {
+    version: [item.auth_version, item.indexer_version].filter(Boolean).join(' / '),
+  })
+})
 
-function systemUpdateMenuVersion(item: SystemUpdateItemStatus): string {
-  if (item.type === 'application') return item.version || ''
-  return [item.auth_version, item.indexer_version].filter(Boolean).join(' / ')
-}
-
-function openSystemUpdate(item: SystemUpdateItemStatus) {
+function openResourceUpdate() {
   showUserMenu.value = false
-  requestMenuUpdate(item.type)
+  requestMenuUpdate()
 }
 
 watch(
@@ -509,16 +493,13 @@ function nativeProfilePanel(): NativePanelSource {
       icon: 'mdi-information-outline',
       invoke: showAboutDialog,
     })
-    information.push(
-      ...systemUpdateMenuItems.value.map(item => ({
-        id: `update-${item.type}`,
-        title: t(item.state === 'ready' ? 'systemUpdate.menuRestartTo' : 'systemUpdate.menuUpdateTo', {
-          version: systemUpdateMenuVersion(item),
-        }),
-        icon: 'mdi-update',
-        invoke: () => openSystemUpdate(item),
-      })),
-    )
+    if (resourceUpdateMenuItem.value)
+      information.push({
+        id: 'update-resources',
+        title: resourceUpdateMenuTitle.value,
+        icon: 'mdi-database-cog-outline',
+        invoke: openResourceUpdate,
+      })
   }
   return {
     title: t('common.user'),
@@ -780,27 +761,18 @@ onUnmounted(() => {
             <VListItemTitle>{{ t('setting.about.title') }}</VListItemTitle>
           </VListItem>
 
-          <template v-if="canAdmin && systemUpdateMenuItems.length">
-            <VListItem
-              v-for="item in systemUpdateMenuItems"
-              :key="item.type"
-              link
-              class="mb-1 rounded-lg"
-              hover
-              @click="openSystemUpdate(item)"
-            >
-              <template #prepend>
-                <VIcon :icon="item.type === 'resources' ? 'mdi-database-cog-outline' : 'mdi-update'" />
-              </template>
-              <VListItemTitle>
-                {{
-                  t(item.state === 'ready' ? 'systemUpdate.menuRestartTo' : 'systemUpdate.menuUpdateTo', {
-                    version: systemUpdateMenuVersion(item),
-                  })
-                }}
-              </VListItemTitle>
-            </VListItem>
-          </template>
+          <VListItem
+            v-if="canAdmin && resourceUpdateMenuItem"
+            link
+            class="mb-1 rounded-lg"
+            hover
+            @click="openResourceUpdate"
+          >
+            <template #prepend>
+              <VIcon icon="mdi-database-cog-outline" />
+            </template>
+            <VListItemTitle>{{ resourceUpdateMenuTitle }}</VListItemTitle>
+          </VListItem>
 
           <!-- Divider -->
           <VDivider v-if="canAdmin" class="my-3" />

@@ -81,7 +81,7 @@ function getMobileSchedulerStatusText(scheduler: ScheduleInfo) {
   return getDisplayedSchedulerStatusText(scheduler)
 }
 
-/** 执行指定定时服务，并在统一更新检查完成后立即同步全局升级提示。 */
+/** 执行指定定时服务，并在站点资源更新检查完成后立即同步全局更新提示。 */
 async function runCommand(id: string) {
   try {
     await api.get('system/runscheduler', {

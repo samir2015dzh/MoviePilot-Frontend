@@ -1,4 +1,4 @@
-import type { SystemUpdateStatus } from '@/api/types'
+import type { SystemUpdateState, SystemUpdateStatus } from '@/api/types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -13,17 +13,9 @@ vi.mock('@/api', () => ({
   },
 }))
 
-function updateStatus(state: SystemUpdateStatus['state']): SystemUpdateStatus {
+function updateStatus(state: SystemUpdateState): SystemUpdateStatus {
   return {
-    state,
-    current_version: 'v3.0.0',
-    version: null,
-    frontend_version: null,
-    downloaded_bytes: state === 'ready' ? 20 : 5,
-    total_bytes: 20,
-    progress: state === 'ready' ? 100 : 25,
-    can_update: state === 'available',
-    can_install: state === 'ready',
+    auto_update_resource: true,
     updates: [
       {
         type: 'resources',
@@ -71,6 +63,15 @@ describe('useSystemUpdateStatus', () => {
     expect(mocks.get).toHaveBeenCalledTimes(2)
     expect(updates.status.value?.updates?.[0].state).toBe('ready')
     updates.stopPolling()
+  })
+
+  it('picks only the site resource entry from an update snapshot', async () => {
+    const { resourceUpdateItem } = await import('@/composables/useSystemUpdateStatus')
+    const resource = updateStatus('available').updates![0]
+
+    expect(resourceUpdateItem(null)).toBeNull()
+    expect(resourceUpdateItem({ updates: [{ ...resource, type: 'application' as never }] })).toBeNull()
+    expect(resourceUpdateItem({ updates: [{ ...resource, type: 'application' as never }, resource] })).toBe(resource)
   })
 
   it('coalesces concurrent manual checks and writes the returned shared status', async () => {

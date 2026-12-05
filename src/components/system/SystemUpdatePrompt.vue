@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import api from '@/api'
-import type {
-  SystemUpdateItemStatus,
-  SystemUpdateState,
-  SystemUpdateStatus,
-  SystemUpdateTarget,
-  SystemUpdateType,
-} from '@/api/types'
+import type { SystemUpdateItemStatus, SystemUpdateState, SystemUpdateStatus, SystemUpdateType } from '@/api/types'
 import { useConfirm } from '@/composables/useConfirm'
 import { useFooterDockHeight } from '@/composables/useFooterDockHeight'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
-import { SYSTEM_UPDATE_MENU_EVENT, useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
+import {
+  SYSTEM_UPDATE_MENU_EVENT,
+  resourceUpdateItem,
+  useSystemUpdateStatus,
+} from '@/composables/useSystemUpdateStatus'
 import { useToast } from 'vue-toastification'
 import { useI18n } from 'vue-i18n'
 
@@ -22,11 +20,10 @@ const props = defineProps<{
 const { t } = useI18n()
 const { createConfirm } = useConfirm()
 const { startSystemRestart, finishSystemRestart } = useSystemRestartStatus()
-const { status, setStatus, checkStatus, startPolling, stopPolling } = useSystemUpdateStatus()
+const { status, setStatus, startPolling, stopPolling } = useSystemUpdateStatus()
 const { footerDockHeight } = useFooterDockHeight()
 const toast = useToast()
 const actionPending = ref(false)
-const pendingTarget = ref<SystemUpdateTarget | null>(null)
 let restartTimer: ReturnType<typeof setTimeout> | null = null
 let reminderTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -48,6 +45,7 @@ interface UpdateReminderBucket {
   ignored?: UpdateReminder
 }
 
+/** 本地提醒仍按更新类型分桶，保持与已保存的站点资源提醒记录兼容。 */
 type ReminderStore = Partial<Record<SystemUpdateType, UpdateReminderBucket>>
 
 const reminders = ref<ReminderStore>(readReminders())
@@ -59,74 +57,41 @@ const promptStyle = computed<Record<string, string | undefined>>(() => {
   return { '--system-update-footer-height': `${footerDockHeight.value}px` }
 })
 
-const updateItems = computed<SystemUpdateItemStatus[]>(() => {
-  if (!status.value) return []
-  if (status.value.updates?.length) return status.value.updates
-  return [
-    {
-      type: 'application',
-      state: status.value.state,
-      current_version: status.value.current_version,
-      version: status.value.version,
-      frontend_version: status.value.frontend_version,
-      release_name: status.value.release_name,
-      release_notes: status.value.release_notes,
-      published_at: status.value.published_at,
-      checked_at: status.value.checked_at,
-      downloaded_bytes: status.value.downloaded_bytes,
-      total_bytes: status.value.total_bytes,
-      progress: status.value.progress,
-      error: status.value.error,
-      can_update: status.value.can_update,
-      can_install: status.value.can_install,
-    },
-  ]
+const item = computed(() => resourceUpdateItem(status.value))
+
+const visibleItem = computed(() => {
+  const current = item.value
+  if (!current) return null
+  // 关闭自动检查后隐藏未下载版本提醒，已准备完成和手动下载进度仍可见。
+  if (current.state === 'available' && status.value?.auto_update_resource !== true) return null
+  if (!['available', 'downloading', 'ready', 'installing', 'failed'].includes(current.state)) return null
+  // 忽略版本跨下载、安装和失败阶段生效，避免后台旧状态重新弹出提示。
+  return isCurrentVersionSuppressed(current) ? null : current
 })
 
-const visibleItems = computed(() =>
-  updateItems.value.filter(item => {
-    // 关闭自动检查后隐藏未下载版本提醒，已准备完成和手动下载进度仍可见。
-    const enabled = item.type === 'resources' ? status.value?.auto_update_resource : status.value?.auto_update
-    if (item.state === 'available' && enabled !== true) return false
-    if (!['available', 'downloading', 'ready', 'installing', 'failed'].includes(item.state)) return false
-    // 忽略版本跨下载、安装和失败阶段生效，避免后台旧状态重新弹出提示。
-    return !isCurrentVersionSuppressed(item)
-  }),
-)
+const visible = computed(() => props.enabled && visibleItem.value !== null)
+const updateBusy = computed(() => ['downloading', 'installing'].includes(item.value?.state ?? 'idle'))
+const actionBusy = computed(() => updateBusy.value || actionPending.value)
 
-const visible = computed(() => props.enabled && visibleItems.value.length > 0)
-const updateBusy = computed(() => updateItems.value.some(item => ['downloading', 'installing'].includes(item.state)))
-const batchItems = computed(() => updateItems.value.filter(item => item.state !== 'idle'))
-const batchReady = computed(
-  () =>
-    batchItems.value.length > 0 &&
-    batchItems.value.every(item => item.state === 'ready') &&
-    !updateItems.value.some(item => item.state === 'idle' && item.error),
-)
-
-/** 恢复当前浏览器保存的两类更新提醒，并丢弃无效记录。 */
+/** 恢复当前浏览器保存的站点资源更新提醒，并丢弃无效记录及已删除的主程序提醒。 */
 function readReminders(): ReminderStore {
   try {
     const saved: unknown = JSON.parse(localStorage.getItem(REMINDER_STORAGE_KEY) || 'null')
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
 
-    const result: ReminderStore = {}
-    for (const [type, value] of Object.entries(saved)) {
-      if (type !== 'application' && type !== 'resources') continue
-      if (!value || typeof value !== 'object' || Array.isArray(value)) continue
+    const value = (saved as Record<string, unknown>).resources
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
 
-      const record = value as Record<string, unknown>
-      const bucket: UpdateReminderBucket = {}
-      for (const phase of ['available', 'ready'] as const) {
-        const reminder = parseReminder(record[phase])
-        if (reminder) bucket[phase] = reminder
-      }
-      const ignored = parseReminder(record.ignored)
-      if (ignored) bucket.ignored = ignored
-      if (bucket.available || bucket.ready || bucket.ignored) result[type] = bucket
+    const record = value as Record<string, unknown>
+    const bucket: UpdateReminderBucket = {}
+    for (const phase of ['available', 'ready'] as const) {
+      const reminder = parseReminder(record[phase])
+      if (reminder) bucket[phase] = reminder
     }
+    const ignored = parseReminder(record.ignored)
+    if (ignored) bucket.ignored = ignored
 
-    return result
+    return bucket.available || bucket.ready || bucket.ignored ? { resources: bucket } : {}
   } catch {
     return {}
   }
@@ -151,23 +116,22 @@ function saveReminders(value: ReminderStore) {
   scheduleReminderExpiry()
 }
 
-/** 用主程序版本或完整资源目标组合标识一次更新。 */
-function itemVersion(item: SystemUpdateItemStatus): string {
-  if (item.type === 'application') return item.version || ''
-  return [item.version, item.auth_version, item.indexer_version].filter(Boolean).join('|')
+/** 用完整资源目标组合标识一次站点资源更新。 */
+function itemVersion(current: SystemUpdateItemStatus): string {
+  return [current.version, current.auth_version, current.indexer_version].filter(Boolean).join('|')
 }
 
 /** 仅在下载前和待重启阶段读取对应的稍后提醒。 */
-function itemReminder(item: SystemUpdateItemStatus): UpdateReminder | undefined {
-  const phase = reminderPhase(item.state)
-  return phase ? reminders.value[item.type]?.[phase] : undefined
+function itemReminder(current: SystemUpdateItemStatus): UpdateReminder | undefined {
+  const phase = reminderPhase(current.state)
+  return phase ? reminders.value[current.type]?.[phase] : undefined
 }
 
 /** 判定目标版本是否被永久忽略，或当前阶段是否仍在稍后提醒期限内。 */
-function isCurrentVersionSuppressed(item: SystemUpdateItemStatus): boolean {
-  const bucket = reminders.value[item.type]
-  const reminder = itemReminder(item)
-  const version = itemVersion(item)
+function isCurrentVersionSuppressed(current: SystemUpdateItemStatus): boolean {
+  const bucket = reminders.value[current.type]
+  const reminder = itemReminder(current)
+  const version = itemVersion(current)
   if (!version) return false
   if (bucket?.ignored?.version === version) return true
   if (reminder?.version !== version) return false
@@ -206,68 +170,34 @@ function clearRestartTimer() {
   restartTimer = null
 }
 
-/** 启动指定更新的后台下载，并清除该版本的下载前稍后提醒。 */
-async function startDownload(item: SystemUpdateItemStatus, target: SystemUpdateTarget = item.type) {
-  if (actionPending.value || updateBusy.value) return
+/** 启动站点资源包的后台下载，并清除该版本的下载前稍后提醒。 */
+async function startDownload(current: SystemUpdateItemStatus) {
+  if (actionBusy.value) return
   actionPending.value = true
-  pendingTarget.value = target
   try {
-    const nextStatus = await api.post<SystemUpdateStatus>('system/update/download', { target })
+    const nextStatus = await api.post<SystemUpdateStatus>('system/update/download', { target: current.type })
     setStatus(nextStatus)
-    for (const current of target === 'all' ? updateItems.value : [item]) clearAvailableReminder(current)
+    clearAvailableReminder(current)
   } catch (error) {
     console.error('[SystemUpdate] 启动下载失败', error)
     toast.error(t('systemUpdate.downloadFailed'))
   } finally {
     actionPending.value = false
-    pendingTarget.value = null
   }
 }
 
-/** 合并更新只保留一个操作入口，状态取决于全部更新是否就绪。 */
-function actionState(item: SystemUpdateItemStatus): SystemUpdateState {
-  if (!status.value?.supports_batch_update) return item.state
-  if (updateItems.value.some(current => current.state === 'installing')) return 'installing'
-  if (updateBusy.value) return 'downloading'
-  if (batchReady.value) return 'ready'
-  return updateItems.value.some(current => current.state === 'failed' || current.error) ? 'failed' : 'available'
-}
-
-/** 按整体阶段保留操作名称，详细进度由正文展示，避免按钮重复状态文案。 */
-function actionLabel(item: SystemUpdateItemStatus): string {
-  const state = actionState(item)
+/** 按阶段保留操作名称，详细进度由正文展示，避免按钮重复状态文案。 */
+function actionLabel(state: SystemUpdateState): string {
   if (state === 'ready' || state === 'installing') return 'systemUpdate.restartNow'
   if (state === 'failed') return 'common.retry'
   return 'systemUpdate.updateNow'
 }
 
-/** 行内显示操作进度，保留请求等待、下载和安装阶段的按钮文字。 */
-function isActionBusy(item: SystemUpdateItemStatus): boolean {
-  return (
-    ['downloading', 'installing'].includes(actionState(item)) ||
-    (actionPending.value && (pendingTarget.value === 'all' || pendingTarget.value === item.type))
-  )
-}
-
-/** 沿用升级和重启按钮；新宿主依次准备全部更新，旧宿主保持单类操作。 */
-async function runUpdate(item: SystemUpdateItemStatus) {
-  if (actionPending.value || updateBusy.value) return
-  const target = status.value?.supports_batch_update ? 'all' : item.type
-  if (target === 'all' && batchReady.value) {
-    actionPending.value = true
-    try {
-      // 重启前刷新旧待安装目标，移除额外检查按钮后仍可直接更新到更高版本。
-      await checkStatus()
-    } catch (error) {
-      console.error('[SystemUpdate] 检查最新版本失败', error)
-      toast.error(t('systemUpdate.checkFailed'))
-      return
-    } finally {
-      actionPending.value = false
-    }
-  }
-  if (actionState(item) === 'ready') await confirmInstall(item, target)
-  else await startDownload(item, target)
+/** 已下载完成时确认重启安装，其余阶段启动或重试下载。 */
+async function runUpdate(current: SystemUpdateItemStatus) {
+  if (actionBusy.value) return
+  if (current.state === 'ready') await confirmInstall(current)
+  else await startDownload(current)
 }
 
 /** 映射允许稍后提醒的阶段，其余阶段只支持忽略版本。 */
@@ -276,26 +206,26 @@ function reminderPhase(state: SystemUpdateState): ReminderPhase | null {
 }
 
 /** 手动开始下载后仅移除当前版本的下载前稍后提醒。 */
-function clearAvailableReminder(item: SystemUpdateItemStatus) {
-  const version = itemVersion(item)
-  const bucket = reminders.value[item.type]
+function clearAvailableReminder(current: SystemUpdateItemStatus) {
+  const version = itemVersion(current)
+  const bucket = reminders.value[current.type]
   if (!version || bucket?.available?.version !== version) return
 
   const nextBucket = { ...bucket }
   delete nextBucket.available
-  saveReminders({ ...reminders.value, [item.type]: nextBucket })
+  saveReminders({ ...reminders.value, [current.type]: nextBucket })
 }
 
 /** 将当前阶段的提醒推迟一天，保留其他阶段和版本忽略记录。 */
-function postpone(item: SystemUpdateItemStatus) {
-  const version = itemVersion(item)
-  const phase = reminderPhase(item.state)
+function postpone(current: SystemUpdateItemStatus) {
+  const version = itemVersion(current)
+  const phase = reminderPhase(current.state)
   if (!version || !phase) return
   reminderClock.value = Date.now()
-  const bucket = reminders.value[item.type] || {}
+  const bucket = reminders.value[current.type] || {}
   saveReminders({
     ...reminders.value,
-    [item.type]: {
+    [current.type]: {
       ...bucket,
       [phase]: { version, snoozedUntil: Date.now() + SNOOZE_DURATION },
     },
@@ -303,97 +233,69 @@ function postpone(item: SystemUpdateItemStatus) {
 }
 
 /** 在当前浏览器隐藏该目标版本的所有提示阶段，保留后台更新任务。 */
-function ignoreVersion(item: SystemUpdateItemStatus) {
-  const version = itemVersion(item)
+function ignoreVersion(current: SystemUpdateItemStatus) {
+  const version = itemVersion(current)
   if (!version) return
   saveReminders({
     ...reminders.value,
-    [item.type]: { ...reminders.value[item.type], ignored: { version } },
+    [current.type]: { ...reminders.value[current.type], ignored: { version } },
   })
 }
 
-/** 更新单类状态快照，同时兼容没有明细列表的旧后端响应。 */
-function replaceItem(item: SystemUpdateItemStatus) {
-  if (!status.value?.updates?.length) {
-    status.value = { ...status.value!, state: item.state }
-    return
-  }
+/** 在共享快照中把站点资源条目标记为指定阶段，保留其他字段。 */
+function markItemState(current: SystemUpdateItemStatus, state: SystemUpdateState) {
+  if (!status.value?.updates) return
   status.value = {
     ...status.value,
-    updates: status.value.updates.map(current => (current.type === item.type ? item : current)),
+    updates: status.value.updates.map(entry => (entry.type === current.type ? { ...entry, state } : entry)),
   }
 }
 
-/** 经管理员确认后申请安装，并等待服务恢复以加载新前端。 */
-async function confirmInstall(item: SystemUpdateItemStatus, target: SystemUpdateTarget = item.type) {
-  if (actionPending.value || updateBusy.value) return
+/** 经管理员确认后申请安装站点资源，并等待服务恢复后刷新页面。 */
+async function confirmInstall(current: SystemUpdateItemStatus) {
+  if (actionBusy.value) return
   const confirmed = await createConfirm({
     type: 'warn',
-    title: t(
-      target === 'all' && batchItems.value.length > 1
-        ? 'systemUpdate.restartTitle'
-        : item.type === 'resources'
-          ? 'systemUpdate.resourcesRestartTitle'
-          : 'systemUpdate.applicationRestartTitle',
-    ),
-    content: t(
-      target === 'all' && batchItems.value.length > 1
-        ? 'systemUpdate.installAllDescription'
-        : item.type === 'resources'
-          ? 'systemUpdate.resourcesRestartDescription'
-          : 'systemUpdate.applicationRestartDescription',
-    ),
+    title: t('systemUpdate.resourcesRestartTitle'),
+    content: t('systemUpdate.resourcesRestartDescription'),
   })
   if (!confirmed) return
 
   actionPending.value = true
-  pendingTarget.value = target
   startSystemRestart()
   try {
-    await api.post<null>('system/update/install', { target })
-    for (const current of target === 'all' ? batchItems.value : [item]) replaceItem({ ...current, state: 'installing' })
+    await api.post<null>('system/update/install', { target: current.type })
+    markItemState(current, 'installing')
     pollServiceRecovery()
   } catch (error) {
     console.error('[SystemUpdate] 启动安装失败', error)
     finishSystemRestart()
     actionPending.value = false
-    pendingTarget.value = null
     toast.error(t('systemUpdate.installFailed'))
   }
 }
 
-/** 头像菜单与卡片复用同一升级流程，任何入口都等待全部已发现更新就绪。 */
-async function handleMenuUpdate(event: Event) {
-  if (actionPending.value || updateBusy.value) return
-  const target = (event as CustomEvent<{ target?: SystemUpdateType }>).detail?.target
-  const item = updateItems.value.find(current => current.type === target)
-  if (!item || !['available', 'ready'].includes(item.state)) return
-  if (actionState(item) === 'ready') {
-    await runUpdate(item)
+/** 头像菜单与卡片复用同一更新流程；下载前额外确认一次。 */
+async function handleMenuUpdate() {
+  const current = item.value
+  if (actionBusy.value || !current || !['available', 'ready'].includes(current.state)) return
+  if (current.state === 'ready') {
+    await runUpdate(current)
     return
   }
   const confirmed = await createConfirm({
     type: 'warn',
-    title: t(
-      item.type === 'resources' ? 'systemUpdate.resourcesDownloadTitle' : 'systemUpdate.applicationDownloadTitle',
-    ),
-    content: t(
-      status.value?.supports_batch_update && batchItems.value.length > 1
-        ? 'systemUpdate.downloadAllDescription'
-        : item.type === 'resources'
-          ? 'systemUpdate.resourcesDownloadDescription'
-          : 'systemUpdate.applicationDownloadDescription',
-    ),
+    title: t('systemUpdate.resourcesDownloadTitle'),
+    content: t('systemUpdate.resourcesDownloadDescription'),
   })
-  if (confirmed) await runUpdate(item)
+  if (confirmed) await runUpdate(current)
 }
 
-/** 服务重启后强制刷新，确保浏览器加载与新后端配套的前端资源。 */
+/** 服务重启后强制刷新，确保页面读取应用新站点资源后的状态。 */
 function pollServiceRecovery(attempt = 0) {
   if (attempt >= 90) {
     finishSystemRestart()
     actionPending.value = false
-    pendingTarget.value = null
     toast.error(t('app.restartTimeout'))
     return
   }
@@ -414,40 +316,28 @@ function pollServiceRecovery(attempt = 0) {
 }
 
 /** 失败阶段优先展示操作结果，允许重试不代表仍处于发现更新阶段。 */
-function titleFor(item: SystemUpdateItemStatus): string {
-  if (item.state === 'failed') return t('systemUpdate.failedTitle')
-  if (item.type === 'resources')
-    return item.state === 'ready' ? t('systemUpdate.resourcesReadyTitle') : t('systemUpdate.resourcesAvailableTitle')
-  return item.state === 'ready' ? t('systemUpdate.applicationReadyTitle') : t('systemUpdate.applicationAvailableTitle')
+function titleFor(current: SystemUpdateItemStatus): string {
+  if (current.state === 'failed') return t('systemUpdate.failedTitle')
+  return current.state === 'ready' ? t('systemUpdate.resourcesReadyTitle') : t('systemUpdate.resourcesAvailableTitle')
 }
 
-/** 说明当前更新类型在下载前或安装前的操作效果。 */
-function descriptionFor(item: SystemUpdateItemStatus): string {
-  if (item.type === 'resources')
-    return item.state === 'ready'
-      ? t('systemUpdate.resourcesReadyDescription')
-      : t('systemUpdate.resourcesAvailableDescription')
-  return item.state === 'ready'
-    ? t('systemUpdate.applicationReadyDescription')
-    : t('systemUpdate.applicationAvailableDescription')
+/** 说明站点资源更新在下载前或安装前的操作效果。 */
+function descriptionFor(current: SystemUpdateItemStatus): string {
+  return current.state === 'ready'
+    ? t('systemUpdate.resourcesReadyDescription')
+    : t('systemUpdate.resourcesAvailableDescription')
 }
 
-/** 分别展示主程序、配套前端及认证和索引资源的目标版本。 */
-function versionLines(item: SystemUpdateItemStatus): string[] {
-  if (item.type === 'application') {
-    return item.version
-      ? [
-          `${item.current_version || ''} → ${item.version}`,
-          ...(item.frontend_version ? [`${t('systemUpdate.frontendLabel')}: ${item.frontend_version}`] : []),
-        ]
-      : []
-  }
+/** 分别展示认证和索引资源的目标版本。 */
+function versionLines(current: SystemUpdateItemStatus): string[] {
   const lines: string[] = []
-  if (item.auth_version)
-    lines.push(`${t('systemUpdate.authResourceLabel')}: ${item.current_auth_version || ''} → ${item.auth_version}`)
-  if (item.indexer_version)
+  if (current.auth_version)
     lines.push(
-      `${t('systemUpdate.indexerResourceLabel')}: ${item.current_indexer_version || ''} → ${item.indexer_version}`,
+      `${t('systemUpdate.authResourceLabel')}: ${current.current_auth_version || ''} → ${current.auth_version}`,
+    )
+  if (current.indexer_version)
+    lines.push(
+      `${t('systemUpdate.indexerResourceLabel')}: ${current.current_indexer_version || ''} → ${current.indexer_version}`,
     )
   return lines
 }
@@ -465,7 +355,7 @@ watch(
 )
 
 watch(
-  () => updateItems.value.map(item => `${item.type}:${itemVersion(item)}`).join(','),
+  () => (item.value ? itemVersion(item.value) : ''),
   () => {
     reminderClock.value = Date.now()
     scheduleReminderExpiry()
@@ -485,84 +375,78 @@ window.addEventListener(SYSTEM_UPDATE_MENU_EVENT, handleMenuUpdate)
 <template>
   <Transition name="system-update-prompt">
     <VCard
-      v-if="visible"
+      v-if="visible && visibleItem"
       class="system-update-prompt"
       :class="{ 'system-update-prompt--avoid-agent': props.avoidAgentAssistant }"
       :style="promptStyle"
     >
-      <div v-for="(item, index) in visibleItems" :key="item.type" class="system-update-prompt__section">
-        <div class="system-update-prompt__accent" :class="`system-update-prompt__accent--${item.type}`" />
+      <div class="system-update-prompt__section">
+        <div class="system-update-prompt__accent" />
         <VCardItem>
           <template #prepend>
-            <VAvatar :color="item.type === 'resources' ? 'info' : 'primary'" variant="tonal" size="38">
-              <VIcon :icon="item.type === 'resources' ? 'mdi-database-cog-outline' : 'mdi-update'" size="22" />
+            <VAvatar color="info" variant="tonal" size="38">
+              <VIcon icon="mdi-database-cog-outline" size="22" />
             </VAvatar>
           </template>
           <div class="system-update-prompt__heading">
-            <VCardTitle class="system-update-prompt__title">{{ titleFor(item) }}</VCardTitle>
-            <span class="system-update-prompt__badge">{{ item.type === 'resources' ? 'RESOURCE' : 'SYSTEM' }}</span>
+            <VCardTitle class="system-update-prompt__title">{{ titleFor(visibleItem) }}</VCardTitle>
+            <span class="system-update-prompt__badge">RESOURCE</span>
           </div>
-          <div v-if="versionLines(item).length" class="system-update-prompt__versions">
-            <span v-for="line in versionLines(item)" :key="line">{{ line }}</span>
+          <div v-if="versionLines(visibleItem).length" class="system-update-prompt__versions">
+            <span v-for="line in versionLines(visibleItem)" :key="line">{{ line }}</span>
           </div>
         </VCardItem>
 
-        <VCardText v-if="item.state === 'available'" class="pt-1">{{ descriptionFor(item) }}</VCardText>
+        <VCardText v-if="visibleItem.state === 'available'" class="pt-1">{{ descriptionFor(visibleItem) }}</VCardText>
 
-        <VCardText v-else-if="item.state === 'downloading'" class="pt-1">
+        <VCardText v-else-if="visibleItem.state === 'downloading'" class="pt-1">
           <div class="d-flex justify-space-between text-body-2 mb-2">
             <span>{{ t('systemUpdate.downloading') }}</span>
-            <span>{{ item.progress }}%</span>
+            <span>{{ visibleItem.progress }}%</span>
           </div>
-          <VProgressLinear
-            :model-value="item.progress"
-            :color="item.type === 'resources' ? 'info' : 'primary'"
-            height="6"
-            rounded
-          />
+          <VProgressLinear :model-value="visibleItem.progress" color="info" height="6" rounded />
           <div class="text-caption text-medium-emphasis mt-2">
-            {{ formatBytes(item.downloaded_bytes) }} / {{ formatBytes(item.total_bytes) }}
+            {{ formatBytes(visibleItem.downloaded_bytes) }} / {{ formatBytes(visibleItem.total_bytes) }}
           </div>
         </VCardText>
 
-        <VCardText v-else-if="item.state === 'ready'" class="pt-1">{{ descriptionFor(item) }}</VCardText>
+        <VCardText v-else-if="visibleItem.state === 'ready'" class="pt-1">{{ descriptionFor(visibleItem) }}</VCardText>
 
-        <VCardText v-else-if="item.state === 'installing'" class="pt-1 d-flex align-center ga-3">
+        <VCardText v-else-if="visibleItem.state === 'installing'" class="pt-1 d-flex align-center ga-3">
           <VProgressCircular indeterminate color="primary" size="22" width="2" />
           <span>{{ t('systemUpdate.installing') }}</span>
         </VCardText>
 
-        <VCardText v-else-if="item.state === 'failed'" class="pt-1 text-error">{{
-          item.error || t('systemUpdate.downloadFailed')
+        <VCardText v-else-if="visibleItem.state === 'failed'" class="pt-1 text-error">{{
+          visibleItem.error || t('systemUpdate.downloadFailed')
         }}</VCardText>
 
         <VCardActions class="px-4 pb-4 pt-0">
           <VBtn
-            v-if="itemVersion(item)"
+            v-if="itemVersion(visibleItem)"
             class="system-update-prompt__ignore"
             variant="text"
-            @click="ignoreVersion(item)"
+            @click="ignoreVersion(visibleItem)"
           >
             {{ t('systemUpdate.ignoreVersion') }}
           </VBtn>
           <div class="system-update-prompt__commands">
-            <VBtn v-if="['available', 'ready'].includes(item.state)" variant="text" @click="postpone(item)">
-              {{ t(item.state === 'ready' ? 'systemUpdate.restartLater' : 'systemUpdate.later') }}
+            <VBtn
+              v-if="['available', 'ready'].includes(visibleItem.state)"
+              variant="text"
+              @click="postpone(visibleItem)"
+            >
+              {{ t(visibleItem.state === 'ready' ? 'systemUpdate.restartLater' : 'systemUpdate.later') }}
             </VBtn>
             <VBtn
-              v-if="
-                status?.supports_batch_update
-                  ? index === visibleItems.length - 1
-                  : ['available', 'ready', 'failed'].includes(item.state)
-              "
               class="system-update-prompt__primary"
               color="primary"
-              :disabled="actionPending || updateBusy"
-              :aria-busy="isActionBusy(item)"
-              @click="runUpdate(item)"
+              :disabled="actionBusy"
+              :aria-busy="actionBusy"
+              @click="runUpdate(visibleItem)"
             >
               <VProgressCircular
-                v-if="isActionBusy(item)"
+                v-if="actionBusy"
                 class="mr-2"
                 color="currentColor"
                 indeterminate
@@ -573,19 +457,18 @@ window.addEventListener(SYSTEM_UPDATE_MENU_EVENT, handleMenuUpdate)
               <VIcon
                 v-else
                 :icon="
-                  actionState(item) === 'ready'
+                  visibleItem.state === 'ready'
                     ? 'mdi-restart'
-                    : actionState(item) === 'failed'
+                    : visibleItem.state === 'failed'
                       ? 'mdi-refresh'
                       : 'mdi-download'
                 "
                 start
               />
-              {{ t(actionLabel(item)) }}
+              {{ t(actionLabel(visibleItem.state)) }}
             </VBtn>
           </div>
         </VCardActions>
-        <VDivider v-if="index < visibleItems.length - 1" />
       </div>
     </VCard>
   </Transition>
@@ -638,16 +521,6 @@ window.addEventListener(SYSTEM_UPDATE_MENU_EVENT, handleMenuUpdate)
     transparent
   );
   opacity: 0.9;
-}
-
-.system-update-prompt__accent--resources {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(var(--v-theme-primary), 0.42) 32%,
-    rgba(var(--v-theme-primary), 0.9) 50%,
-    transparent
-  );
 }
 
 .system-update-prompt__heading {

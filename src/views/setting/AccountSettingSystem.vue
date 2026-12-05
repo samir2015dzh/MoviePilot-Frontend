@@ -113,8 +113,6 @@ const systemSettingsDefaults = {
     DB_WAL_ENABLE: false,
     AUTO_UPDATE_RESOURCE: true,
     AI_AGENT_KNOWLEDGE_ENABLE: true,
-    MOVIEPILOT_AUTO_UPDATE: false,
-    MOVIEPILOT_UPDATE_DEV: false,
     DATA_CLEANUP_ENABLE: false,
     DATA_CLEANUP_MESSAGE_DAYS: 90,
     DATA_CLEANUP_DOWNLOAD_HISTORY_DAYS: 180,
@@ -2409,22 +2407,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     v-model="SystemSettings.Advanced.DB_WAL_ENABLE"
                     :label="t('setting.system.dbWalEnable')"
                     :hint="t('setting.system.dbWalEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.MOVIEPILOT_AUTO_UPDATE"
-                    :label="t('setting.system.moviePilotAutoUpdate')"
-                    :hint="t('setting.system.moviePilotAutoUpdateHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.MOVIEPILOT_UPDATE_DEV"
-                    :label="t('setting.system.moviePilotDevUpdate')"
-                    :hint="t('setting.system.moviePilotDevUpdateHint')"
                     persistent-hint
                   />
                 </VCol>
