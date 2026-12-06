@@ -23,8 +23,6 @@ const { accentRgb, imageRef, updateAccentColor } = useCardAccentColor()
 // 下载器内置类型回退展示名。
 const DOWNLOADER_TYPE_LABELS: Record<string, string> = {
   qbittorrent: 'qBittorrent',
-  transmission: 'Transmission',
-  rtorrent: 'rTorrent',
 }
 
 // 定义输入
@@ -112,10 +110,6 @@ const getIcon = computed(() => {
   switch (props.downloader.type) {
     case 'qbittorrent':
       return getLogoUrl('qbittorrent')
-    case 'transmission':
-      return getLogoUrl('transmission')
-    case 'rtorrent':
-      return getLogoUrl('rtorrent')
     default:
       return getLogoUrl('downloader')
   }

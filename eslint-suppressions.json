@@ -9,29 +9,6 @@
       "count": 1
     }
   },
-  "src/@core/libs/apex-chart/apexCharConfig.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "src/@core/utils/formatters.ts": {
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
-  "src/@core/utils/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/@core/utils/navigator.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/@validators/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -165,11 +142,6 @@
       "count": 1
     }
   },
-  "src/composables/useCacheManager.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/composables/useCardAccentColor.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -202,11 +174,6 @@
     }
   },
   "src/composables/useSharedDialog.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/composables/useStateRestore.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
     }
@@ -249,20 +216,6 @@
       "count": 1
     }
   },
-  "src/service-worker.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "no-useless-assignment": {
-      "count": 1
-    },
-    "sonarjs/no-ignored-exceptions": {
-      "count": 1
-    }
-  },
   "src/stores/global.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -280,14 +233,6 @@
   },
   "src/utils/backgroundManager.ts": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "src/utils/badge.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    },
-    "sonarjs/no-ignored-exceptions": {
       "count": 2
     }
   },

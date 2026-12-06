@@ -28,7 +28,6 @@ export const PERMISSION_FEATURE = {
   SEARCH_RESOURCE: 'search.resource',
   SUBSCRIBE_MOVIE: 'subscribe.movie',
   SUBSCRIBE_TV: 'subscribe.tv',
-  SUBSCRIBE_CALENDAR: 'subscribe.calendar',
   MANAGE_DOWNLOADING: 'manage.downloading',
   MANAGE_HISTORY: 'manage.history',
   MANAGE_FILEMANAGER: 'manage.filemanager',
@@ -59,14 +58,6 @@ export const USER_PERMISSION_FEATURES: UserPermissionFeatureOption[] = [
     descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.tvSubscribe',
     icon: 'mdi-television',
     path: '/subscribe/tv',
-  },
-  {
-    key: PERMISSION_FEATURE.SUBSCRIBE_CALENDAR,
-    permission: 'subscribe',
-    titleKey: 'dialog.userAddEdit.permissions.features.calendar',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.calendar',
-    icon: 'mdi-calendar',
-    path: '/calendar',
   },
   {
     key: PERMISSION_FEATURE.MANAGE_DOWNLOADING,

@@ -207,7 +207,7 @@ describe('DownloadingListView loading and ownership', () => {
 
   it('lets a superuser see every task', async () => {
     await renderList(
-      { name: 'transmission' },
+      { name: 'qb-backup' },
       {
         response: [
           downloading('own', 'Own task'),
@@ -217,8 +217,8 @@ describe('DownloadingListView loading and ownership', () => {
       },
     )
 
-    expect(await screen.findByText(/Own task\|transmission\|qbittorrent/)).toBeInTheDocument()
-    expect(screen.getByText(/Other task\|transmission\|qbittorrent/)).toBeInTheDocument()
+    expect(await screen.findByText(/Own task\|qb-backup\|qbittorrent/)).toBeInTheDocument()
+    expect(screen.getByText(/Other task\|qb-backup\|qbittorrent/)).toBeInTheDocument()
   })
 
   it('replaces the loading state with the successful empty state', async () => {

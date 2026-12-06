@@ -40,8 +40,8 @@ describe('storage API adapters', () => {
 
   it('saves only instance metadata and preserves returned ordering and identities', async () => {
     const metadata = [
-      { id: 'storage-second', type: 'smb', name: '家庭' },
-      { id: 'storage-first', type: 'smb', name: '工作' },
+      { id: 'storage-second', type: 'nas', name: '家庭' },
+      { id: 'storage-first', type: 'nas', name: '工作' },
     ]
     mocks.apiPost.mockResolvedValue(metadata)
     const withCredentials = metadata.map(item => ({ ...item, config: { password: crypto.randomUUID() }, extra: true }))

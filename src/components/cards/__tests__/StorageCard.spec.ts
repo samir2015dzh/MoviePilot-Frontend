@@ -15,7 +15,7 @@ vi.mock('@/composables/useCardAccentColor', () => ({
   useCardAccentColor: () => ({ accentRgb: ref('255, 180, 0'), imageRef: ref(), updateAccentColor: vi.fn() }),
 }))
 
-const storage = { id: 'storage-second', type: 'smb', name: '工作', config: { host: 'shared' } }
+const storage = { id: 'storage-second', type: 'nas', name: '工作', config: { host: 'shared' } }
 
 /** 隔离图片加载与传送门，保留真实卡片、关闭按钮、名称输入和按钮。 */
 async function openCard() {
@@ -44,15 +44,7 @@ describe('StorageCard', () => {
     expect(container.querySelector('[data-draggable="true"]')).toHaveClass('v-card')
     await waitFor(() => expect(manageStorage).toHaveBeenCalledWith('storage-second', 'usage'))
     await fireEvent.click(screen.getByText('工作'))
-    expect(openSharedDialog).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        storage: 'storage-second',
-        conf: storage.config,
-      },
-      expect.anything(),
-      expect.anything(),
-    )
+    expect(openSharedDialog).toHaveBeenCalledWith(expect.anything(), { storage }, expect.anything(), expect.anything())
   })
 
   it('edits only the displayed name and leaves the stable identity and caller untouched', async () => {
@@ -61,7 +53,7 @@ describe('StorageCard', () => {
     await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), '  新名称  ')
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(emitted().rename).toEqual([['新名称']])
-    expect(storage).toMatchObject({ id: 'storage-second', name: '工作', type: 'smb' })
+    expect(storage).toMatchObject({ id: 'storage-second', name: '工作', type: 'nas' })
     expect(openSharedDialog).not.toHaveBeenCalled()
   })
 

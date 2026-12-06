@@ -2,21 +2,6 @@ import copy from 'copy-to-clipboard'
 
 export { base64UrlToUint8Array, bufferToBase64Url } from './base64'
 
-// 请求和获取剪贴板内容
-export async function getClipboardContent() {
-  if (navigator.clipboard && window.isSecureContext) {
-    return await navigator.clipboard.readText()
-  } else {
-    const input = document.createElement('textarea')
-    document.body.appendChild(input)
-    input.select()
-    document.execCommand('paste')
-    const content = input.value
-    document.body.removeChild(input)
-    return content
-  }
-}
-
 // 将内容复制到剪贴板
 export async function copyToClipboard(content: string) {
   const success = copy(content)
@@ -29,7 +14,7 @@ export const isPWA = async (): Promise<boolean> => {
     const registrations = await navigator.serviceWorker.getRegistrations()
     return registrations.length > 0
   }
-  return (window.navigator as any).standalone === true
+  return (window.navigator as Navigator & { standalone?: boolean }).standalone === true
 }
 
 /** PWA 显示环境决定窗口安全区，不能与响应式视口或导航模式混为一谈。 */
@@ -43,7 +28,7 @@ export const getPWADisplayEnvironment = (): PWADisplayEnvironment => {
     window.matchMedia('(display-mode: standalone)').matches ||
     window.matchMedia('(display-mode: fullscreen)').matches ||
     window.matchMedia('(display-mode: minimal-ui)').matches ||
-    (window.navigator as any).standalone ||
+    (window.navigator as Navigator & { standalone?: boolean }).standalone ||
     document.referrer.includes('android-app://')
   ) {
     return 'standalone'
@@ -111,11 +96,5 @@ export const isMobileDevice = (): boolean => {
 // 检测是否为iOS设备
 export const isIOSDevice = (): boolean => {
   const userAgent = navigator.userAgent.toLowerCase()
-  return /iphone|ipad|ipod/.test(userAgent) && !(window as any).MSStream
-}
-
-// 检测是否为Android设备
-export const isAndroidDevice = (): boolean => {
-  const userAgent = navigator.userAgent.toLowerCase()
-  return /android/.test(userAgent)
+  return /iphone|ipad|ipod/.test(userAgent) && !(window as Window & { MSStream?: unknown }).MSStream
 }

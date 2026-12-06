@@ -551,13 +551,13 @@ describe('TransferHistoryView', () => {
 
   it.each([true, false])('历史按首类型和精确 ID 展示账号名称，桌面模式=%s', async desktop => {
     mocks.desktop = desktop
-    const item = createHistory(42, '账号历史', { src_storage: 'smb', dest_storage: 'storage-second' })
+    const item = createHistory(42, '账号历史', { src_storage: 'nas', dest_storage: 'storage-second' })
     mocks.apiGet.mockImplementation((path: string) =>
       Promise.resolve(
         path === 'storage/options'
           ? [
-              { id: 'storage-first', type: 'smb', name: '工作' },
-              { id: 'storage-second', type: 'smb', name: '家庭' },
+              { id: 'storage-first', type: 'nas', name: '工作' },
+              { id: 'storage-second', type: 'nas', name: '家庭' },
             ]
           : historyResponse([item]),
       ),
@@ -571,7 +571,7 @@ describe('TransferHistoryView', () => {
         '家庭',
       ]),
     )
-    expect(item.src_storage).toBe('smb')
+    expect(item.src_storage).toBe('nas')
     expect(item.dest_storage).toBe('storage-second')
   })
 
@@ -1343,7 +1343,7 @@ describe('TransferHistoryView', () => {
     const item = createHistory(1, '失败记录', {
       src: '/downloads/很长的目录/文件.mkv',
       dest: '/library/文件.mkv',
-      src_storage: 'smb',
+      src_storage: 'nas',
       dest_storage: 'local',
       status: false,
       errmsg: '目标不可写',
@@ -1365,7 +1365,8 @@ describe('TransferHistoryView', () => {
         ...container.querySelectorAll('.transfer-history-desktop-record__path-text .transfer-history-path-filename'),
       ].map(filename => filename.textContent),
     ).toEqual(['文件.mkv', '文件.mkv'])
-    expect(screen.getByText('SMB')).toBeInTheDocument()
+    // 未配置的存储类型没有内置名称，原样显示类型标识。
+    expect(screen.getByText('nas')).toBeInTheDocument()
     expect(screen.getByText('本地')).toBeInTheDocument()
     await fireEvent.click(screen.getAllByRole('button', { name: '失败' }).at(-1)!)
     expect(getDialogCall().component.__name || getDialogCall().component.name).toContain('TransferRecoveryDialog')

@@ -1,5 +1,4 @@
 import api from '@/api'
-import type { ApiResponse } from '@/api/types'
 import { ApiRequestError, isApiResponse } from './client'
 import type {
   ClassificationEvaluation,
@@ -132,11 +131,5 @@ export function getClassificationRevisionConflict(error: unknown): Classificatio
 export function getClassificationValidationFailure(error: unknown): ClassificationValidationResult | null {
   return getStructuredErrorData(error, 422, isValidationResult)
 }
-
-/** 分类接口的 409 标准错误 envelope。 */
-export type ClassificationRevisionConflictEnvelope = ApiResponse<ClassificationRevisionConflict>
-
-/** 分类接口的 422 标准错误 envelope。 */
-export type ClassificationValidationFailureEnvelope = ApiResponse<ClassificationValidationResult>
 
 export type * from './mediaClassificationTypes'

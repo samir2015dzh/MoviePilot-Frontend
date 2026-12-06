@@ -33,11 +33,11 @@ describe('buildDownloadDirectoryOptions', () => {
   it('falls back to the bare path when the directory has no alias', () => {
     expect(
       buildDownloadDirectoryOptions([
-        directory({ name: '', save_path: 'rclone:/media' }),
+        directory({ name: '', save_path: 'remote:/media' }),
         directory({ name: undefined, save_path: '/plain' }),
       ]),
     ).toEqual([
-      { title: 'rclone:/media', value: 'rclone:/media' },
+      { title: 'remote:/media', value: 'remote:/media' },
       { title: '/plain', value: '/plain' },
     ])
   })
@@ -60,11 +60,11 @@ describe('buildDownloadDirectoryOptions', () => {
     expect(
       buildDownloadDirectoryOptions([
         directory({ name: '影视', save_path: '/a' }),
-        directory({ name: '影视', save_path: 'rclone:/b' }),
+        directory({ name: '影视', save_path: 'remote:/b' }),
       ]),
     ).toEqual([
       { title: '影视 (/a)', value: '/a' },
-      { title: '影视 (rclone:/b)', value: 'rclone:/b' },
+      { title: '影视 (remote:/b)', value: 'remote:/b' },
     ])
   })
 
@@ -96,7 +96,7 @@ describe('buildDownloadDirectoryOptions', () => {
   it('reads download_path when asked to', () => {
     expect(
       buildDownloadDirectoryOptions(
-        [directory({ name: '订阅目录', download_path: '/subs', save_path: 'rclone:/subs' })],
+        [directory({ name: '订阅目录', download_path: '/subs', save_path: 'remote:/subs' })],
         'download_path',
       ),
     ).toEqual([{ title: '订阅目录 (/subs)', value: '/subs' }])

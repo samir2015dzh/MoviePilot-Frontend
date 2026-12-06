@@ -9,7 +9,7 @@ export interface ManageRequest {
 }
 
 /**
- * 调用统一管理端点（通知渠道 / 网盘存储）
+ * 调用统一管理端点（通知渠道 / 存储）
  *
  * 端点层不定义任何目标特定的名称与参数，
  * 目标标识、管理动作与表单参数原样透传给后端模块
@@ -32,7 +32,7 @@ export function manageNotificationChannel<T = Record<string, unknown>>(
   return manageTarget<T>('notification/manage', { target: channel, action, params }, config)
 }
 
-/** 对指定网盘存储执行管理动作，返回响应中的业务数据。 */
+/** 对指定存储执行管理动作（容量、支持的整理方式、配置保存等），返回响应中的业务数据。 */
 export function manageStorage<T = Record<string, unknown>>(
   storage: string,
   action: string,

@@ -20,8 +20,8 @@ vi.mock('@/api/manage', () => ({
 vi.mock('@/api/storage', () => ({
   listStorageCatalogOptions: async () => [
     { type: 'local', remote: false },
-    { type: 'smb', remote: true },
-    { type: 'alist', remote: true },
+    { type: 'nas', remote: true },
+    { type: 'share', remote: true },
     { type: 'custom1', remote: true },
   ],
 }))
@@ -37,8 +37,8 @@ const categories: ClassificationCategory[] = [
 
 const storages: StorageConf[] = [
   { name: '本地', type: 'local', config: {} },
-  { name: 'SMB', type: 'smb', config: {} },
-  { name: 'Alist', type: 'alist', config: {} },
+  { name: 'NAS', type: 'nas', config: {} },
+  { name: 'Share', type: 'share', config: {} },
   { name: '自定义远端', type: 'custom1', config: {} },
 ]
 
@@ -80,16 +80,16 @@ async function renderExpandedDirectory(
 describe('DirectoryCard download storage', () => {
   it('displays a legacy type as the first instance without rewriting it and selects another exact account', async () => {
     const availableStorages = [
-      { id: 'storage-first', type: 'smb', name: '工作' },
-      { id: 'storage-second', type: 'smb', name: '家庭' },
+      { id: 'storage-first', type: 'nas', name: '工作' },
+      { id: 'storage-second', type: 'nas', name: '家庭' },
     ]
     const user = userEvent.setup()
     const directory = await renderExpandedDirectory(
-      { storage: 'smb', download_path: '/same/' },
+      { storage: 'nas', download_path: '/same/' },
       categories,
       availableStorages,
     )
-    expect(directory.storage).toBe('smb')
+    expect(directory.storage).toBe('nas')
     expect(screen.getByRole('textbox', { name: '资源存储' }).closest('.v-autocomplete')).toHaveTextContent('工作')
     await user.click(screen.getByRole('textbox', { name: '资源存储' }))
     await user.click(await screen.findByRole('option', { name: '家庭' }))
@@ -100,8 +100,8 @@ describe('DirectoryCard download storage', () => {
   it('intersects capabilities for frozen account IDs, removes cross-account links and ignores late results', async () => {
     const user = userEvent.setup()
     const availableStorages = [
-      { id: 'storage-first', type: 'smb', name: '工作' },
-      { id: 'storage-second', type: 'smb', name: '家庭' },
+      { id: 'storage-first', type: 'nas', name: '工作' },
+      { id: 'storage-second', type: 'nas', name: '家庭' },
     ]
     const abilities = { copy: '复制', move: '移动', link: '硬链接', softlink: '软链接', reflink: '写时复制' }
     let finishOld!: (value: { transtype: Record<string, string> }) => void
@@ -112,7 +112,7 @@ describe('DirectoryCard download storage', () => {
       }),
     )
     const directory = await renderExpandedDirectory(
-      { storage: 'smb', library_storage: 'smb', monitor_type: 'manual', transfer_type: 'link' },
+      { storage: 'nas', library_storage: 'nas', monitor_type: 'manual', transfer_type: 'link' },
       categories,
       availableStorages,
     )
@@ -142,8 +142,8 @@ describe('DirectoryCard download storage', () => {
     for (const storage of storages) {
       expect(await screen.findByRole('option', { name: storage.name })).toBeInTheDocument()
     }
-    await user.click(screen.getByRole('option', { name: 'SMB' }))
-    expect(screen.getByRole('textbox', { name: '资源存储' })).toHaveValue('SMB')
+    await user.click(screen.getByRole('option', { name: 'NAS' }))
+    expect(screen.getByRole('textbox', { name: '资源存储' })).toHaveValue('NAS')
   })
 
   it('preserves the remote storage and path when switching to downloader monitoring', async () => {
@@ -188,16 +188,16 @@ describe('DirectoryCard download storage', () => {
     )
 
     await user.click(screen.getByRole('textbox', { name: '资源存储' }))
-    await user.click(await screen.findByRole('option', { name: 'SMB' }))
-    await waitFor(() => expect(directory.storage).toBe('smb'))
-    expect(manageStorage).toHaveBeenCalledWith('smb', 'support_transtype')
+    await user.click(await screen.findByRole('option', { name: 'NAS' }))
+    await waitFor(() => expect(directory.storage).toBe('nas'))
+    expect(manageStorage).toHaveBeenCalledWith('nas', 'support_transtype')
 
     await user.click(screen.getByRole('textbox', { name: '资源目录' }))
     await user.click(await screen.findByText('远端下载'))
 
     await waitFor(() => expect(directory.download_path).toBe('/downloads/'))
-    expect(requests).toEqual(expect.arrayContaining([expect.objectContaining({ storage: 'smb', path: '/' })]))
-    expect(requests.every(item => item.storage === 'smb')).toBe(true)
+    expect(requests).toEqual(expect.arrayContaining([expect.objectContaining({ storage: 'nas', path: '/' })]))
+    expect(requests.every(item => item.storage === 'nas')).toBe(true)
     expect(screen.queryByText('video.mkv')).not.toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: '资源目录' })).toHaveValue('/downloads/')
   })

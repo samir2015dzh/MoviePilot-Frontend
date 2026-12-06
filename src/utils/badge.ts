@@ -33,61 +33,6 @@ export function emitUnreadMessageEvent(count: number) {
   window.dispatchEvent(event)
 }
 
-// 监听全局未读消息事件
-export function onUnreadMessage(callback: (count: number) => void) {
-  const handler = (event: Event) => {
-    const unreadEvent = event as UnreadMessageEvent
-    callback(unreadEvent.detail.count)
-  }
-  window.addEventListener('unreadMessage', handler)
-  return () => window.removeEventListener('unreadMessage', handler)
-}
-
-// 等待Service Worker准备就绪
-export async function waitForServiceWorker(): Promise<ServiceWorker | null> {
-  if (!('serviceWorker' in navigator)) {
-    return null
-  }
-
-  // 如果已经有激活的Service Worker，直接返回
-  if (navigator.serviceWorker.controller) {
-    return navigator.serviceWorker.controller
-  }
-
-  // 等待Service Worker注册和激活，最多等待10秒
-  return new Promise(resolve => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-    let resolved = false
-
-    const resolveOnce = (sw: ServiceWorker | null) => {
-      if (resolved) return
-      resolved = true
-      if (timeoutId) clearTimeout(timeoutId)
-      resolve(sw)
-    }
-
-    const checkServiceWorker = () => {
-      if (navigator.serviceWorker.controller) {
-        resolveOnce(navigator.serviceWorker.controller)
-      } else {
-        setTimeout(checkServiceWorker, 200)
-      }
-    }
-
-    // 监听Service Worker变化
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      resolveOnce(navigator.serviceWorker.controller)
-    })
-
-    // 设置超时，10秒后返回null
-    timeoutId = setTimeout(() => {
-      resolveOnce(null)
-    }, 10000)
-
-    checkServiceWorker()
-  })
-}
-
 // 应用启动时检查未读消息数量
 export async function checkUnreadOnStartup(): Promise<number> {
   try {
@@ -100,6 +45,7 @@ export async function checkUnreadOnStartup(): Promise<number> {
     const unreadCount = await getUnreadCount()
     return unreadCount
   } catch (error) {
+    console.warn('Failed to check unread count on startup:', error)
     return 0
   }
 }
@@ -111,7 +57,7 @@ export async function checkAndEmitUnreadMessages() {
     // 启动时同步 0 值，避免组件复用上一轮角标状态。
     emitUnreadMessageEvent(count)
   } catch (error) {
-    // 静默处理错误
+    console.warn('Failed to emit unread messages:', error)
   }
 }
 
@@ -156,45 +102,6 @@ export async function clearAppBadge(): Promise<boolean> {
   }
 }
 
-// 更新桌面图标徽章数量
-export async function updateAppBadge(count: number): Promise<boolean> {
-  const normalizedCount = normalizeUnreadMessageCount(count)
-
-  try {
-    // 如果浏览器支持原生Badge API，直接调用
-    if ('setAppBadge' in navigator) {
-      if (normalizedCount > 0) {
-        await navigator.setAppBadge(normalizedCount)
-      } else {
-        await navigator.clearAppBadge()
-      }
-    }
-
-    // 向service worker发送更新徽章消息
-    if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
-      const messageChannel = new MessageChannel()
-
-      return new Promise(resolve => {
-        messageChannel.port1.onmessage = event => {
-          const success = Boolean(event.data.success)
-          if (success) emitUnreadMessageEvent(normalizedCount)
-          resolve(success)
-        }
-
-        navigator.serviceWorker.controller?.postMessage({ type: 'UPDATE_BADGE', count: normalizedCount }, [
-          messageChannel.port2,
-        ])
-      })
-    }
-
-    emitUnreadMessageEvent(normalizedCount)
-    return true
-  } catch (error) {
-    console.error('Failed to update app badge:', error)
-    return false
-  }
-}
-
 // 获取Service Worker中的未读消息数量
 export async function getUnreadCount(): Promise<number> {
   try {
@@ -215,11 +122,6 @@ export async function getUnreadCount(): Promise<number> {
     console.error('Failed to get unread count:', error)
     return 0
   }
-}
-
-// 检查浏览器是否支持Badge API
-export function supportsBadgeAPI(): boolean {
-  return 'setAppBadge' in navigator && 'clearAppBadge' in navigator
 }
 
 if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
