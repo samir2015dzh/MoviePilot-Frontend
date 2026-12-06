@@ -1,8 +1,7 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { useToast } from 'vue-toastification'
 import api from '@/api'
-import type { MediaDataSource, MusicEntityType, TorrentCacheData, TorrentCacheItem } from '@/api/types'
+import type { MediaDataSource, TorrentCacheData, TorrentCacheItem } from '@/api/types'
 import { useI18n } from 'vue-i18n'
 import { formatFileSize, formatDateDifference } from '@core/utils/formatters'
 import { useConfirm } from '@/composables/useConfirm'
@@ -14,35 +13,6 @@ import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import RecognitionCachePanel from '@/components/cache/RecognitionCachePanel.vue'
 
 const CacheReidentifyDialog = defineAsyncComponent(() => import('@/components/dialog/CacheReidentifyDialog.vue'))
-
-/** 种子缓存以域名与哈希绑定，资源链接缺失时沿用原菜单隐藏规则。 */
-function nativeCacheMenu(item: TorrentCacheItem): NativeCardMenuBinding {
-  return {
-    key: item.hash ? getCacheItemIdentity(item) : undefined,
-    title: item.title,
-    items: () => [
-      nativeCardAction('recognize', {
-        title: t('setting.cache.reidentify'),
-        icon: 'mdi-text-recognition',
-        color: 'primary',
-        invoke: () => openReidentifyDialog(item),
-      }),
-      nativeCardAction('source', {
-        title: t('common.openInNewWindow'),
-        icon: 'mdi-open-in-new',
-        color: 'info',
-        visible: Boolean(item.page_url),
-        invoke: () => openPageUrl(item.page_url || ''),
-      }),
-      nativeCardAction('delete', {
-        title: t('common.delete'),
-        icon: 'mdi-delete',
-        color: 'error',
-        invoke: () => deleteSingleItem(item),
-      }),
-    ],
-  }
-}
 
 type InfiniteScrollStatus = 'ok' | 'empty' | 'loading' | 'error'
 type CacheManagerType = 'torrent' | 'recognition'
@@ -302,7 +272,6 @@ function openReidentifyDialog(item: TorrentCacheItem) {
       itemTitle: item.title,
       loading: loading.value,
       recognizeSource: item.media_source || globalSettings.RECOGNIZE_SOURCE,
-      musicType: item.music_type === 'album' ? 'album' : 'recording',
     },
     {
       close: () => {
@@ -322,7 +291,6 @@ async function performReidentify(
   payload: {
     mediaSource?: MediaDataSource
     mediaId?: string
-    musicType?: Exclude<MusicEntityType, 'artist'>
   } = {},
 ) {
   if (!currentReidentifyItem.value) return
@@ -333,13 +301,11 @@ async function performReidentify(
     const params: {
       media_source?: MediaDataSource
       media_id?: string
-      music_type?: Exclude<MusicEntityType, 'artist'>
     } = {}
     if (payload.mediaSource && payload.mediaId) {
       params.media_source = payload.mediaSource
       params.media_id = payload.mediaId
     }
-    if (payload.musicType) params.music_type = payload.musicType
 
     await api.post(
       `torrent/cache/reidentify/${currentReidentifyItem.value.domain}/${currentReidentifyItem.value.hash}`,
@@ -548,7 +514,7 @@ watch([titleFilter, siteFilter], () => {
               :get-item-key="getMobileCacheItemKey"
             >
               <template #default="{ item }">
-                <article v-native-card-menu="nativeCacheMenu(item)" class="cache-mobile-card">
+                <article class="cache-mobile-card">
                   <div class="cache-mobile-card__poster rounded-md">
                     <VChip
                       v-if="item.media_type"
@@ -603,7 +569,6 @@ watch([titleFilter, siteFilter], () => {
                     <template #activator="{ props: menuProps }">
                       <VBtn
                         v-bind="menuProps"
-                        data-native-card-menu-trigger
                         icon
                         variant="text"
                         class="cache-mobile-card__menu"

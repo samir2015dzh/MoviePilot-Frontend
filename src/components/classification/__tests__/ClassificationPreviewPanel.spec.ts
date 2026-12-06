@@ -48,10 +48,7 @@ const rules: ClassificationRule[] = ['rule.other', 'rule.scifi'].map((id, priori
   target: { category_id: 'movie.scifi', labels: [] },
 }))
 
-const sources = [
-  { name: 'The Movie Database', media_source: 'themoviedb', media_types: ['电影', '电视剧'] },
-  { name: 'MusicBrainz', media_source: 'musicbrainz', media_types: ['音乐'] },
-]
+const sources = [{ name: 'The Movie Database', media_source: 'themoviedb', media_types: ['电影', '电视剧'] }]
 
 /** 渲染结果预览面板，并让测试直接观察搜索请求和组件事件。 */
 async function renderPanel(

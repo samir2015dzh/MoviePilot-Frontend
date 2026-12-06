@@ -2,7 +2,6 @@
 import { useI18n } from 'vue-i18n'
 import { useEventListener } from '@vueuse/core'
 import { openSharedDialog } from '@/composables/useSharedDialog'
-import { useNativePageHeader } from '@/native/page'
 
 const TorrentAllFiltersDialog = defineAsyncComponent(() => import('@/components/dialog/TorrentAllFiltersDialog.vue'))
 const TorrentSingleFilterDialog = defineAsyncComponent(
@@ -185,7 +184,7 @@ function handleFilterChange(key: string, values: string[]) {
   emit('update:filterForm', key, values)
 }
 
-/** 全选沿用原页面事件，原生弹窗中的 HTML 与网页共享同一结果。 */
+/** 全选沿用原页面事件。 */
 function selectAll(key: string) {
   emit('selectAll', key)
 }
@@ -299,43 +298,6 @@ onUnmounted(() => {
   closeAllFilterDialog()
   closeFilterDialog()
 })
-
-// 排序字段按业务含义选择图标，避免不同选项都退化为排序箭头。
-const sortIcons: Record<string, string> = {
-  default: 'mdi-sort-variant',
-  site: 'mdi-server-network-outline',
-  size: 'mdi-harddisk',
-  seeder: 'mdi-account-group-outline',
-  publishTime: 'mdi-clock-outline',
-}
-
-// 排序属于当前页的系统下拉菜单，原筛选表单仍由 HTML 弹窗处理。
-useNativePageHeader({
-  actions: computed(() => [
-    {
-      title: t('file.sort'),
-      icon: 'mdi-sort-variant',
-      menuItems: [
-        ...(['asc', 'desc'] as const).map(order => ({
-          id: `order-${order}`,
-          title: t(order === 'asc' ? 'common.ascending' : 'common.descending'),
-          icon: order === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending',
-          group: 'direction',
-          selected: props.sortType === order,
-          action: () => emit('update:sortType', order),
-        })),
-        ...Object.entries(props.sortTitles).map(([key, title]) => ({
-          id: `field-${key}`,
-          title,
-          icon: sortIcons[key] || 'mdi-sort-variant',
-          group: 'field',
-          selected: props.sortField === key,
-          action: () => emit('update:sortField', key),
-        })),
-      ],
-    },
-  ]),
-})
 </script>
 
 <template>
@@ -355,7 +317,7 @@ useNativePageHeader({
             {{ totalFilteredCount }} {{ t('torrent.resources') }}
           </VChip>
 
-          <VBtn variant="text" size="small" class="sort-btn" :color="undefined" data-native-page-actions>
+          <VBtn variant="text" size="small" class="sort-btn" :color="undefined">
             <template #prepend>
               <VIcon :icon="sortType === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'" class="me-1" />
             </template>
@@ -408,7 +370,7 @@ useNativePageHeader({
             </VMenu>
           </VBtn>
 
-          <div class="filter-divider" data-native-page-actions></div>
+          <div class="filter-divider"></div>
         </div>
 
         <!-- 滚动区域：筛选条件 -->
@@ -543,13 +505,7 @@ useNativePageHeader({
           </VChip>
 
           <!-- 排序选择 -->
-          <VBtn
-            variant="text"
-            size="small"
-            class="sort-btn mobile-sort-btn"
-            :color="undefined"
-            data-native-page-actions
-          >
+          <VBtn variant="text" size="small" class="sort-btn mobile-sort-btn" :color="undefined">
             <template #prepend>
               <VIcon :icon="sortType === 'asc' ? 'mdi-sort-ascending' : 'mdi-sort-descending'" class="me-1" />
             </template>

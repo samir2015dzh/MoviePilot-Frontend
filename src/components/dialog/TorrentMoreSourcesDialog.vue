@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { Context, TorrentInfo } from '@/api/types'
 import { formatFileSize } from '@/@core/utils/formatters'
-import MusicMatchBadge from '@/components/misc/MusicMatchBadge.vue'
 import { getTorrentPromotionKind } from '@/utils/torrent'
 
 // 输入参数
@@ -55,13 +54,7 @@ function handleDetail(item: Context) {
       <VCardTitle class="py-3 d-flex align-center">
         <span>其他来源</span>
         <VSpacer />
-        <VBtn
-          data-native-dialog-close
-          variant="text"
-          size="small"
-          icon="mdi-close"
-          @click.stop="visible = false"
-        ></VBtn>
+        <VBtn variant="text" size="small" icon="mdi-close" @click.stop="visible = false"></VBtn>
       </VCardTitle>
 
       <VDivider />
@@ -88,7 +81,6 @@ function handleDetail(item: Context) {
                   {{ item.torrent_info?.site_name?.substring(0, 1) }}
                 </VAvatar>
                 <span class="text-body-2 font-weight-semibold">{{ item.torrent_info.site_name }}</span>
-                <MusicMatchBadge :context="item" />
 
                 <VChip
                   v-if="item.meta_info?.season_episode"

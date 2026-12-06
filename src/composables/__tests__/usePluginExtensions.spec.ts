@@ -12,7 +12,6 @@ const mocks = vi.hoisted(() => ({
   get: vi.fn(),
   post: vi.fn(),
   open: vi.fn(),
-  confirm: vi.fn(),
   toast: vi.fn(),
   storage: vi.fn(),
   download: vi.fn(),
@@ -41,7 +40,6 @@ vi.mock('@/api/storage', () => ({
 }))
 vi.mock('@/api/rule', () => ({ listFilterRuleGroups: mocks.rules }))
 vi.mock('@/composables/useSharedDialog', () => ({ openSharedDialog: mocks.open }))
-vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => mocks.confirm }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ error: mocks.toast }) }))
 vi.mock('@/utils/sseManager', () => ({
   sseManagerSingleton: { getIndependentManager: mocks.connect, closeIndependentManager: mocks.disconnect },
@@ -70,13 +68,14 @@ async function harness() {
           userID: 7,
           userName: 'tester',
           superUser: false,
-          permissions: { discovery: true, search: true, subscribe: true, manage: true, features: {} },
+          permissions: { search: true, subscribe: true, manage: true, features: {} },
         },
       },
       initialRoute: '/plugin-app/Demo_2/test',
-      routes: ['/plugin-app/:id/:nav?', '/resource', '/media', '/filemanager', '/music/album', '/workflow'].map(
-        path => ({ path, component: { render: () => null } }),
-      ),
+      routes: ['/plugin-app/:id/:nav?', '/resource', '/media', '/filemanager'].map(path => ({
+        path,
+        component: { render: () => null },
+      })),
       global: { provide: { registerDynamicHeaderTab: mocks.header, unregisterDynamicHeaderTab: mocks.unheader } },
     },
   )
@@ -86,7 +85,6 @@ async function harness() {
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.open.mockReturnValue({ id: 1, close: vi.fn(), updateProps: vi.fn() })
-  mocks.confirm.mockResolvedValue(true)
   mocks.connect.mockReturnValue(mocks.stream)
   mocks.get.mockResolvedValue({ value: 'saved' })
   mocks.post.mockResolvedValue(null)
@@ -293,37 +291,20 @@ describe('插件 SDK 原生业务入口', () => {
     expect(await pending).toMatchObject({ success: false, code: 'HOST_DISPOSED' })
     expect(mocks.open).not.toHaveBeenCalled()
   })
-  it('工作流重新读取授权记录，运行确认后再次检查权限', async () => {
-    const { services, user, unmount } = await harness()
-    mocks.get.mockResolvedValue({ id: '7', name: '演示工作流' })
-    await services.workflows.manage({ action: 'design', workflowId: 7 })
-    expect(mocks.open.mock.calls[0][1]).toMatchObject({ workflow: { id: '7' } })
-    mocks.confirm.mockImplementationOnce(() => {
-      user.permissions.manage = false
-      return Promise.resolve(true)
-    })
-    expect(await services.workflows.manage({ action: 'run', workflowId: 7 })).toMatchObject({
-      success: false,
-      code: 'PERMISSION_DENIED',
-    })
-    expect(mocks.post).not.toHaveBeenCalled()
-    unmount()
-  })
-  it('工作流已提交成功后，插件刷新回调的异常不会误报执行失败', async () => {
+  it('刮削提交成功后，插件刷新回调的异常只记录日志', async () => {
     const { services, unmount } = await harness()
-    mocks.get.mockResolvedValue({ id: '7', name: '演示工作流' })
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const items = [{ storage: 'local', path: '/movie.mkv', name: 'movie.mkv', type: 'file' }]
     try {
-      expect(
-        await services.workflows.manage({
-          action: 'run',
-          workflowId: 7,
-          onChanged: () => {
-            throw new Error('refresh-failed')
-          },
-        }),
-      ).toMatchObject({ success: true, status: 'completed' })
+      await services.files.scrape({
+        items,
+        onChanged: () => {
+          throw new Error('refresh-failed')
+        },
+      })
+      await mocks.open.mock.calls[0][2].scrape({ type: '电影' })
       expect(mocks.post).toHaveBeenCalledOnce()
+      expect(log).toHaveBeenCalledWith('Plugin SDK refresh:', expect.objectContaining({ message: 'refresh-failed' }))
     } finally {
       log.mockRestore()
       unmount()

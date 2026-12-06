@@ -469,10 +469,8 @@ describe('MoviePilot API client', () => {
     expect(error.payload).toEqual(legacyEnvelope)
   })
 
-  it.each([
-    ['zh-CN', '服务器返回了无效响应'],
-    ['en-US', 'The server returned an invalid response'],
-  ])('使用应用注入的 %s fallback 文案提示协议异常', async (_locale, translatedMessage) => {
+  it('使用应用注入的 fallback 文案提示协议异常', async () => {
+    const translatedMessage = '服务器返回了无效响应'
     const { api } = createApiClients({
       adapter: resolveWith({ value: 1 }),
       notifier,

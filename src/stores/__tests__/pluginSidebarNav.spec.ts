@@ -1,5 +1,5 @@
 import type { PluginSidebarNavItem } from '@/api/types'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
+import { normalizeLegacyPluginPermission, usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -40,6 +40,19 @@ describe('plugin sidebar navigation store', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     apiMocks.get.mockReset()
+  })
+
+  it('maps legacy discovery sections and permissions to start and search', async () => {
+    const legacyItem = { ...createNavItem({ plugin_id: 'legacy' }), section: 'discovery', permission: 'discovery' }
+    apiMocks.get.mockResolvedValueOnce([legacyItem, createNavItem({ permission: 'manage' })])
+    const store = usePluginSidebarNavStore()
+
+    await store.ensureSidebarNav()
+
+    expect(store.items).toEqual([
+      createNavItem({ plugin_id: 'legacy', section: 'start', permission: 'search' }),
+      createNavItem({ permission: 'manage' }),
+    ])
   })
 
   it('shares one request between concurrent callers and caches an empty successful snapshot', async () => {
@@ -174,5 +187,14 @@ describe('plugin sidebar navigation store', () => {
     await store.ensureSidebarNav()
     expect(apiMocks.get).toHaveBeenCalledTimes(3)
     expect(store.items.map(item => item.plugin_id)).toEqual(['retry'])
+  })
+})
+
+describe('normalizeLegacyPluginPermission', () => {
+  it('maps the removed discovery category to search and leaves other permissions unchanged', () => {
+    expect(normalizeLegacyPluginPermission('discovery')).toBe('search')
+    expect(normalizeLegacyPluginPermission('search')).toBe('search')
+    expect(normalizeLegacyPluginPermission('subscribe')).toBe('subscribe')
+    expect(normalizeLegacyPluginPermission('admin')).toBe('admin')
   })
 })

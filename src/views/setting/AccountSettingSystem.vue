@@ -1,10 +1,8 @@
 <!-- eslint-disable sonarjs/no-duplicate-string -->
 <script lang="ts" setup>
 import { getSharedConfiguration } from '@/api/configuration'
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useToast } from 'vue-toastification'
 import api from '@/api'
-import { manageLlmProvider } from '@/api/manage'
 import { useGlobalSettingsStore } from '@/stores'
 import { DownloaderConf, MediaServerConf } from '@/api/types'
 import DownloaderCard from '@/components/cards/DownloaderCard.vue'
@@ -14,17 +12,12 @@ import TransferHistoryMaintenancePanel from '@/components/system/TransferHistory
 import { copyToClipboard } from '@/@core/utils/navigator'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
-import { useLlmProviderDirectory } from '@/composables/useLlmProviderDirectory'
 import { useSilentSettingRefresh } from '@/composables/useSilentSettingRefresh'
-import { openSharedDialog } from '@/composables/useSharedDialog'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { useModuleCatalog } from '@/composables/useModuleCatalog'
 import { useGithubTokenAuth } from '@/composables/useGithubTokenAuth'
 import GithubTokenAuthDialog from '@/components/github/GithubTokenAuthDialog.vue'
 import GithubTokenSetupCard from '@/components/github/GithubTokenSetupCard.vue'
-import CollapsibleSettingCard from '@/components/system/CollapsibleSettingCard.vue'
-import { fetchAgentPetDeclarations, getAgentPetId } from '@/stores/agentPet'
-import type { AgentPetDeclaration } from '@/types/agentHost'
 
 const display = useDisplay()
 
@@ -42,8 +35,6 @@ const props = defineProps({
 
 // 下载器/媒体服务器排序按需加载，降低系统设置页入口解析量。
 const Draggable = defineAsyncComponent(() => import('vuedraggable').then(module => module.default))
-const LlmProviderAuthDialog = defineAsyncComponent(() => import('@/components/dialog/LlmProviderAuthDialog.vue'))
-const AgentMcpSettingsDialog = defineAsyncComponent(() => import('@/components/dialog/AgentMcpSettingsDialog.vue'))
 
 // 系统设置项
 const systemSettingsDefaults = {
@@ -52,49 +43,7 @@ const systemSettingsDefaults = {
     DB_TYPE: 'sqlite',
     APP_DOMAIN: null,
     API_TOKEN: null,
-    WALLPAPER: '',
-    WALLPAPER_ROTATION_INTERVAL: 15,
-    WALLPAPER_IMAGE_URL: null,
     GITHUB_TOKEN: null,
-    CUSTOMIZE_WALLPAPER_API_URL: null,
-    AI_AGENT_ENABLE: false,
-    AI_AGENT_GLOBAL: false,
-    AI_AGENT_HIDE_ENTRY: false,
-    // 默认助手形象，`<plugin_id>:<key>`，空为内置机器人
-    AI_AGENT_PET: '',
-    AI_AGENT_OUTPUT_LANGUAGE: 'zh-CN',
-    AI_AGENT_VERBOSE: false,
-    AI_AGENT_JOB_INTERVAL: 24,
-    LLM_PROVIDER: 'deepseek',
-    LLM_MODEL: 'deepseek-chat',
-    LLM_THINKING_LEVEL: 'off',
-    LLM_API_PROTOCOL: 'auto',
-    LLM_WEB_SEARCH_MODE: 'local',
-    LLM_SUPPORT_IMAGE_INPUT: false,
-    LLM_SUPPORT_AUDIO_INPUT: false,
-    LLM_SUPPORT_AUDIO_OUTPUT: false,
-    LLM_API_KEY: null,
-    LLM_BASE_URL: 'https://api.deepseek.com',
-    LLM_USE_PROXY: true,
-    LLM_BASE_URL_PRESET: null,
-    LLM_MAX_CONTEXT_TOKENS: 128,
-    LLM_USER_AGENT: null,
-    LLM_TEMPERATURE: null as number | null,
-    AUDIO_INPUT_PROVIDER: 'openai',
-    AUDIO_INPUT_API_KEY: null,
-    AUDIO_INPUT_BASE_URL: null,
-    AUDIO_INPUT_MODEL: 'gpt-4o-mini-transcribe',
-    AUDIO_INPUT_LANGUAGE: 'zh',
-    AUDIO_OUTPUT_PROVIDER: 'openai',
-    AUDIO_OUTPUT_API_KEY: null,
-    AUDIO_OUTPUT_BASE_URL: null,
-    AUDIO_OUTPUT_MODEL: 'gpt-4o-mini-tts',
-    AUDIO_OUTPUT_VOICE: 'alloy',
-    AUDIO_OUTPUT_INCLUDE_TEXT: false,
-    AI_AGENT_RETRY_TRANSFER: false,
-    AI_RECOMMEND_ENABLED: false,
-    AI_RECOMMEND_USER_PREFERENCE: null,
-    AI_RECOMMEND_MAX_ITEMS: 50,
   },
   // 高级系统设置
   Advanced: {
@@ -103,18 +52,11 @@ const systemSettingsDefaults = {
     // 全局
     AUXILIARY_AUTH_ENABLE: false,
     GLOBAL_IMAGE_CACHE: false,
-    SUBSCRIBE_STATISTIC_SHARE: true,
     PLUGIN_STATISTIC_SHARE: true,
     USAGE_STATISTIC_SHARE: true,
-    WORKFLOW_STATISTIC_SHARE: true,
-    // 社区勋章：关闭后不展示勋章，也不为此访问官方服务器与 Wiki
-    COMMUNITY_MEDALS_ENABLE: true,
     BIG_MEMORY_MODE: false,
     DB_WAL_ENABLE: false,
     AUTO_UPDATE_RESOURCE: true,
-    AI_AGENT_KNOWLEDGE_ENABLE: true,
-    MOVIEPILOT_AUTO_UPDATE: false,
-    MOVIEPILOT_UPDATE_DEV: false,
     DATA_CLEANUP_ENABLE: false,
     DATA_CLEANUP_MESSAGE_DAYS: 90,
     DATA_CLEANUP_DOWNLOAD_HISTORY_DAYS: 180,
@@ -122,8 +64,6 @@ const systemSettingsDefaults = {
     DATA_CLEANUP_TRANSFER_HISTORY_DAYS: 365 * 3,
     DATA_CLEANUP_DOWNLOAD_FAILURE_DAYS: 7,
     DATA_CLEANUP_SUBSCRIBE_HISTORY_DAYS: 365 * 3,
-    DATA_CLEANUP_AGENT_CHAT_DAYS: 180,
-    DATA_CLEANUP_AGENT_TASK_RUN_DAYS: 180,
     DATA_CLEANUP_OUTBOX_COMPLETED_DAYS: 30,
     DATA_CLEANUP_OUTBOX_DEAD_DAYS: 90,
     // 本地数据库备份策略同时适用于 SQLite 与 PostgreSQL。
@@ -141,23 +81,7 @@ const systemSettingsDefaults = {
     BANGUMI_PROXY_ENABLE: false,
     BANGUMI_API_DOMAIN: null,
     BANGUMI_IMAGE_DOMAIN: null,
-    ACOUSTID_API_KEY: null,
-    THEAUDIODB_API_KEY: '123',
-    LRCLIB_BASE_URL: 'https://lrclib.net',
-    AMLL_BASE_URL: 'https://api.amll.dev',
-    LYRICS_BATCH_TIMEOUT: 120,
-    LYRICS_PROVIDER_RETRY_MAX_WAIT: 5,
-    MUSIC_METADATA_TO_SIMPLIFIED: true,
-    MUSIC_ARTIST_CANONICAL_NAME: false,
-    MUSIC_ARTIST_NAME_FALLBACK: 'zh_then_latin',
-    MUSIC_LYRICS_TO_SIMPLIFIED: false,
-    MUSIC_CUE_ENABLE: true,
-    MUSIC_TRACK_MATCH: 'strict',
-    MUSIC_LOCAL_COVER_ENABLE: true,
-    MUSIC_RELEASE_REGION_PRIORITY: 'CN,TW,HK',
-    MUSIC_RELEASE_SCRIPT_PRIORITY: 'Hans,Hant,Latn',
     TMDB_IMAGE_DOMAIN: null,
-    MUSIC_COVER_PROXY: null,
     TMDB_LOCALE: null,
     META_CACHE_EXPIRE: 0,
     SCRAP_FOLLOW_TMDB: true,
@@ -209,13 +133,6 @@ type EditableSettings<T> = {
 
 const SystemSettings = ref<EditableSettings<typeof systemSettingsDefaults>>(systemSettingsDefaults)
 
-const audioProviderItems = computed(() => [
-  { title: t('setting.system.audioProviderOpenAiAudio'), value: 'openai' },
-  { title: t('setting.system.audioProviderChatAudio'), value: 'openai_chat_audio' },
-  { title: t('setting.system.audioProviderMimo'), value: 'mimo' },
-  { title: t('setting.system.audioProviderMinimax'), value: 'minimax' },
-])
-
 // 刮削配置
 const scrapingConfig = [
   {
@@ -257,25 +174,13 @@ const scrapingConfig = [
       { key: 'episode_thumb', label: 'setting.system.episodeThumb' },
     ],
   },
-  {
-    section: 'music',
-    items: [
-      { key: 'music_nfo', label: 'setting.system.musicNfo' },
-      { key: 'music_poster', label: 'setting.system.musicPoster' },
-      { key: 'music_lyrics', label: 'setting.system.musicLyrics' },
-    ],
-  },
 ]
 
 // 刮削策略设置
-type ScrapingPolicy = 'skip' | 'missingOnly' | 'overwrite' | 'upgrade'
+type ScrapingPolicy = 'skip' | 'missingOnly' | 'overwrite'
 
 const ScrapingPolicies = ref<Record<string, ScrapingPolicy>>(
-  Object.fromEntries(
-    scrapingConfig.flatMap(section =>
-      section.items.map(item => [item.key, item.key === 'music_lyrics' ? 'upgrade' : 'missingOnly']),
-    ),
-  ),
+  Object.fromEntries(scrapingConfig.flatMap(section => section.items.map(item => [item.key, 'missingOnly']))),
 )
 
 // 是否发送请求的总开关
@@ -304,8 +209,6 @@ const $toast = useToast()
 
 // 高级设置对话框
 const advancedDialog = ref(false)
-// 前端可独立更新；旧后端未声明此设置时不展示或提交未知字段。
-const knowledgeSettingAvailable = ref(false)
 
 interface ModuleSettingInfo {
   id: string
@@ -323,344 +226,12 @@ const savingModuleIds = ref(new Set<string>())
 let moduleToggleRequest: Promise<void> = Promise.resolve()
 
 const savingBasic = ref(false)
-const testingLlm = ref(false)
 const rustAccelAvailable = ref(false)
 const rustAccelRequired = ref(false)
-const agentMcpDialog = ref(false)
-const agentMcpServers = ref<AgentMcpServer[]>([])
-const loadingAgentMcpServers = ref(false)
 const githubAuthDialogVisible = ref(false)
 const githubManualToken = ref('')
 const savingGithubManualToken = ref(false)
 const githubAuth = useGithubTokenAuth('settings')
-
-// 智能助手配置项较多，默认收起以降低基础设置页的视觉占用。
-const aiAgentSettingsCollapsed = ref(true)
-
-type LlmSettingsSnapshot = {
-  AI_AGENT_ENABLE: boolean
-  LLM_PROVIDER: string
-  LLM_MODEL: string
-  LLM_THINKING_LEVEL: string
-  LLM_API_PROTOCOL: string
-  LLM_WEB_SEARCH_MODE: string
-  LLM_API_KEY: string
-  LLM_BASE_URL: string
-  LLM_USE_PROXY: boolean
-  LLM_BASE_URL_PRESET: string
-  LLM_USER_AGENT: string
-  LLM_TEMPERATURE: number | null
-}
-
-type AgentMcpTransport = 'stdio' | 'sse' | 'http' | 'streamable_http'
-
-interface AgentMcpServer {
-  id: string
-  name: string
-  enabled: boolean
-  transport: AgentMcpTransport
-  description?: string | null
-  command?: string | null
-  args: string[]
-  env: Record<string, string>
-  url?: string | null
-  headers: Record<string, string>
-  timeout: number
-  tool_prefix?: string | null
-  require_admin: boolean
-}
-
-let llmTestRequestId = 0
-let llmTestAbortController: AbortController | null = null
-
-const llmProviderRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_PROVIDER ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_PROVIDER = value || ''
-  },
-})
-
-const llmApiKeyRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_API_KEY ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_API_KEY = value || ''
-  },
-})
-
-const llmBaseUrlRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_BASE_URL ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_BASE_URL = value || ''
-  },
-})
-
-const llmBaseUrlPresetRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_BASE_URL_PRESET ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_BASE_URL_PRESET = value || ''
-  },
-})
-
-const llmUseProxyRef = computed({
-  get: () => Boolean(SystemSettings.value.Basic.LLM_USE_PROXY),
-  set: value => {
-    SystemSettings.value.Basic.LLM_USE_PROXY = Boolean(value)
-  },
-})
-
-const llmUserAgentRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_USER_AGENT ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_USER_AGENT = value || ''
-  },
-})
-
-const llmApiProtocolRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_API_PROTOCOL ?? 'auto'),
-  set: value => {
-    SystemSettings.value.Basic.LLM_API_PROTOCOL = value || 'auto'
-  },
-})
-
-const llmModelRef = computed({
-  get: () => String(SystemSettings.value.Basic.LLM_MODEL ?? ''),
-  set: value => {
-    SystemSettings.value.Basic.LLM_MODEL = value || ''
-  },
-})
-
-const llmMaxContextRef = computed({
-  get: () => Number(SystemSettings.value.Basic.LLM_MAX_CONTEXT_TOKENS ?? 0),
-  set: value => {
-    SystemSettings.value.Basic.LLM_MAX_CONTEXT_TOKENS = value || 0
-  },
-})
-
-const {
-  providerItems: llmProviderItems,
-  baseUrlPresetItems: llmBaseUrlPresetItems,
-  models: llmModels,
-  selectedProvider: selectedLlmProvider,
-  selectedModel: selectedLlmModel,
-  loadingProviders: loadingLlmProviders,
-  loadingModels,
-  providerConnected,
-  showBaseUrlField,
-  showApiKeyField,
-  showApiProtocolField: showLlmApiProtocolField,
-  supportsBuiltinWebSearch,
-  canRefreshModels,
-  setBaseUrlPreset,
-  authDialogVisible,
-  authPolling,
-  authPopupBlocked,
-  authSession,
-  handleProviderSelection,
-  applyModelMetadata,
-  loadProviders: loadLlmProviders,
-  loadModels: loadLlmModels,
-  openAuthPage,
-  startAuth: startLlmProviderAuth,
-  pollAuthSession,
-  disconnectAuth: disconnectLlmProviderAuth,
-  closeAuthDialog,
-} = useLlmProviderDirectory({
-  provider: llmProviderRef,
-  apiKey: llmApiKeyRef,
-  baseUrl: llmBaseUrlRef,
-  baseUrlPreset: llmBaseUrlPresetRef,
-  useProxy: llmUseProxyRef,
-  userAgent: llmUserAgentRef,
-  apiProtocol: llmApiProtocolRef,
-  model: llmModelRef,
-  maxContextTokens: llmMaxContextRef,
-})
-
-let authDialogController: ReturnType<typeof openSharedDialog> | null = null
-
-// 生成 LLM 授权共享弹窗所需的最新状态。
-function getProviderAuthDialogProps() {
-  return {
-    authSession: authSession.value,
-    polling: authPolling.value,
-    popupBlocked: authPopupBlocked.value,
-  }
-}
-
-// 打开或刷新 LLM 授权共享弹窗。
-function openProviderAuthDialog() {
-  const dialogProps = getProviderAuthDialogProps()
-  if (authDialogController) {
-    authDialogController.updateProps(dialogProps)
-    return
-  }
-
-  authDialogController = openSharedDialog(
-    LlmProviderAuthDialog,
-    dialogProps,
-    {
-      close: () => {
-        closeAuthDialog()
-        authDialogController = null
-      },
-      openAuthPage,
-      poll: () => {
-        void pollAuthSession()
-      },
-      'update:modelValue': (value: boolean) => {
-        if (!value) {
-          closeAuthDialog()
-          authDialogController = null
-        }
-      },
-    },
-    { closeOn: ['close', 'update:modelValue'] },
-  )
-}
-
-// 关闭 LLM 授权共享弹窗控制器。
-function closeProviderAuthDialog() {
-  authDialogController?.close()
-  authDialogController = null
-}
-
-/** 留空使用模型默认温度，显式填写的 0 仍保留。 */
-function normalizeLlmTemperature(value: unknown): number | null {
-  if (value == null || (typeof value === 'string' && value.trim() === '')) return null
-  const temperature = Number(value)
-  return Number.isFinite(temperature) ? temperature : null
-}
-
-/** 冻结连接测试需要的配置，避免异步结果覆盖编辑后的状态。 */
-function buildLlmSnapshot(): LlmSettingsSnapshot {
-  return {
-    AI_AGENT_ENABLE: Boolean(SystemSettings.value.Basic.AI_AGENT_ENABLE),
-    LLM_PROVIDER: String(SystemSettings.value.Basic.LLM_PROVIDER ?? ''),
-    LLM_MODEL: String(SystemSettings.value.Basic.LLM_MODEL ?? ''),
-    LLM_THINKING_LEVEL: String(SystemSettings.value.Basic.LLM_THINKING_LEVEL ?? 'off'),
-    LLM_API_PROTOCOL: String(SystemSettings.value.Basic.LLM_API_PROTOCOL ?? 'auto'),
-    LLM_WEB_SEARCH_MODE: String(SystemSettings.value.Basic.LLM_WEB_SEARCH_MODE ?? 'local'),
-    LLM_API_KEY: String(SystemSettings.value.Basic.LLM_API_KEY ?? ''),
-    LLM_BASE_URL: String(SystemSettings.value.Basic.LLM_BASE_URL ?? ''),
-    LLM_USE_PROXY: Boolean(SystemSettings.value.Basic.LLM_USE_PROXY),
-    LLM_BASE_URL_PRESET: String(SystemSettings.value.Basic.LLM_BASE_URL_PRESET ?? ''),
-    LLM_USER_AGENT: String(SystemSettings.value.Basic.LLM_USER_AGENT ?? ''),
-    LLM_TEMPERATURE: normalizeLlmTemperature(SystemSettings.value.Basic.LLM_TEMPERATURE),
-  }
-}
-
-/** 生成配置快照的稳定标识，用于识别过期的测试结果。 */
-function buildLlmSnapshotKey(snapshot: LlmSettingsSnapshot) {
-  return JSON.stringify(snapshot)
-}
-
-/** 将表单快照转换为服务商连接测试参数。 */
-function buildLlmTestPayload(snapshot: LlmSettingsSnapshot) {
-  return {
-    enabled: snapshot.AI_AGENT_ENABLE,
-    provider: snapshot.LLM_PROVIDER.trim(),
-    model: snapshot.LLM_MODEL.trim(),
-    thinking_level: snapshot.LLM_THINKING_LEVEL.trim(),
-    api_protocol: snapshot.LLM_API_PROTOCOL.trim() || 'auto',
-    web_search_mode: snapshot.LLM_WEB_SEARCH_MODE.trim() || 'local',
-    api_key: snapshot.LLM_API_KEY.trim(),
-    base_url: snapshot.LLM_BASE_URL.trim(),
-    use_proxy: snapshot.LLM_USE_PROXY,
-    base_url_preset: snapshot.LLM_BASE_URL_PRESET.trim(),
-    user_agent: snapshot.LLM_USER_AGENT.trim(),
-    temperature: snapshot.LLM_TEMPERATURE,
-  }
-}
-
-/** 将历史思考等级别名统一为当前配置值。 */
-function normalizeThinkingLevelValue(value?: unknown) {
-  const normalized = String(value ?? '')
-    .trim()
-    .toLowerCase()
-  if (!normalized) return ''
-
-  const aliasMap: Record<string, string> = {
-    none: 'off',
-    disabled: 'off',
-    disable: 'off',
-    enabled: 'auto',
-    enable: 'auto',
-    default: 'auto',
-    dynamic: 'auto',
-  }
-
-  return aliasMap[normalized] || normalized
-}
-
-/** 优先读取当前思考等级，兼容旧版推理强度与禁用开关。 */
-function resolveThinkingLevelValue(data?: Record<string, unknown>) {
-  const explicit = normalizeThinkingLevelValue(data?.LLM_THINKING_LEVEL)
-  if (explicit) return explicit
-
-  const legacyEffort = normalizeThinkingLevelValue(data?.LLM_REASONING_EFFORT)
-  if (data?.LLM_DISABLE_THINKING === true) return 'off'
-  if (data?.LLM_DISABLE_THINKING === false) return legacyEffort || 'auto'
-  return legacyEffort || 'off'
-}
-
-/** 优先展示服务端失败原因，空消息使用通用提示。 */
-function showLlmTestFailedToast(message?: string) {
-  const normalizedMessage = String(message ?? '').trim()
-  if (normalizedMessage) {
-    $toast.error(t('setting.system.llmTestFailedToastWithMessage', { message: normalizedMessage }))
-    return
-  }
-  $toast.error(t('setting.system.llmTestFailedToast'))
-}
-
-/** 中断未完成的连接测试，并使在途结果失效。 */
-function invalidateLlmTestState() {
-  llmTestRequestId += 1
-  if (llmTestAbortController) {
-    llmTestAbortController.abort()
-    llmTestAbortController = null
-  }
-  testingLlm.value = false
-}
-
-const currentLlmSnapshot = computed(() => buildLlmSnapshot())
-const currentLlmSnapshotKey = computed(() => buildLlmSnapshotKey(currentLlmSnapshot.value))
-const llmProviderAuthMethods = computed(() => selectedLlmProvider.value?.oauth_methods || [])
-const llmProviderAuthLabel = computed(() => selectedLlmProvider.value?.auth_status?.label || '')
-const aiAgentStatus = computed(() =>
-  SystemSettings.value.Basic.AI_AGENT_ENABLE
-    ? {
-        color: 'success',
-        icon: 'mdi-check-circle-outline',
-        label: t('setting.system.aiAgentStatusEnabled'),
-      }
-    : {
-        color: 'secondary',
-        icon: 'mdi-power-sleep',
-        label: t('setting.system.aiAgentStatusDisabled'),
-      },
-)
-const selectedLlmModelInfo = computed(() => {
-  if (!selectedLlmModel.value?.context_tokens_k) return ''
-  return t('setting.system.llmModelResolvedHint', {
-    context: selectedLlmModel.value.context_tokens_k,
-    source: selectedLlmModel.value.source || 'models.dev',
-  })
-})
-const agentMcpEnabledCount = computed(() => agentMcpServers.value.filter(server => server.enabled).length)
-const agentMcpServerPreview = computed(() => agentMcpServers.value.slice(0, 3))
-
-const canTestLlm = computed(() => {
-  const snapshot = currentLlmSnapshot.value
-  return (
-    snapshot.AI_AGENT_ENABLE &&
-    Boolean(snapshot.LLM_PROVIDER.trim()) &&
-    (Boolean(snapshot.LLM_API_KEY.trim()) || providerConnected.value) &&
-    Boolean(snapshot.LLM_MODEL.trim()) &&
-    !savingBasic.value &&
-    !testingLlm.value
-  )
-})
 
 const rustAccelHint = computed(() =>
   rustAccelRequired.value
@@ -669,48 +240,6 @@ const rustAccelHint = computed(() =>
       ? t('setting.system.rustAccelHint')
       : t('setting.system.rustAccelUnavailableHint'),
 )
-const thinkingLevelItems = computed(() => [
-  { title: t('setting.system.llmThinkingLevelOff'), value: 'off' },
-  { title: t('setting.system.llmThinkingLevelAuto'), value: 'auto' },
-  { title: t('setting.system.llmThinkingLevelMinimal'), value: 'minimal' },
-  { title: t('setting.system.llmThinkingLevelLow'), value: 'low' },
-  { title: t('setting.system.llmThinkingLevelMedium'), value: 'medium' },
-  { title: t('setting.system.llmThinkingLevelHigh'), value: 'high' },
-  { title: t('setting.system.llmThinkingLevelMax'), value: 'max' },
-  { title: t('setting.system.llmThinkingLevelXhigh'), value: 'xhigh' },
-])
-
-const apiProtocolItems = computed(() => [
-  { title: t('setting.system.llmApiProtocolAuto'), value: 'auto' },
-  { title: t('setting.system.llmApiProtocolChatCompletions'), value: 'chat_completions' },
-  { title: t('setting.system.llmApiProtocolResponses'), value: 'responses' },
-])
-
-const webSearchModeItems = computed(() => [
-  { title: t('setting.system.llmWebSearchModeLocal'), value: 'local' },
-  {
-    title: t('setting.system.llmWebSearchModeBuiltin'),
-    value: 'builtin',
-    disabled: !supportsBuiltinWebSearch.value,
-  },
-  { title: t('setting.system.llmWebSearchModeAuto'), value: 'auto' },
-  { title: t('setting.system.llmWebSearchModeDisabled'), value: 'disabled' },
-])
-
-const webSearchModeHint = computed(() =>
-  supportsBuiltinWebSearch.value
-    ? t('setting.system.llmWebSearchModeBuiltinSupportedHint')
-    : t('setting.system.llmWebSearchModeHint'),
-)
-
-const agentOutputLanguageItems = computed(() => [
-  { title: t('setting.system.aiAgentLanguageZhCN'), value: 'zh-CN' },
-  { title: t('setting.system.aiAgentLanguageZhTW'), value: 'zh-TW' },
-  { title: t('setting.system.aiAgentLanguageEn'), value: 'en-US' },
-  { title: t('setting.system.aiAgentLanguageJa'), value: 'ja-JP' },
-  { title: t('setting.system.aiAgentLanguageKo'), value: 'ko-KR' },
-])
-
 const activeTab = ref('system')
 
 // 元数据语言
@@ -784,48 +313,6 @@ const dbBackupMaxCountRules = [
 const newSecurityDomain = ref('')
 // 图片代理允许非公网网段添加变量
 const newImageProxyAllowedPrivateRange = ref('')
-
-// 加载 LLM 模型列表与 provider 目录
-async function refreshLlmModels(forceRefresh = true) {
-  try {
-    await loadLlmModels(forceRefresh)
-  } catch (error) {
-    $toast.error(error instanceof Error ? error.message : String(error))
-    console.log(error)
-  }
-}
-
-/** 切换服务商后同步默认配置，并按能力刷新模型目录。 */
-async function handleLlmProviderChanged() {
-  handleProviderSelection(true)
-  if (canRefreshModels.value) {
-    await refreshLlmModels(false)
-  }
-}
-
-/** 切换模型后应用其能力与默认参数。 */
-function handleLlmModelChanged() {
-  applyModelMetadata()
-}
-
-/** 启动选定的服务商授权方式，并提示启动失败原因。 */
-async function startProviderAuth(methodId: string) {
-  try {
-    await startLlmProviderAuth(methodId)
-  } catch (error) {
-    $toast.error(error instanceof Error ? error.message : String(error))
-  }
-}
-
-/** 断开服务商授权，并反馈操作结果。 */
-async function disconnectProviderAuth() {
-  try {
-    await disconnectLlmProviderAuth()
-    $toast.success(t('setting.system.llmProviderDisconnected'))
-  } catch (error) {
-    $toast.error(error instanceof Error ? error.message : String(error))
-  }
-}
 
 // 添加安全域名
 function addSecurityDomain() {
@@ -927,10 +414,8 @@ async function saveMediaServerSetting() {
 // 加载系统设置
 /** 共享初次读取，页面刷新时重新取回配置并与并发面板合并。 */
 async function loadSystemSettings(refresh = false) {
-  invalidateLlmTestState()
   try {
     const result = await getSharedConfiguration<Record<string, unknown>>('system/env', refresh)
-    knowledgeSettingAvailable.value = typeof result.AI_AGENT_KNOWLEDGE_ENABLE === 'boolean'
     const defaultSyncInterval = Number(result.MEDIASERVER_SYNC_INTERVAL ?? Number.NaN)
     legacyMediaServerSyncInterval.value = Number.isFinite(defaultSyncInterval) ? defaultSyncInterval : null
     // 将API返回的值赋值给SystemSettings
@@ -945,12 +430,9 @@ async function loadSystemSettings(refresh = false) {
     rustAccelRequired.value = Boolean(result.RUST_ACCEL_REQUIRED)
     if (rustAccelRequired.value) SystemSettings.value.Advanced.RUST_ACCEL = true
     else if (!accelAvailable) SystemSettings.value.Advanced.RUST_ACCEL = false
-    SystemSettings.value.Basic.LLM_THINKING_LEVEL = resolveThinkingLevelValue(result)
-    await loadLlmProviders()
   } catch (error) {
     console.log(error)
   }
-  await loadAgentMcpServers()
 }
 
 /** 从设置页启动统一的 GitHub Device Flow，并尽量自动打开验证页面。 */
@@ -1023,24 +505,6 @@ function handleModuleToggle(item: ModuleSettingInfo, enabled: boolean) {
   })
 }
 
-/** 加载 Agent 的 MCP 服务配置，并维护加载状态。 */
-async function loadAgentMcpServers() {
-  loadingAgentMcpServers.value = true
-  try {
-    const result = await api.get<{ servers?: AgentMcpServer[] }>('message/agent/mcp/servers')
-    agentMcpServers.value = result.servers || []
-  } catch (error) {
-    console.log(error)
-  } finally {
-    loadingAgentMcpServers.value = false
-  }
-}
-
-/** 将 MCP 弹窗保存后的服务列表同步回设置页。 */
-function handleAgentMcpSaved(servers: AgentMcpServer[]) {
-  agentMcpServers.value = servers
-}
-
 // 调用API保存设置
 async function saveSystemSetting(value: Record<string, unknown>) {
   try {
@@ -1056,64 +520,18 @@ async function saveSystemSetting(value: Record<string, unknown>) {
 async function saveBasicSettings() {
   savingBasic.value = true
   try {
-    SystemSettings.value.Basic.LLM_TEMPERATURE = normalizeLlmTemperature(SystemSettings.value.Basic.LLM_TEMPERATURE)
     const basicSettings: Record<string, unknown> = { ...SystemSettings.value.Basic }
     // Token 已由专用接口托管，基础设置保存不能把脱敏占位值写回服务端。
     delete basicSettings.GITHUB_TOKEN
     if (await saveSystemSetting(basicSettings)) {
       $toast.success(t('setting.system.basicSaveSuccess'))
-      // 更新全局设置store，使Web Agent图标实时生效
+      // 同步全局设置 store，使依赖基础设置的界面立即生效
       globalSettingsStore.setData({ ...globalSettingsStore.getData, ...SystemSettings.value.Basic })
     } else {
       $toast.error(t('setting.system.saveFailed', { message: t('common.apiRequestFailed') }))
     }
   } finally {
     savingBasic.value = false
-  }
-}
-
-/** 测试当前 LLM 配置，仅采纳尚未过期的请求结果。 */
-async function testLlmConnection() {
-  if (!canTestLlm.value) return
-
-  const snapshot = buildLlmSnapshot()
-  const snapshotKey = buildLlmSnapshotKey(snapshot)
-  const { provider: testProvider, ...testParams } = buildLlmTestPayload(snapshot)
-  const requestId = ++llmTestRequestId
-  if (llmTestAbortController) llmTestAbortController.abort()
-  const abortController = new AbortController()
-  llmTestAbortController = abortController
-
-  testingLlm.value = true
-  try {
-    await manageLlmProvider(testProvider, 'test', testParams, {
-      feedback: 'silent',
-      signal: abortController.signal,
-    })
-    if (
-      requestId !== llmTestRequestId ||
-      abortController.signal.aborted ||
-      currentLlmSnapshotKey.value !== snapshotKey
-    ) {
-      return
-    }
-
-    $toast.success(t('setting.system.llmTestSuccessToast'))
-  } catch (error) {
-    if (
-      requestId !== llmTestRequestId ||
-      abortController.signal.aborted ||
-      currentLlmSnapshotKey.value !== snapshotKey
-    ) {
-      return
-    }
-    showLlmTestFailedToast(error instanceof Error ? error.message : String(error))
-    console.log(error)
-  } finally {
-    if (requestId === llmTestRequestId) {
-      if (llmTestAbortController === abortController) llmTestAbortController = null
-      testingLlm.value = false
-    }
   }
 }
 
@@ -1131,7 +549,6 @@ async function saveAdvancedSettings() {
 
   // 同时保存高级设置和刮削开关设置
   const advancedSettings: Record<string, unknown> = { ...SystemSettings.value.Advanced }
-  if (!knowledgeSettingAvailable.value) delete advancedSettings.AI_AGENT_KNOWLEDGE_ENABLE
   const advancedResult = await saveSystemSetting(advancedSettings)
   const scrapingResult = await saveScrapingSwitchs()
 
@@ -1140,8 +557,6 @@ async function saveAdvancedSettings() {
       ...globalSettingsStore.getData,
       BANGUMI_PROXY_ENABLE: SystemSettings.value.Advanced.BANGUMI_PROXY_ENABLE,
       BANGUMI_IMAGE_DOMAIN: SystemSettings.value.Advanced.BANGUMI_IMAGE_DOMAIN,
-      // 头像菜单的社区勋章入口读这个开关，保存后立即生效，不必重新登录
-      COMMUNITY_MEDALS_ENABLED: Boolean(SystemSettings.value.Advanced.COMMUNITY_MEDALS_ENABLE),
     })
     await Promise.all([refreshModuleCatalog(), loadMediaSources(true)])
   }
@@ -1206,30 +621,6 @@ async function copyValue(value: string) {
     console.log(error)
   }
 }
-
-// 登录首页壁纸来源
-const wallpaperItems = [
-  { title: t('setting.system.wallpaperItems.tmdb'), value: 'tmdb' },
-  { title: t('setting.system.wallpaperItems.bing'), value: 'bing' },
-  { title: t('setting.system.wallpaperItems.mediaserver'), value: 'mediaserver' },
-  { title: t('setting.system.wallpaperItems.static'), value: 'static' },
-  { title: t('setting.system.wallpaperItems.customize'), value: 'customize' },
-  { title: t('setting.system.wallpaperItems.none'), value: '' },
-]
-
-// 壁纸轮换间隔统一以秒提交给后端，0 表示保持当前壁纸。
-const wallpaperRotationIntervalItems = [
-  { title: t('setting.system.wallpaperRotationItems.never'), value: 0 },
-  { title: t('setting.system.wallpaperRotationItems.seconds15'), value: 15 },
-  { title: t('setting.system.wallpaperRotationItems.minute1'), value: 60 },
-  { title: t('setting.system.wallpaperRotationItems.minutes5'), value: 300 },
-  { title: t('setting.system.wallpaperRotationItems.minutes10'), value: 600 },
-  { title: t('setting.system.wallpaperRotationItems.minutes30'), value: 1800 },
-  { title: t('setting.system.wallpaperRotationItems.hour1'), value: 3600 },
-  { title: t('setting.system.wallpaperRotationItems.hours6'), value: 21600 },
-  { title: t('setting.system.wallpaperRotationItems.hours12'), value: 43200 },
-  { title: t('setting.system.wallpaperRotationItems.day1'), value: 86400 },
-]
 
 // 预设部分Github加速站
 const githubMirrorsItems: string[] = [
@@ -1342,92 +733,6 @@ const fanartLanguageSelection = computed({
   },
 })
 
-const musicReleaseRegionItems = computed(() => [
-  { title: t('setting.system.musicRegionChina'), value: 'CN' },
-  { title: t('setting.system.musicRegionTaiwan'), value: 'TW' },
-  { title: t('setting.system.musicRegionHongKong'), value: 'HK' },
-  { title: t('setting.system.musicRegionWorldwide'), value: 'XW' },
-  { title: t('setting.system.musicRegionJapan'), value: 'JP' },
-  { title: t('setting.system.musicRegionUnitedStates'), value: 'US' },
-  { title: t('setting.system.musicRegionUnitedKingdom'), value: 'GB' },
-  { title: t('setting.system.musicRegionSouthKorea'), value: 'KR' },
-])
-
-const musicReleaseScriptItems = computed(() => [
-  { title: t('setting.system.musicScriptSimplified'), value: 'Hans' },
-  { title: t('setting.system.musicScriptTraditional'), value: 'Hant' },
-  { title: t('setting.system.musicScriptLatin'), value: 'Latn' },
-  { title: t('setting.system.musicScriptJapanese'), value: 'Jpan' },
-  { title: t('setting.system.musicScriptKorean'), value: 'Kore' },
-])
-
-/** 在多选顺序与逗号分隔配置间转换，最多保存三个偏好。 */
-function preferenceSelection(setting: 'MUSIC_RELEASE_REGION_PRIORITY' | 'MUSIC_RELEASE_SCRIPT_PRIORITY') {
-  return computed({
-    get: () =>
-      String(SystemSettings.value.Advanced[setting] ?? '')
-        .split(',')
-        .map(item => item.trim())
-        .filter(Boolean),
-    set: (values: string[]) => {
-      SystemSettings.value.Advanced[setting] = values.slice(0, 3).join(',')
-    },
-  })
-}
-
-const musicReleaseRegionSelection = preferenceSelection('MUSIC_RELEASE_REGION_PRIORITY')
-const musicReleaseScriptSelection = preferenceSelection('MUSIC_RELEASE_SCRIPT_PRIORITY')
-
-// 艺人规范名的脚本回退值与后端配置 Literal 保持一致。
-const MUSIC_ARTIST_NAME_FALLBACK_VALUES = ['none', 'zh_then_latin', 'latin_then_zh'] as const
-type MusicArtistNameFallback = (typeof MUSIC_ARTIST_NAME_FALLBACK_VALUES)[number]
-
-/** 非汉字或拉丁规范名的显示名回退选项。 */
-const musicArtistNameFallbackItems = computed<Array<{ title: string; value: MusicArtistNameFallback }>>(() => [
-  { title: t('setting.system.musicArtistNameFallbackNone'), value: 'none' },
-  { title: t('setting.system.musicArtistNameFallbackZhFirst'), value: 'zh_then_latin' },
-  { title: t('setting.system.musicArtistNameFallbackLatinFirst'), value: 'latin_then_zh' },
-])
-
-/** 将未知或空的回退策略恢复为默认的中文优先策略。 */
-const musicArtistNameFallbackSelection = computed<MusicArtistNameFallback>({
-  get: () => {
-    const raw = String(SystemSettings.value.Advanced.MUSIC_ARTIST_NAME_FALLBACK ?? '')
-      .trim()
-      .toLowerCase()
-    return (MUSIC_ARTIST_NAME_FALLBACK_VALUES as readonly string[]).includes(raw)
-      ? (raw as MusicArtistNameFallback)
-      : 'zh_then_latin'
-  },
-  set: (value: MusicArtistNameFallback) => {
-    SystemSettings.value.Advanced.MUSIC_ARTIST_NAME_FALLBACK = value || 'zh_then_latin'
-  },
-})
-
-// 自动整理音乐专辑允许的曲目对齐策略，与后端 MUSIC_TRACK_MATCH 保持一致
-const MUSIC_TRACK_MATCH_VALUES = ['strict', 'fallback_ignore_duration', 'ignore_duration'] as const
-type MusicTrackMatchMode = (typeof MUSIC_TRACK_MATCH_VALUES)[number]
-
-/** 自动整理曲目对齐方式下拉选项。 */
-const musicTrackMatchItems = computed<Array<{ title: string; value: MusicTrackMatchMode }>>(() => [
-  { title: t('setting.system.musicTrackMatchStrict'), value: 'strict' },
-  { title: t('setting.system.musicTrackMatchFallback'), value: 'fallback_ignore_duration' },
-  { title: t('setting.system.musicTrackMatchIgnoreDuration'), value: 'ignore_duration' },
-])
-
-/** 规范化自动整理曲目对齐配置，空值或未知取值回退为严格校验。 */
-const musicTrackMatchSelection = computed<MusicTrackMatchMode>({
-  get: () => {
-    const raw = String(SystemSettings.value.Advanced.MUSIC_TRACK_MATCH ?? '')
-      .trim()
-      .toLowerCase()
-    return (MUSIC_TRACK_MATCH_VALUES as readonly string[]).includes(raw) ? (raw as MusicTrackMatchMode) : 'strict'
-  },
-  set: (value: MusicTrackMatchMode) => {
-    SystemSettings.value.Advanced.MUSIC_TRACK_MATCH = value || 'strict'
-  },
-})
-
 // 加载刮削开关设置
 async function loadScrapingSwitchs() {
   try {
@@ -1458,54 +763,6 @@ async function saveScrapingSwitchs() {
   }
 }
 
-// 插件提供的助手形象声明，供“默认助手形象”选择
-const agentPetDeclarations = ref<AgentPetDeclaration[]>([])
-
-/** 读取可选助手形象；失败时只保留内置机器人和当前值。 */
-async function loadAgentPetDeclarations() {
-  try {
-    agentPetDeclarations.value = await fetchAgentPetDeclarations()
-  } catch (error) {
-    console.log(error)
-    agentPetDeclarations.value = []
-  }
-}
-
-/** 默认助手形象选项：内置机器人、全部可用形象，以及已保存但当前不可用的值。 */
-const agentPetItems = computed(() => {
-  const items: Array<{
-    title: string
-    value: string
-    subtitle?: string
-    prependAvatar?: string
-    prependIcon?: string
-  }> = [{ title: t('agentAssistant.pet.builtin'), value: '', prependIcon: 'mdi-robot-happy-outline' }]
-  agentPetDeclarations.value.forEach(pet => {
-    items.push({
-      title: pet.name,
-      value: getAgentPetId(pet),
-      subtitle: `${pet.plugin_name} · ${t(pet.mode === 'stage' ? 'agentAssistant.pet.modeStage' : 'agentAssistant.pet.modeRenderer')}`,
-      prependAvatar: pet.preview_url || undefined,
-      prependIcon: pet.preview_url ? undefined : 'mdi-puzzle-outline',
-    })
-  })
-  const current = SystemSettings.value.Basic.AI_AGENT_PET
-  if (current && !items.some(item => item.value === current)) {
-    items.push({
-      title: current,
-      value: current,
-      subtitle: t('agentAssistant.pet.unavailable'),
-      prependIcon: 'mdi-alert-outline',
-    })
-  }
-  return items
-})
-
-/** 把选项字段映射为列表项 props，展示插件名、模式和预览图。 */
-function agentPetItemProps(item: { subtitle?: string; prependAvatar?: string; prependIcon?: string }) {
-  return { subtitle: item.subtitle, prependAvatar: item.prependAvatar, prependIcon: item.prependIcon }
-}
-
 // 加载数据
 /** 成组加载当前面板数据，刷新时保留原有重新读取语义。 */
 async function loadPageData(refresh = false) {
@@ -1517,7 +774,6 @@ async function loadPageData(refresh = false) {
     githubAuth.refreshStatus(),
     loadScrapingSwitchs(),
     loadModuleSettings(),
-    loadAgentPetDeclarations(),
   ])
 }
 
@@ -1531,59 +787,15 @@ onDeactivated(() => {
   isRequest.value = false
 })
 
-onBeforeUnmount(() => {
-  invalidateLlmTestState()
-})
-
-watch(authDialogVisible, visible => {
-  if (visible) {
-    openProviderAuthDialog()
-    return
-  }
-
-  closeProviderAuthDialog()
-})
-
-watch([authSession, authPolling, authPopupBlocked], () => {
-  authDialogController?.updateProps(getProviderAuthDialogProps())
-})
-
 useSilentSettingRefresh(
   async () => {
-    if (advancedDialog.value || testingLlm.value || savingBasic.value) return
+    if (advancedDialog.value || savingBasic.value) return
     await loadPageData(true)
   },
   {
     active: computed(() => props.active),
   },
 )
-
-watch(currentLlmSnapshotKey, (snapshotKey, previousSnapshotKey) => {
-  if (snapshotKey !== previousSnapshotKey) invalidateLlmTestState()
-})
-/** 下载器菜单只使用原可用类型，末尾保留自定义入口。 */
-const nativeAddDownloaderMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-downloader',
-  title: t('setting.system.downloaders'),
-  items: action => [
-    ...availableDownloaderOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addDownloader(item.value) }),
-    ),
-    action('custom', { title: t('setting.system.custom'), invoke: () => addDownloader('custom') }),
-  ],
-}))
-
-/** 媒体服务器菜单保留原列表、顺序与配置回调。 */
-const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-media-server',
-  title: t('setting.system.mediaServers'),
-  items: action => [
-    ...availableMediaServerOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addMediaServer(item.value) }),
-    ),
-    action('custom', { title: t('setting.system.custom'), invoke: () => addMediaServer('custom') }),
-  ],
-}))
 </script>
 
 <template>
@@ -1608,51 +820,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 />
               </VCol>
 
-              <VCol cols="12" md="6">
-                <VSelect
-                  v-model="SystemSettings.Basic.WALLPAPER"
-                  :label="t('setting.system.wallpaper')"
-                  :hint="t('setting.system.wallpaperHint')"
-                  persistent-hint
-                  :items="wallpaperItems"
-                  prepend-inner-icon="mdi-image"
-                />
-              </VCol>
-
-              <VCol v-if="SystemSettings.Basic.WALLPAPER === 'customize'" cols="12" md="6">
-                <VTextField
-                  v-model="SystemSettings.Basic.CUSTOMIZE_WALLPAPER_API_URL"
-                  :label="t('setting.system.customizeWallpaperApi')"
-                  :hint="t('setting.system.customizeWallpaperApiHint')"
-                  :placeholder="t('setting.system.customizeWallpaperApi')"
-                  persistent-hint
-                  :rules="[v => !!v || t('setting.system.customizeWallpaperApiRequired')]"
-                  prepend-inner-icon="mdi-api"
-                />
-              </VCol>
-
-              <VCol v-if="SystemSettings.Basic.WALLPAPER === 'static'" cols="12" md="6">
-                <VTextField
-                  v-model="SystemSettings.Basic.WALLPAPER_IMAGE_URL"
-                  :label="t('setting.system.wallpaperImageUrl')"
-                  :hint="t('setting.system.wallpaperImageUrlHint')"
-                  :placeholder="t('setting.system.wallpaperImageUrlPlaceholder')"
-                  persistent-hint
-                  :rules="[v => !!v || t('setting.system.wallpaperImageUrlRequired')]"
-                  prepend-inner-icon="mdi-image-outline"
-                />
-              </VCol>
-
-              <VCol v-if="!['static', ''].includes(SystemSettings.Basic.WALLPAPER)" cols="12" md="6">
-                <VSelect
-                  v-model="SystemSettings.Basic.WALLPAPER_ROTATION_INTERVAL"
-                  :label="t('setting.system.wallpaperRotationInterval')"
-                  :hint="t('setting.system.wallpaperRotationIntervalHint')"
-                  persistent-hint
-                  :items="wallpaperRotationIntervalItems"
-                  prepend-inner-icon="mdi-timer-outline"
-                />
-              </VCol>
               <VCol cols="12" md="6">
                 <VTextField
                   v-model="SystemSettings.Basic.API_TOKEN"
@@ -1686,577 +853,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 />
               </VCol>
             </VRow>
-            <CollapsibleSettingCard
-              v-model:collapsed="aiAgentSettingsCollapsed"
-              class="mt-6"
-              :title="t('setting.system.aiAgentSectionTitle')"
-              :subtitle="t('setting.system.aiAgentSectionDesc')"
-              icon="mdi-robot-outline"
-            >
-              <template #status>
-                <VChip size="small" :color="aiAgentStatus.color" variant="tonal" :prepend-icon="aiAgentStatus.icon">
-                  {{ aiAgentStatus.label }}
-                </VChip>
-              </template>
-
-              <VRow>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_AGENT_ENABLE"
-                    :label="t('setting.system.aiAgentEnable')"
-                    :hint="t('setting.system.aiAgentEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_AGENT_GLOBAL"
-                    :label="t('setting.system.aiAgentGlobal')"
-                    :hint="t('setting.system.aiAgentGlobalHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_AGENT_VERBOSE"
-                    :label="t('setting.system.aiAgentVerbose')"
-                    :hint="t('setting.system.aiAgentVerboseHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_AGENT_HIDE_ENTRY"
-                    :label="t('setting.system.aiAgentHideEntry')"
-                    :hint="t('setting.system.aiAgentHideEntryHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && !SystemSettings.Basic.AI_AGENT_HIDE_ENTRY"
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    :model-value="SystemSettings.Basic.AI_AGENT_PET || ''"
-                    :label="t('setting.system.aiAgentPet')"
-                    :hint="t('setting.system.aiAgentPetHint')"
-                    :items="agentPetItems"
-                    :item-props="agentPetItemProps"
-                    persistent-hint
-                    prepend-inner-icon="mdi-robot-happy-outline"
-                    @update:model-value="SystemSettings.Basic.AI_AGENT_PET = $event || ''"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSelect
-                    v-model="SystemSettings.Basic.AI_AGENT_OUTPUT_LANGUAGE"
-                    :label="t('setting.system.aiAgentOutputLanguage')"
-                    :hint="t('setting.system.aiAgentOutputLanguageHint')"
-                    :items="agentOutputLanguageItems"
-                    persistent-hint
-                    prepend-inner-icon="mdi-translate"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VAutocomplete
-                    v-model="SystemSettings.Basic.LLM_PROVIDER"
-                    :label="t('setting.system.llmProvider')"
-                    :hint="t('setting.system.llmProviderHint')"
-                    persistent-hint
-                    :items="llmProviderItems"
-                    :loading="loadingLlmProviders"
-                    prepend-inner-icon="mdi-robot"
-                    @update:model-value="handleLlmProviderChanged"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE && showLlmApiProtocolField" cols="12" md="6">
-                  <VSelect
-                    v-model="SystemSettings.Basic.LLM_API_PROTOCOL"
-                    :label="t('setting.system.llmApiProtocol')"
-                    :hint="t('setting.system.llmApiProtocolHint')"
-                    persistent-hint
-                    :items="apiProtocolItems"
-                    prepend-inner-icon="mdi-swap-horizontal"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE && showBaseUrlField" cols="12" md="6">
-                  <VCombobox
-                    :model-value="SystemSettings.Basic.LLM_BASE_URL || null"
-                    @update:model-value="
-                      (value: any) => {
-                        if (typeof value === 'object' && value !== null) {
-                          setBaseUrlPreset(value.id, value.value)
-                        } else {
-                          setBaseUrlPreset('', value || '')
-                        }
-                      }
-                    "
-                    :label="t('setting.system.llmBaseUrl')"
-                    :hint="t('setting.system.llmBaseUrlHint')"
-                    :placeholder="selectedLlmProvider?.default_base_url || t('setting.system.llmBaseUrlPlaceholder')"
-                    :items="llmBaseUrlPresetItems"
-                    item-title="title"
-                    item-value="value"
-                    persistent-hint
-                    persistent-placeholder
-                    prepend-inner-icon="mdi-link"
-                  >
-                    <template #item="{ props, item }">
-                      <VListItem v-bind="props" :subtitle="item.raw.subtitle" />
-                    </template>
-                  </VCombobox>
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE && showApiKeyField" cols="12" md="6">
-                  <VTextField
-                    v-model="SystemSettings.Basic.LLM_API_KEY"
-                    :label="selectedLlmProvider?.api_key_label || t('setting.system.llmApiKey')"
-                    :hint="selectedLlmProvider?.api_key_hint || t('setting.system.llmApiKeyHint')"
-                    :placeholder="t('setting.system.llmApiKeyPlaceholder')"
-                    persistent-hint
-                    persistent-placeholder
-                    type="password"
-                    prepend-inner-icon="mdi-key-variant"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE && llmProviderAuthMethods.length > 0" cols="12">
-                  <VAlert type="info" variant="tonal">
-                    <div class="d-flex flex-column flex-md-row justify-space-between ga-3">
-                      <div>
-                        <div class="text-subtitle-2">{{ t('setting.system.llmProviderAuth') }}</div>
-                        <div class="text-body-2">
-                          {{ selectedLlmProvider?.description || t('setting.system.llmProviderAuthHint') }}
-                        </div>
-                        <div v-if="providerConnected" class="text-body-2 mt-2">
-                          {{
-                            t('setting.system.llmProviderConnectedAs', {
-                              label: llmProviderAuthLabel || selectedLlmProvider?.name,
-                            })
-                          }}
-                        </div>
-                      </div>
-
-                      <div class="d-flex flex-wrap ga-2">
-                        <VBtn
-                          v-for="method in llmProviderAuthMethods"
-                          :key="method.id"
-                          color="primary"
-                          variant="tonal"
-                          prepend-icon="mdi-account-arrow-right-outline"
-                          @click="startProviderAuth(method.id)"
-                        >
-                          {{ method.label }}
-                        </VBtn>
-
-                        <VBtn
-                          v-if="providerConnected"
-                          color="error"
-                          variant="text"
-                          prepend-icon="mdi-link-off"
-                          @click="disconnectProviderAuth"
-                        >
-                          {{ t('setting.system.llmProviderDisconnect') }}
-                        </VBtn>
-                      </div>
-                    </div>
-                  </VAlert>
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <div>
-                    <VCombobox
-                      :model-value="SystemSettings.Basic.LLM_MODEL || null"
-                      @update:model-value="
-                        (val: any) => {
-                          SystemSettings.Basic.LLM_MODEL = typeof val === 'object' && val !== null ? val.id : val
-                          handleLlmModelChanged()
-                        }
-                      "
-                      :label="t('setting.system.llmModel')"
-                      :hint="t('setting.system.llmModelHint')"
-                      :placeholder="t('setting.system.llmModelPlaceholder')"
-                      persistent-hint
-                      persistent-placeholder
-                      :items="llmModels"
-                      item-title="name"
-                      item-value="id"
-                      :loading="loadingModels"
-                      prepend-inner-icon="mdi-brain"
-                    >
-                      <template #append-inner>
-                        <VBtn
-                          variant="text"
-                          icon="mdi-refresh"
-                          size="small"
-                          @click="refreshLlmModels(true)"
-                          :disabled="!canRefreshModels"
-                        />
-                      </template>
-                    </VCombobox>
-
-                    <VAlert v-if="selectedLlmModelInfo" type="info" variant="tonal" density="compact" class="mt-2">
-                      {{ selectedLlmModelInfo }}
-                    </VAlert>
-
-                    <div class="d-flex justify-end mt-2">
-                      <VBtn
-                        color="info"
-                        variant="tonal"
-                        density="comfortable"
-                        prepend-icon="mdi-connection"
-                        :disabled="!canTestLlm"
-                        :loading="testingLlm"
-                        class="llm-test-trigger"
-                        @click="testLlmConnection"
-                      >
-                        {{ t('setting.system.llmTestAction') }}
-                      </VBtn>
-                    </div>
-                  </div>
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSelect
-                    v-model="SystemSettings.Basic.LLM_WEB_SEARCH_MODE"
-                    :label="t('setting.system.llmWebSearchMode')"
-                    :hint="webSearchModeHint"
-                    persistent-hint
-                    :items="webSearchModeItems"
-                    prepend-inner-icon="mdi-web"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VTextField
-                    v-model.number="SystemSettings.Basic.LLM_MAX_CONTEXT_TOKENS"
-                    :label="t('setting.system.llmMaxContextTokens')"
-                    :hint="t('setting.system.llmMaxContextTokensHint')"
-                    persistent-hint
-                    type="number"
-                    prepend-inner-icon="mdi-counter"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VTextField
-                    v-model.number="SystemSettings.Basic.LLM_TEMPERATURE"
-                    :label="t('setting.system.llmTemperature')"
-                    :hint="t('setting.system.llmTemperatureHint')"
-                    persistent-hint
-                    type="number"
-                    min="0"
-                    max="2"
-                    step="0.1"
-                    prepend-inner-icon="mdi-thermometer"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE && showBaseUrlField" cols="12" md="6">
-                  <VTextField
-                    v-model="SystemSettings.Basic.LLM_USER_AGENT"
-                    :label="t('setting.system.llmUserAgent')"
-                    :hint="t('setting.system.llmUserAgentHint')"
-                    :placeholder="t('setting.system.llmUserAgentPlaceholder')"
-                    persistent-hint
-                    persistent-placeholder
-                    prepend-inner-icon="mdi-card-account-details-outline"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSelect
-                    v-model="SystemSettings.Basic.LLM_THINKING_LEVEL"
-                    :label="t('setting.system.llmThinking')"
-                    :hint="t('setting.system.llmThinkingHint')"
-                    :items="thinkingLevelItems"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSelect
-                    v-model="SystemSettings.Basic.AI_AGENT_JOB_INTERVAL"
-                    :label="t('setting.system.aiAgentJobInterval')"
-                    :hint="t('setting.system.aiAgentJobIntervalHint')"
-                    persistent-hint
-                    :items="[
-                      { title: t('setting.system.aiAgentJobIntervalDisabled'), value: 0 },
-                      { title: t('setting.system.aiAgentJobInterval1h'), value: 1 },
-                      { title: t('setting.system.aiAgentJobInterval3h'), value: 3 },
-                      { title: t('setting.system.aiAgentJobInterval6h'), value: 6 },
-                      { title: t('setting.system.aiAgentJobInterval12h'), value: 12 },
-                      { title: t('setting.system.aiAgentJobInterval24h'), value: 24 },
-                      { title: t('setting.system.aiAgentJobInterval1w'), value: 168 },
-                      { title: t('setting.system.aiAgentJobInterval1M'), value: 720 },
-                    ]"
-                    prepend-inner-icon="mdi-timer-outline"
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12">
-                  <VAlert type="info" variant="tonal" class="agent-mcp-summary">
-                    <div class="agent-mcp-summary__content">
-                      <div>
-                        <div class="text-subtitle-2">{{ t('setting.system.aiAgentMcpTitle') }}</div>
-                        <div class="text-body-2">
-                          {{
-                            t('setting.system.aiAgentMcpSummary', {
-                              enabled: agentMcpEnabledCount,
-                              total: agentMcpServers.length,
-                            })
-                          }}
-                        </div>
-                        <div v-if="agentMcpServers.length" class="agent-mcp-summary__chips mt-2">
-                          <VChip
-                            v-for="server in agentMcpServerPreview"
-                            :key="server.id"
-                            size="small"
-                            variant="tonal"
-                            :color="server.enabled ? 'success' : 'default'"
-                          >
-                            {{ server.name }}
-                          </VChip>
-                          <VChip v-if="agentMcpServers.length > 3" size="small" variant="tonal" class="num">
-                            +{{ agentMcpServers.length - 3 }}
-                          </VChip>
-                        </div>
-                      </div>
-                      <VBtn
-                        color="primary"
-                        variant="tonal"
-                        prepend-icon="mdi-server-network"
-                        :loading="loadingAgentMcpServers"
-                        @click="agentMcpDialog = true"
-                      >
-                        {{ t('setting.system.aiAgentMcpSettings') }}
-                      </VBtn>
-                    </div>
-                  </VAlert>
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.LLM_USE_PROXY"
-                    :label="t('setting.system.llmUseProxy')"
-                    :hint="t('setting.system.llmUseProxyHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.LLM_SUPPORT_IMAGE_INPUT"
-                    :label="t('setting.system.llmSupportImageInput')"
-                    :hint="t('setting.system.llmSupportImageInputHint')"
-                    persistent-hint
-                  />
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                    :label="t('setting.system.llmSupportAudioInput')"
-                    :hint="t('setting.system.llmSupportAudioInputHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                    :label="t('setting.system.llmSupportAudioOutput')"
-                    :hint="t('setting.system.llmSupportAudioOutputHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="SystemSettings.Basic.AUDIO_INPUT_PROVIDER"
-                    :label="t('setting.system.audioInputProvider')"
-                    :hint="t('setting.system.audioInputProviderHint')"
-                    :items="audioProviderItems"
-                    persistent-hint
-                    prepend-inner-icon="mdi-microphone-message"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_INPUT_MODEL"
-                    :label="t('setting.system.audioInputModel')"
-                    :hint="t('setting.system.audioInputModelHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-waveform"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_INPUT_API_KEY"
-                    :label="t('setting.system.audioInputApiKey')"
-                    :hint="t('setting.system.audioInputApiKeyHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-key-variant"
-                    type="password"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_INPUT_BASE_URL"
-                    :label="t('setting.system.audioInputBaseUrl')"
-                    :hint="t('setting.system.audioInputBaseUrlHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-link-variant"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_INPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_INPUT_LANGUAGE"
-                    :label="t('setting.system.audioInputLanguage')"
-                    :hint="t('setting.system.audioInputLanguageHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-translate"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_PROVIDER"
-                    :label="t('setting.system.audioOutputProvider')"
-                    :hint="t('setting.system.audioOutputProviderHint')"
-                    :items="audioProviderItems"
-                    persistent-hint
-                    prepend-inner-icon="mdi-account-voice"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_MODEL"
-                    :label="t('setting.system.audioOutputModel')"
-                    :hint="t('setting.system.audioOutputModelHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-waveform"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_API_KEY"
-                    :label="t('setting.system.audioOutputApiKey')"
-                    :hint="t('setting.system.audioOutputApiKeyHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-key-variant"
-                    type="password"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_BASE_URL"
-                    :label="t('setting.system.audioOutputBaseUrl')"
-                    :hint="t('setting.system.audioOutputBaseUrlHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-link-variant"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_VOICE"
-                    :label="t('setting.system.audioOutputVoice')"
-                    :hint="t('setting.system.audioOutputVoiceHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-account-voice"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.LLM_SUPPORT_AUDIO_OUTPUT"
-                  cols="12"
-                >
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AUDIO_OUTPUT_INCLUDE_TEXT"
-                    :label="t('setting.system.audioOutputIncludeText')"
-                    :hint="t('setting.system.audioOutputIncludeTextHint')"
-                    persistent-hint
-                  />
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_AGENT_RETRY_TRANSFER"
-                    :label="t('setting.system.aiAgentRetryTransfer')"
-                    :hint="t('setting.system.aiAgentRetryTransferHint')"
-                    persistent-hint
-                  />
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol v-if="SystemSettings.Basic.AI_AGENT_ENABLE" cols="12">
-                  <VSwitch
-                    v-model="SystemSettings.Basic.AI_RECOMMEND_ENABLED"
-                    :label="t('setting.system.aiRecommendEnabled')"
-                    :hint="t('setting.system.aiRecommendEnabledHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.AI_RECOMMEND_ENABLED"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextarea
-                    v-model="SystemSettings.Basic.AI_RECOMMEND_USER_PREFERENCE"
-                    :label="t('setting.system.aiRecommendUserPreference')"
-                    :hint="t('setting.system.aiRecommendUserPreferenceHint')"
-                    persistent-hint
-                    rows="1"
-                    auto-grow
-                    prepend-inner-icon="mdi-account-heart"
-                  />
-                </VCol>
-                <VCol
-                  v-if="SystemSettings.Basic.AI_AGENT_ENABLE && SystemSettings.Basic.AI_RECOMMEND_ENABLED"
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model.number="SystemSettings.Basic.AI_RECOMMEND_MAX_ITEMS"
-                    :label="t('setting.system.aiRecommendMaxItems')"
-                    :hint="t('setting.system.aiRecommendMaxItemsHint')"
-                    persistent-hint
-                    type="number"
-                    prepend-inner-icon="mdi-format-list-numbered"
-                  />
-                </VCol>
-              </VRow>
-            </CollapsibleSettingCard>
           </VForm>
         </VCardText>
         <VCardText>
@@ -2267,7 +863,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 @click="saveBasicSettings"
                 prepend-icon="mdi-content-save"
                 :loading="savingBasic"
-                :disabled="testingLlm"
                 class="text-no-wrap"
               >
                 {{ t('common.save') }}
@@ -2322,7 +917,7 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal">
                 <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click :native-menu="nativeAddDownloaderMenu">
+                <VMenu activator="parent" close-on-content-click>
                   <VList>
                     <VListItem
                       v-for="item in availableDownloaderOptions"
@@ -2383,7 +978,7 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal">
                 <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click :native-menu="nativeAddMediaServerMenu">
+                <VMenu activator="parent" close-on-content-click>
                   <VList>
                     <VListItem
                       v-for="item in availableMediaServerOptions"
@@ -2404,13 +999,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
       </VCard>
     </VCol>
   </VRow>
-
-  <AgentMcpSettingsDialog
-    v-if="agentMcpDialog"
-    v-model="agentMcpDialog"
-    :servers="agentMcpServers"
-    @saved="handleAgentMcpSaved"
-  />
 
   <!-- 高级系统设置 -->
   <VDialog
@@ -2472,14 +1060,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 </VCol>
                 <VCol cols="12" md="6">
                   <VSwitch
-                    v-model="SystemSettings.Advanced.SUBSCRIBE_STATISTIC_SHARE"
-                    :label="t('setting.system.subscribeStatisticShare')"
-                    :hint="t('setting.system.subscribeStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
                     v-model="SystemSettings.Advanced.PLUGIN_STATISTIC_SHARE"
                     :label="t('setting.system.pluginStatisticShare')"
                     :hint="t('setting.system.pluginStatisticShareHint')"
@@ -2496,22 +1076,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 </VCol>
                 <VCol cols="12" md="6">
                   <VSwitch
-                    v-model="SystemSettings.Advanced.WORKFLOW_STATISTIC_SHARE"
-                    :label="t('setting.system.workflowStatisticShare')"
-                    :hint="t('setting.system.workflowStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.COMMUNITY_MEDALS_ENABLE"
-                    :label="t('setting.system.communityMedalsEnable')"
-                    :hint="t('setting.system.communityMedalsEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
                     v-model="SystemSettings.Advanced.BIG_MEMORY_MODE"
                     :label="t('setting.system.bigMemoryMode')"
                     :hint="t('setting.system.bigMemoryModeHint')"
@@ -2523,22 +1087,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     v-model="SystemSettings.Advanced.DB_WAL_ENABLE"
                     :label="t('setting.system.dbWalEnable')"
                     :hint="t('setting.system.dbWalEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.MOVIEPILOT_AUTO_UPDATE"
-                    :label="t('setting.system.moviePilotAutoUpdate')"
-                    :hint="t('setting.system.moviePilotAutoUpdateHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.MOVIEPILOT_UPDATE_DEV"
-                    :label="t('setting.system.moviePilotDevUpdate')"
-                    :hint="t('setting.system.moviePilotDevUpdateHint')"
                     persistent-hint
                   />
                 </VCol>
@@ -2760,198 +1308,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 </VRow>
               </section>
 
-              <section class="media-settings-section" aria-labelledby="media-settings-music">
-                <div class="mb-5">
-                  <h3 id="media-settings-music" class="text-subtitle-1 font-weight-medium d-flex align-center mb-1">
-                    <VIcon icon="mdi-music" size="20" class="me-2" aria-hidden="true" />
-                    {{ t('setting.system.mediaGroups.music.title') }}
-                  </h3>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    {{ t('setting.system.mediaGroups.music.description') }}
-                  </p>
-                </div>
-                <VRow>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.ACOUSTID_API_KEY"
-                      :label="t('setting.system.acoustIdApiKey')"
-                      :hint="t('setting.system.acoustIdApiKeyHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.acoustIdApiKeyPlaceholder')"
-                      :rules="[(v: string) => !!v || t('setting.system.acoustIdApiKeyRequired')]"
-                      prepend-inner-icon="mdi-music-box-multiple-outline"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('TheAudioDbModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.THEAUDIODB_API_KEY"
-                      :label="t('setting.system.theAudioDbApiKey')"
-                      :hint="t('setting.system.theAudioDbApiKeyHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-key-variant"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSelect
-                      v-model="musicReleaseRegionSelection"
-                      :items="musicReleaseRegionItems"
-                      :label="t('setting.system.musicReleaseRegionPriority')"
-                      :hint="t('setting.system.musicReleaseRegionPriorityHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-earth"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSelect
-                      v-model="musicReleaseScriptSelection"
-                      :items="musicReleaseScriptItems"
-                      :label="t('setting.system.musicReleaseScriptPriority')"
-                      :hint="t('setting.system.musicReleaseScriptPriorityHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-translate"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.MUSIC_COVER_PROXY"
-                      :label="t('setting.system.musicCoverProxy')"
-                      :hint="t('setting.system.musicCoverProxyHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.musicCoverProxyPlaceholder')"
-                      prepend-inner-icon="mdi-music"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSelect
-                      v-model="musicTrackMatchSelection"
-                      :items="musicTrackMatchItems"
-                      :label="t('setting.system.musicTrackMatch')"
-                      :hint="t('setting.system.musicTrackMatchHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-playlist-check"
-                    />
-                  </VCol>
-                  <VCol
-                    v-if="isModuleEnabled('MusicBrainzModule') && SystemSettings.Advanced.MUSIC_ARTIST_CANONICAL_NAME"
-                    cols="12"
-                    md="6"
-                  >
-                    <VSelect
-                      v-model="musicArtistNameFallbackSelection"
-                      :items="musicArtistNameFallbackItems"
-                      :label="t('setting.system.musicArtistNameFallback')"
-                      :hint="t('setting.system.musicArtistNameFallbackHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-account-music-outline"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow class="mt-0">
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_METADATA_TO_SIMPLIFIED"
-                      :label="t('setting.system.musicMetadataToSimplified')"
-                      :hint="t('setting.system.musicMetadataToSimplifiedHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('MusicBrainzModule')" cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_ARTIST_CANONICAL_NAME"
-                      :label="t('setting.system.musicArtistCanonicalName')"
-                      :hint="t('setting.system.musicArtistCanonicalNameHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_LOCAL_COVER_ENABLE"
-                      :label="t('setting.system.musicLocalCoverEnable')"
-                      :hint="t('setting.system.musicLocalCoverEnableHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_CUE_ENABLE"
-                      :label="t('setting.system.musicCueEnable')"
-                      :hint="t('setting.system.musicCueEnableHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                </VRow>
-              </section>
-
-              <section class="media-settings-section" aria-labelledby="media-settings-lyrics">
-                <div class="mb-5">
-                  <h3 id="media-settings-lyrics" class="text-subtitle-1 font-weight-medium d-flex align-center mb-1">
-                    <VIcon icon="mdi-text-box-multiple-outline" size="20" class="me-2" aria-hidden="true" />
-                    {{ t('setting.system.mediaGroups.lyrics.title') }}
-                  </h3>
-                  <p class="text-body-2 text-medium-emphasis mb-0">
-                    {{ t('setting.system.mediaGroups.lyrics.description') }}
-                  </p>
-                </div>
-                <VRow>
-                  <VCol v-if="isModuleEnabled('LrclibModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.LRCLIB_BASE_URL"
-                      :label="t('setting.system.lrclibBaseUrl')"
-                      :hint="t('setting.system.lrclibBaseUrlHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-music-note-plus"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('AmllModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.AMLL_BASE_URL"
-                      :label="t('setting.system.amllBaseUrl')"
-                      :hint="t('setting.system.amllBaseUrlHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-music-note-plus"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model.number="SystemSettings.Advanced.LYRICS_BATCH_TIMEOUT"
-                      :label="t('setting.system.lyricsBatchTimeout')"
-                      :hint="t('setting.system.lyricsBatchTimeoutHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.secondUnit')"
-                      prepend-inner-icon="mdi-timer-outline"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model.number="SystemSettings.Advanced.LYRICS_PROVIDER_RETRY_MAX_WAIT"
-                      :label="t('setting.system.lyricsRetryMaxWait')"
-                      :hint="t('setting.system.lyricsRetryMaxWaitHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.secondUnit')"
-                      prepend-inner-icon="mdi-timer-sand"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.MUSIC_LYRICS_TO_SIMPLIFIED"
-                      :label="t('setting.system.musicLyricsToSimplified')"
-                      :hint="t('setting.system.musicLyricsToSimplifiedHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                </VRow>
-              </section>
-
               <!-- 刮削开关设置 -->
               <VRow class="mt-4">
                 <VCol cols="12">
@@ -2985,10 +1341,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                             <div class="d-flex align-center">
                               <VIcon icon="mdi-file-replace" color="primary" class="mr-2" />
                               <span>{{ t('setting.system.policy.overwriteDesc') }}</span>
-                            </div>
-                            <div class="d-flex align-center">
-                              <VIcon icon="mdi-arrow-up-bold-hexagon-outline" color="info" class="mr-2" />
-                              <span>{{ t('setting.system.policy.upgradeDesc') }}</span>
                             </div>
                           </div>
                         </VTooltip>
@@ -3046,14 +1398,11 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                                 <VBtn value="overwrite" color="primary" size="small">
                                   <VIcon icon="mdi-file-replace" />
                                 </VBtn>
-                                <VBtn v-if="item.key === 'music_lyrics'" value="upgrade" color="info" size="small">
-                                  <VIcon icon="mdi-arrow-up-bold-hexagon-outline" />
-                                </VBtn>
                               </VBtnToggle>
                               <span class="ml-2">{{ t(item.label) }}</span>
                             </div>
                           </VCol>
-                          <VDivider v-if="section.section !== 'music'" class="my-4" />
+                          <VDivider v-if="section.section !== 'episode'" class="my-4" />
                         </VRow>
                       </VExpansionPanelText>
                     </VExpansionPanel>
@@ -3381,32 +1730,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                   </VCol>
                   <VCol cols="12" md="6">
                     <VTextField
-                      v-model.number="SystemSettings.Advanced.DATA_CLEANUP_AGENT_CHAT_DAYS"
-                      :label="t('setting.system.dataCleanupAgentChatDays')"
-                      :hint="t('setting.system.dataCleanupAgentChatDaysHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.day')"
-                      :rules="dataCleanupFieldRules"
-                      prepend-inner-icon="mdi-message-text-clock-outline"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
-                      v-model.number="SystemSettings.Advanced.DATA_CLEANUP_AGENT_TASK_RUN_DAYS"
-                      :label="t('setting.system.dataCleanupAgentTaskRunDays')"
-                      :hint="t('setting.system.dataCleanupAgentTaskRunDaysHint')"
-                      persistent-hint
-                      min="0"
-                      type="number"
-                      :suffix="t('setting.system.day')"
-                      :rules="dataCleanupFieldRules"
-                      prepend-inner-icon="mdi-robot-outline"
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VTextField
                       v-model.number="SystemSettings.Advanced.DATA_CLEANUP_OUTBOX_COMPLETED_DAYS"
                       :label="t('setting.system.dataCleanupOutboxCompletedDays')"
                       :hint="t('setting.system.dataCleanupOutboxCompletedDaysHint')"
@@ -3636,14 +1959,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     persistent-hint
                   />
                 </VCol>
-                <VCol v-if="knowledgeSettingAvailable" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.AI_AGENT_KNOWLEDGE_ENABLE"
-                    :label="t('setting.system.aiAgentKnowledgeEnable')"
-                    :hint="t('setting.system.aiAgentKnowledgeEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
               </VRow>
             </div>
           </VWindowItem>
@@ -3688,29 +2003,5 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
 
 .setting-actions__secondary {
   flex-shrink: 0;
-}
-
-.llm-test-trigger {
-  min-inline-size: 0;
-}
-
-.agent-mcp-summary__content {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-}
-
-.agent-mcp-summary__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-@media (max-width: 600px) {
-  .agent-mcp-summary__content {
-    align-items: stretch;
-    flex-direction: column;
-  }
 }
 </style>

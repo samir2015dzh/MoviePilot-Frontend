@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
 import { getApiErrorMessage } from '@/api/client'
-import { nativeChromeActive } from '@/native/layout'
 import {
   CHANNEL_SCOPES,
   DEFAULT_CHANNEL_SCOPES,
@@ -216,33 +215,12 @@ onBeforeUnmount(() => {
 <template>
   <VDialog v-model="visible" max-width="58rem" :fullscreen="!display.mdAndUp.value" :persistent="saving" scrollable>
     <VCard class="channel-authorization-dialog">
-      <VCardItem class="py-3" data-native-sheet-actions>
+      <VCardItem class="py-3">
         <template #prepend
           ><VAvatar color="primary" variant="tonal" rounded class="me-2"
             ><VIcon icon="mdi-shield-check-outline" /></VAvatar
         ></template>
         <VCardTitle>{{ t('channelAuthorization.title') }}</VCardTitle>
-        <!-- App 将现有业务按钮投影到原生标题栏左上角的操作菜单。 -->
-        <template v-if="nativeChromeActive && !editing" #append>
-          <VBtn
-            variant="text"
-            prepend-icon="mdi-shield-check-outline"
-            data-native-sheet-action="mdi-shield-check-outline"
-            :disabled="loading || saving || enabledChannels.length === 0"
-            @click="edit(null)"
-            >{{ t('channelAuthorization.add') }}</VBtn
-          >
-          <VBtn
-            variant="text"
-            prepend-icon="mdi-refresh"
-            data-native-sheet-action="mdi-refresh"
-            :aria-label="t('common.refresh')"
-            :loading="loading"
-            :disabled="loading || saving"
-            @click="load"
-            >{{ t('common.refresh') }}</VBtn
-          >
-        </template>
         <VDialogCloseBtn v-model="visible" />
       </VCardItem>
       <VDivider />
@@ -422,11 +400,8 @@ onBeforeUnmount(() => {
           </div>
         </template>
       </VCardText>
-      <VDivider v-if="editing || !nativeChromeActive" />
-      <VCardActions
-        v-if="editing || !nativeChromeActive"
-        class="app-dialog-actions px-4 py-3"
-        :class="{ 'justify-space-between': !editing }"
+      <VDivider />
+      <VCardActions class="app-dialog-actions px-4 py-3" :class="{ 'justify-space-between': !editing }"
         ><VBtn
           v-if="!editing"
           variant="text"

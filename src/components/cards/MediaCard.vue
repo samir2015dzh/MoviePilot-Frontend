@@ -13,7 +13,6 @@ function nextMediaCardId() {
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { getDisplayImageUrl, getLogoUrl } from '@/utils/imageUtils'
 import { isApiRequestCancellation } from '@/api'
 import { getSharedConfiguration } from '@/api/configuration'
@@ -36,8 +35,6 @@ import {
   getCachedMediaSubscribeStatus,
   setCachedMediaExistsStatus,
 } from '@/utils/mediaStatusCache'
-import { buildMusicDetailRoute, getMusicKey } from '@/utils/music'
-import { canUseNativeMediaPlayback, playMediaServerLibraryItem } from '@/utils/mediaPlayback'
 import {
   forgetMediaPosterReveal,
   rememberMediaPosterReveal,
@@ -91,21 +88,19 @@ const imageLoadError = ref(false)
 // 图片请求代际隔离复用卡片的迟到事件，避免旧海报改变新媒体的 renderer 资格。
 const imageRequestRevision = ref(0)
 
-// renderer 只能在真实海报完成可见淡入后退出，资源 load 本身不代表像素已完全覆盖卡片。
-const hasCompletedPosterReveal = ref(false)
+// 海报完成可见淡入后才登记为已展示，资源 load 本身不代表像素已完全覆盖卡片。
 const POSTER_REVEAL_FALLBACK_MS = 400
 let posterRevealFallbackTimer: number | null = null
 
-/** 清理当前海报的视觉覆盖状态与兜底提交。 */
+/** 清理当前海报的兜底提交。 */
 function resetPosterRevealState() {
-  hasCompletedPosterReveal.value = false
   if (posterRevealFallbackTimer === null) return
 
   window.clearTimeout(posterRevealFallbackTimer)
   posterRevealFallbackTimer = null
 }
 
-/** 仅允许当前真实海报请求完成 renderer 排除提交。 */
+/** 仅允许当前真实海报请求登记已展示状态。 */
 function completePosterReveal(revision: number, src: string) {
   if (revision !== imageRequestRevision.value || !src || !isImageLoaded.value || imageLoadError.value) return
 
@@ -113,7 +108,6 @@ function completePosterReveal(revision: number, src: string) {
     window.clearTimeout(posterRevealFallbackTimer)
     posterRevealFallbackTimer = null
   }
-  hasCompletedPosterReveal.value = true
   rememberMediaPosterReveal(src)
 }
 
@@ -132,8 +126,6 @@ const subscribeLabel = computed(() => {
 // 本地存在状态
 const isExists = ref(false)
 const existsStatusLoaded = ref(false)
-const existsItemId = ref<string>()
-const existsServer = ref<string>()
 
 // 当前媒体已订阅的季号
 const subscribedSeasons = ref<number[]>([])
@@ -150,12 +142,6 @@ const sourceIconDict: Record<string, string> = {
   themoviedb: getLogoUrl('tmdb'),
   douban: getLogoUrl('douban-black'),
   bangumi: getLogoUrl('bangumi'),
-}
-
-const musicSourceIconDict: Record<string, { color: string; icon: string }> = {
-  musicbrainz: { color: '#eb743b', icon: 'mdi-music-circle' },
-  theaudiodb: { color: '#35a7a0', icon: 'mdi-music-box-multiple' },
-  doubanmusic: { color: '#00b51d', icon: 'mdi-music-circle' },
 }
 
 // 媒体卡片只消费后端统一的主来源字段。
@@ -203,7 +189,7 @@ function openSearchSiteDialog() {
 // 查询与当前媒体类型兼容的站点
 async function querySites() {
   try {
-    const mediaType = props.media?.type === '电视剧' ? 'tv' : props.media?.type === '音乐' ? 'music' : 'movie'
+    const mediaType = props.media?.type === '电视剧' ? 'tv' : 'movie'
     const data: Site[] = await getSharedConfiguration(`site/media/${mediaType}`)
 
     // 过滤站点，只有启用的站点才显示
@@ -228,10 +214,9 @@ function getMediaId() {
   return getMediaSubscribeId(props.media)
 }
 
-/** 订阅缓存按来源、音乐实体及季号隔离。 */
+/** 订阅缓存按来源及季号隔离。 */
 function getSubscribeStatusKey(season: number | null = props.media?.season ?? null) {
-  const identity = props.media?.type === '音乐' ? getMusicKey(props.media) : getMediaId()
-  return `${identity}::${season ?? 'all'}`
+  return `${getMediaId()}::${season ?? 'all'}`
 }
 
 /** 入库状态使用同一媒体身份与当前季号，避免卡片复用串用缓存。 */
@@ -251,7 +236,6 @@ function getExistsStatusKey() {
 function getChipColor(type: string) {
   if (type === '电影') return 'media-card-badge--movie'
   else if (type === '电视剧') return 'media-card-badge--tv'
-  else if (type === '音乐') return 'media-card-badge--music'
   else return 'media-card-badge--rating'
 }
 
@@ -270,7 +254,7 @@ async function handleCheckSubscribe() {
   }
 }
 
-/** 已订阅剧集按需读取各季及模式，原按钮和原生菜单共用结果。 */
+/** 已订阅剧集按需读取各季及模式，供订阅按钮使用。 */
 async function querySubscribedSeasons() {
   if (
     props.media?.type !== '电视剧' ||
@@ -319,19 +303,11 @@ async function handleCheckExists() {
       if (status.legacyFailures?.exists) throw new Error(status.legacyFailures.exists)
     }
     if (revision !== statusRevision) return
-    existsItemId.value = exists ? status?.item_id || undefined : undefined
-    existsServer.value = exists ? status?.server || undefined : undefined
     setCachedMediaExistsStatus(key, exists)
     existsStatusLoaded.value = true
   } catch (error) {
     if (!isApiRequestCancellation(error)) console.error(error)
   }
-}
-
-/** 只从电影媒体卡片发起单文件播放；电视剧仍需在详情页选择具体单集。 */
-function playExistingMovie() {
-  if (props.media?.type !== '电影' || !existsItemId.value) return
-  playMediaServerLibraryItem(existsItemId.value, props.media.title || '', existsServer.value)
 }
 
 // 调用API检查是否已订阅，电视剧需要指定季
@@ -354,9 +330,7 @@ function goMediaDetail(isHovering = false) {
   if (isHovering) {
     resetMediaCardDetailState()
 
-    if (props.media?.type === '音乐') {
-      router.push(buildMusicDetailRoute(props.media))
-    } else if (props.media?.collection_id) {
+    if (props.media?.collection_id) {
       // 跳转到合集列表
       router.push({
         path: `/browse/tmdb/collection/${props.media?.collection_id}`,
@@ -443,7 +417,6 @@ function handleSearch() {
       title: props.media?.title,
       year: props.media?.year,
       season: props.media?.season,
-      ...(props.media?.type === '音乐' ? { music_type: props.media.music_type ?? 'recording' } : {}),
       sites: selectedSites.value.join(','),
     },
   })
@@ -464,7 +437,7 @@ function stopStatusObserver() {
 function observeMediaStatus() {
   const card = mediaCardRef.value
   if (!isCardActive || !card || statusObserver || !props.media || props.media.collection_id) return
-  if (subscribeStatusLoaded.value && (existsStatusLoaded.value || props.media.type === '音乐')) return
+  if (subscribeStatusLoaded.value && existsStatusLoaded.value) return
 
   const observer = new IntersectionObserver(
     async entries => {
@@ -476,7 +449,7 @@ function observeMediaStatus() {
 
       const check = Promise.all([
         subscribeStatusLoaded.value ? undefined : handleCheckSubscribe(),
-        existsStatusLoaded.value || props.media?.type === '音乐' ? undefined : handleCheckExists(),
+        existsStatusLoaded.value ? undefined : handleCheckExists(),
       ])
       pendingStatusCheck = check
       await check
@@ -488,11 +461,9 @@ function observeMediaStatus() {
   observer.observe(card)
 }
 
-// 媒体占位图标：电影/电视剧/音乐各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
+// 媒体占位图标：电影/电视剧各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
 const placeholderIcon = computed(() => {
   switch (props.media?.type) {
-    case '音乐':
-      return 'mdi-album'
     case '电视剧':
       return 'mdi-television-classic'
     case '电影':
@@ -503,22 +474,12 @@ const placeholderIcon = computed(() => {
 
 // 请求身份由真实地址决定；错误占位不能反过来触发同一地址的自动重试。
 const resolvedPosterUrl = computed(() => {
-  if (props.media?.type === '音乐') {
-    // 音乐封面优先使用 cover_url（ListenBrainz/MusicBrainz 统计接口返回），回退到 poster_path
-    const musicCover = props.media?.cover_url || props.media?.poster_path
-    if (!musicCover) return ''
-    return getDisplayImageUrl(musicCover, globalSettings.GLOBAL_IMAGE_CACHE)
-  }
   const url = props.media?.poster_path?.replace('original', 'w500')
   if (!url) return ''
   return getDisplayImageUrl(url, globalSettings.GLOBAL_IMAGE_CACHE)
 })
 
 const getImgUrl = computed(() => (imageLoadError.value ? '' : resolvedPosterUrl.value))
-
-const hasLoadedRealPoster = computed(
-  () => Boolean(getImgUrl.value) && isImageLoaded.value && hasCompletedPosterReveal.value && !imageLoadError.value,
-)
 
 /** 为当前图片实例绑定不可跨媒体复用的成功与失败回调。 */
 const imageRequest = computed(() => {
@@ -590,46 +551,6 @@ const subscribeActions = useMediaSubscribe({
   getSubscribeStatusKey,
 })
 
-/** 长按菜单为已入库电影提供播放；电视剧需在详情页明确选择具体单集。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => {
-  const identity = getMediaSubscribeIdentity(props.media)
-  return {
-    key: identity
-      ? JSON.stringify([
-          identity.mediaKey,
-          props.media?.type,
-          props.media?.season ?? null,
-          props.media?.music_type ?? null,
-        ])
-      : undefined,
-    title: props.media?.title,
-    available: () => !props.media?.collection_id,
-    items: () => [
-      nativeCardAction('play', {
-        title: t('file.play'),
-        icon: 'mdi-play',
-        visible: canUseNativeMediaPlayback() && props.media?.type === '电影' && Boolean(existsItemId.value),
-        invoke: playExistingMovie,
-      }),
-      nativeCardAction('search', {
-        title: t('common.search'),
-        icon: 'mdi-magnify',
-        visible: canSearch.value,
-        invoke: clickSearch,
-      }),
-      nativeCardAction('subscribe', {
-        title: subscribeLabel.value,
-        icon: subscribeIcon.value,
-        color: isSubscribed.value ? 'error' : undefined,
-        selected: isSubscribed.value,
-        enabled: subscribeStatusLoaded.value,
-        visible: canSubscribe.value,
-        invoke: handleSubscribe,
-      }),
-    ],
-  }
-})
-
 watch(isSubscribed, subscribed => {
   subscribedSeasonsLoaded.value = false
   if (!subscribed) {
@@ -647,8 +568,6 @@ watch(
     existsStatusLoaded.value = false
     isSubscribed.value = false
     isExists.value = false
-    existsItemId.value = undefined
-    existsServer.value = undefined
     stopStatusObserver()
     observeMediaStatus()
   },
@@ -708,11 +627,9 @@ onBeforeUnmount(() => {
       <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
       <div ref="mediaCardRef" v-bind="hover.props" class="media-card-hover-area" @mouseenter="querySubscribedSeasons">
         <VCard
-          v-native-card-menu="nativeCardMenu"
           :height="props.height"
           :width="props.width"
           :ripple="false"
-          :data-glass-optical-mode="hasLoadedRealPoster ? 'excluded' : undefined"
           class="app-hover-lift-card outline-none media-card"
           :class="{
             'app-hover-lift-card--hovering': isMediaCardActive(hover.isHovering),
@@ -811,12 +728,6 @@ onBeforeUnmount(() => {
             v-if="!isMediaCardActive(hover.isHovering) && isImageLoaded && mediaSource && !imageLoadError"
           >
             <VIcon v-if="mediaSource === 'anilist'" color="#02a9ff" icon="mdi-alpha-a-circle" size="20" />
-            <VIcon
-              v-else-if="musicSourceIconDict[mediaSource]"
-              :color="musicSourceIconDict[mediaSource].color"
-              :icon="musicSourceIconDict[mediaSource].icon"
-              size="20"
-            />
             <VImg
               v-else
               cover
@@ -923,8 +834,6 @@ onBeforeUnmount(() => {
   padding-inline: 0.4375rem !important;
   border: 1px solid rgba(248, 250, 252, 0.14) !important;
   border-radius: 9999px !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
   background: rgba(11, 19, 34, 0.7) !important;
   background-image: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22) !important;
@@ -950,10 +859,6 @@ onBeforeUnmount(() => {
 
 .media-card-badge--tv::before {
   background: var(--mp-on-media-tv);
-}
-
-.media-card-badge--music::before {
-  background: var(--mp-on-media-music);
 }
 
 .media-card-badge__star {

@@ -10,11 +10,9 @@ import { renderWithProviders } from '@tests/support/render'
 import { flushPromises } from '@vue/test-utils'
 import { computed, defineComponent, h, KeepAlive, nextTick, ref, unref, type PropType } from 'vue'
 import { RouterView } from 'vue-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NativeLayoutAdapter } from '@/native/layout'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const transferHistorySource = readFileSync(resolve(cwd(), 'src/views/reorganize/TransferHistoryView.vue'), 'utf8')
-const nativeLayout = new NativeLayoutAdapter(document, window)
 
 const mocks = vi.hoisted(() => ({
   apiDelete: vi.fn(),
@@ -24,9 +22,6 @@ const mocks = vi.hoisted(() => ({
   desktop: true,
   dynamicButtonConfig: undefined as Record<string, unknown> | undefined,
   openSharedDialog: vi.fn(),
-  progressCallback: undefined as ((event: MessageEvent) => unknown) | undefined,
-  progressStart: vi.fn(),
-  progressStop: vi.fn(),
   toastError: vi.fn(),
   toastSuccess: vi.fn(),
 }))
@@ -67,18 +62,6 @@ vi.mock('@/composables/usePWA', () => ({
 
 vi.mock('@/composables/useAvailableHeight', () => ({
   useAvailableHeight: () => ({ availableHeight: ref(600), viewportHeight: ref(900) }),
-}))
-
-vi.mock('@/composables/useBackground', () => ({
-  useBackground: () => ({
-    useProgressSSE: (_url: string, callback: (event: MessageEvent) => unknown) => {
-      mocks.progressCallback = callback
-      return {
-        start: mocks.progressStart,
-        stop: mocks.progressStop,
-      }
-    },
-  }),
 }))
 
 vi.mock('@/composables/useSharedDialog', () => ({
@@ -133,35 +116,12 @@ const HistoryTableStub = defineComponent({
             )
           : {}
 
-      const groups = new Map<string, TransferHistory[]>()
       const groupKey = props.groupBy[0]?.key
-      if (groupKey && slots['group-header']) {
-        for (const item of props.items) {
-          const key = String((item as unknown as Record<string, unknown>)[groupKey] ?? '')
-          groups.set(key, [...(groups.get(key) || []), item])
-        }
-      }
-
-      const groupHeaders = [...groups].flatMap(([value, items]) => {
-        if (!(items[0] as TransferHistory & { history_group_is_music_album?: boolean }).history_group_is_music_album) {
-          return []
-        }
-        return (
-          slots['group-header']?.({
-            columns: props.headers,
-            isGroupOpen: () => false,
-            item: { items: items.map(item => ({ value: item })), value },
-            toggleGroup: () => undefined,
-          }) ?? []
-        )
-      })
-
       const displayedItems = stubDisplayOrder(props.items)
 
       return h('section', { 'aria-label': '整理历史桌面列表', 'data-grouped': Boolean(groupKey) }, [
         h('output', { 'aria-label': '整理历史排序结果' }, JSON.stringify(sortResults)),
         ...(slots['body.prepend']?.({ groupedItems: displayedItems.map(raw => ({ type: 'item', raw })) }) ?? []),
-        ...groupHeaders,
         ...displayedItems.map(item =>
           h(
             'article',
@@ -463,7 +423,6 @@ async function renderHistory(initialRoute = '/history', canManage = true, realVi
     initialState: {
       globalSettings: {
         data: {
-          AI_AGENT_ENABLE: true,
           GLOBAL_IMAGE_CACHE: false,
         },
       },
@@ -512,7 +471,7 @@ async function renderHistoryRoute(initialRoute = '/history', downloadingBeforeEn
     },
     initialRoute,
     initialState: {
-      globalSettings: { data: { AI_AGENT_ENABLE: true, GLOBAL_IMAGE_CACHE: false } },
+      globalSettings: { data: { GLOBAL_IMAGE_CACHE: false } },
       user: { permissions: ['manage'], superUser: true },
     },
     routes: [
@@ -557,23 +516,17 @@ function getDialogCall(index = 0) {
 }
 
 describe('TransferHistoryView', () => {
-  afterEach(() => {
-    nativeLayout.setActive(false)
-    delete window.MoviePilotNative
-  })
-
   beforeEach(() => {
     stubDisplayOrder = items => items
     mocks.appMode = true
     mocks.desktop = true
     mocks.dynamicButtonConfig = undefined
-    mocks.progressCallback = undefined
     mocks.apiDelete.mockResolvedValue(deleteResultResponse())
     mocks.apiGet.mockImplementation((path: string) => {
       if (path === 'storage/options') return Promise.resolve(storageResponse())
       return Promise.resolve(historyResponse([]))
     })
-    mocks.apiPost.mockResolvedValue({ data: { history_ids: [1], progress_key: 'progress-1' }, success: true })
+    mocks.apiPost.mockResolvedValue({ data: null, success: true })
     mocks.openSharedDialog.mockImplementation(() => ({
       close: vi.fn(),
       id: 1,
@@ -620,90 +573,6 @@ describe('TransferHistoryView', () => {
     )
     expect(item.src_storage).toBe('smb')
     expect(item.dest_storage).toBe('storage-second')
-  })
-
-  it('成功整理历史播放目标文件并把不含路径的票据交给原生桥', async () => {
-    nativeLayout.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: () => undefined,
-    }
-    const item = createHistory(31, '精确目标', {
-      status: true,
-      src_fileitem: {
-        storage: 'local',
-        type: 'file',
-        name: '源文件.mkv',
-        path: '/downloads/源文件.mkv',
-      } as TransferHistory['src_fileitem'],
-      dest_fileitem: {
-        storage: 'local',
-        type: 'file',
-        name: '目标文件.mkv',
-        path: '/library/目标文件.mkv',
-      } as TransferHistory['dest_fileitem'],
-    })
-    mocks.apiGet.mockImplementation((path: string) =>
-      Promise.resolve(path === 'storage/options' ? storageResponse() : historyResponse([item])),
-    )
-    const ticket = `file.${'a'.repeat(240)}`
-    mocks.apiPost.mockResolvedValue({ item_id: ticket })
-    const playbackEvents: CustomEvent[] = []
-    window.addEventListener('moviepilot:playback-open', event => playbackEvents.push(event as CustomEvent), {
-      once: true,
-    })
-
-    await renderHistory('/history')
-    await screen.findByText('精确目标')
-    await fireEvent.click(screen.getByRole('button', { name: '播放此文件' }))
-
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith(
-        'mediaserver/stream-ticket',
-        expect.objectContaining({ file: expect.objectContaining({ path: '/library/目标文件.mkv' }) }),
-      ),
-    )
-    expect(playbackEvents[0]?.detail).toEqual({ itemId: ticket, title: '精确目标' })
-  })
-
-  it('失败整理历史只请求源文件票据', async () => {
-    nativeLayout.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: () => undefined,
-    }
-    const item = createHistory(32, '失败记录', {
-      status: false,
-      src_fileitem: {
-        storage: 'local',
-        type: 'file',
-        name: '待整理.mkv',
-        path: '/downloads/待整理.mkv',
-      } as TransferHistory['src_fileitem'],
-      dest_fileitem: {
-        storage: 'local',
-        type: 'file',
-        name: '不应播放.mkv',
-        path: '/library/不应播放.mkv',
-      } as TransferHistory['dest_fileitem'],
-    })
-    mocks.apiGet.mockImplementation((path: string) =>
-      Promise.resolve(path === 'storage/options' ? storageResponse() : historyResponse([item])),
-    )
-    mocks.apiPost.mockResolvedValue({ item_id: `file.${'b'.repeat(240)}` })
-
-    await renderHistory('/history')
-    await screen.findByText('失败记录')
-    await fireEvent.click(screen.getByRole('button', { name: '播放此文件' }))
-
-    await waitFor(() =>
-      expect(mocks.apiPost).toHaveBeenCalledWith(
-        'mediaserver/stream-ticket',
-        expect.objectContaining({ file: expect.objectContaining({ path: '/downloads/待整理.mkv' }) }),
-      ),
-    )
   })
 
   it('returns the virtual list to the top only after the next page has loaded', async () => {
@@ -790,13 +659,10 @@ describe('TransferHistoryView', () => {
     expect(screen.getByLabelText('媒体整理历史')).toHaveAttribute('data-grouped', 'true')
   })
 
-  it('remembers a manual flat view after remounting even when the page contains a music album', async () => {
-    const tracks = [
-      createHistory(1, '第一首', { dest: '/media/Album/01.flac', type: '音乐' }),
-      createHistory(2, '第二首', { dest: '/media/Album/02.flac', type: '音乐' }),
-    ]
+  it('remembers a manual flat view after remounting', async () => {
+    const histories = [createHistory(1, '同名记录'), createHistory(2, '同名记录')]
     mocks.apiGet.mockImplementation((path: string) =>
-      Promise.resolve(path === 'storage/options' ? storageResponse() : historyResponse(tracks)),
+      Promise.resolve(path === 'storage/options' ? storageResponse() : historyResponse(histories)),
     )
     const first = await renderHistory('/history?grouped=true')
     await flushPromises()
@@ -945,114 +811,7 @@ describe('TransferHistoryView', () => {
     await waitFor(() => expect(requests).toEqual([{ count: 50, page: 1, status: false, title: '失败' }]))
   })
 
-  it.each([null, 'invalid'])('automatically groups music albums with no valid saved preference (%s)', async saved => {
-    if (saved !== null) localStorage.setItem('transferHistory.grouped', saved)
-    const tracks = [
-      createHistory(1, '女骑士', {
-        dest: '/media/徐良/情话 (2013)/01 - 女骑士.flac',
-        src: '/downloads/徐良 情话/01 - 女骑士.flac',
-        type: '音乐',
-      }),
-      createHistory(2, '悲伤的李白', {
-        dest: '/media/徐良/情话 (2013)/02 - 悲伤的李白.flac',
-        src: '/downloads/徐良 情话/02 - 悲伤的李白.flac',
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(tracks))
-    })
-
-    const { container, router } = await renderHistory('/history')
-
-    await waitFor(() => expect(router.currentRoute.value.query.grouped).toBe('true'))
-    expect(localStorage.getItem('transferHistory.grouped')).toBe(saved)
-    const rows = [...container.querySelectorAll<HTMLElement>('[data-history-group-key]')]
-    expect(rows).toHaveLength(2)
-    expect(rows[0]?.dataset.historyGroupKey).toBe(rows[1]?.dataset.historyGroupKey)
-    expect(rows[0]?.dataset.historyGroupKey).toContain('/media/徐良/情话 (2013)')
-  })
-
-  it('shows a useful album summary while music history is collapsed', async () => {
-    const tracks = [
-      createHistory(1, 'Hotel California', {
-        category: 'Album / Compilation',
-        date: '2000-01-02 00:35:10',
-        dest: '/media/Eagles/Hotel California (1976)/01 - Hotel California.dsf',
-        image: 'https://example.com/hotel-california.jpg',
-        src: '/media/Eagles/Hotel California (1976)/01 - Hotel California.dsf',
-        src_fileitem: { size: 1024 } as TransferHistory['src_fileitem'],
-        src_storage: 'library',
-        type: '音乐',
-      }),
-      createHistory(2, 'New Kid in Town', {
-        category: 'Album / Compilation',
-        date: '2000-01-02 00:36:15',
-        dest: '/media/Eagles/Hotel California (1976)/02 - New Kid in Town.dsf',
-        image: 'https://example.com/hotel-california.jpg',
-        src: '/media/Eagles/Hotel California (1976)/02 - New Kid in Town.dsf',
-        src_fileitem: { size: 1024 } as TransferHistory['src_fileitem'],
-        src_storage: 'library',
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(tracks))
-    })
-
-    await renderHistory('/history?grouped=true')
-
-    expect(await screen.findByText('Hotel California (1976)')).toBeInTheDocument()
-    expect(screen.getByText('Eagles')).toBeInTheDocument()
-    expect(screen.getAllByText('Album / Compilation')).toHaveLength(3)
-    expect(screen.getByText('/media/Eagles/Hotel California (1976)')).toBeInTheDocument()
-    expect(screen.getByText('2.00 KB')).toBeInTheDocument()
-    expect(
-      screen
-        .getAllByTitle('2000-01-02 00:36:15')
-        .some(element => element.classList.contains('transfer-history-album-summary__fact')),
-    ).toBe(true)
-    expect(screen.getByText('成功 2')).toBeInTheDocument()
-    expect(screen.getByRole('img', { name: 'Hotel California (1976)' })).toHaveAttribute(
-      'src',
-      'https://example.com/hotel-california.jpg',
-    )
-  })
-
-  it('groups failed music records by their source album directory and source storage', async () => {
-    const tracks = [
-      createHistory(1, 'Track 1', {
-        dest: '/media/Artist/Predicted Album A/01.flac',
-        src: '/downloads/Album Bundle/01.flac',
-        status: false,
-        type: '音乐',
-      }),
-      createHistory(2, 'Track 2', {
-        dest: '/media/Artist/Predicted Album B/02.flac',
-        src: '/downloads/Album Bundle/02.flac',
-        status: false,
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(tracks))
-    })
-
-    const { container } = await renderHistory('/history')
-
-    const rows = await waitFor(() => {
-      const items = [...container.querySelectorAll<HTMLElement>('[data-history-group-key]')]
-      expect(items).toHaveLength(2)
-      return items
-    })
-    expect(rows[0]?.dataset.historyGroupKey).toBe('music:["downloads","/downloads/Album Bundle"]')
-    expect(rows[1]?.dataset.historyGroupKey).toBe(rows[0]?.dataset.historyGroupKey)
-  })
-
-  it('preserves the original exact-title grouping identity for non-music records', async () => {
+  it('preserves the original exact-title grouping identity', async () => {
     const histories = [
       createHistory(1, 'Shared Title', { type: '电影' }),
       createHistory(2, 'Shared Title', { type: '电视剧' }),
@@ -1079,130 +838,6 @@ describe('TransferHistoryView', () => {
       'title:""',
       'title:"未知"',
     ])
-  })
-
-  it('keeps music album and non-music title group namespaces separate', async () => {
-    const musicKeyAsTitle = 'music:["library","/media/Artist/Album"]'
-    const histories = [
-      createHistory(1, 'Track', {
-        dest: '/media/Artist/Album/01.flac',
-        type: '音乐',
-      }),
-      createHistory(2, musicKeyAsTitle),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { container } = await renderHistory('/history?grouped=true')
-
-    const rows = await waitFor(() => {
-      const items = [...container.querySelectorAll<HTMLElement>('[data-history-group-key]')]
-      expect(items).toHaveLength(2)
-      return items
-    })
-    expect(rows[0]?.dataset.historyGroupKey).toBe(musicKeyAsTitle)
-    expect(rows[1]?.dataset.historyGroupKey).toBe(`title:${JSON.stringify(musicKeyAsTitle)}`)
-  })
-
-  it('does not auto-group non-music titles that resemble music group keys', async () => {
-    const histories = [createHistory(1, 'music:archive'), createHistory(2, 'music:archive')]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { router } = await renderHistory('/history')
-
-    await waitFor(() => expect(screen.getAllByText('music:archive')).toHaveLength(2))
-    expect(router.currentRoute.value.query.grouped).toBeUndefined()
-  })
-
-  it('does not auto-group music records without a shared album directory', async () => {
-    const histories = [
-      createHistory(1, 'Unknown Track', { dest: '', src: '01.flac', type: '音乐' }),
-      createHistory(2, 'Unknown Track', { dest: '', src: '02.flac', type: '音乐' }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { router } = await renderHistory('/history')
-
-    await waitFor(() => expect(screen.getAllByText('Unknown Track')).toHaveLength(2))
-    expect(router.currentRoute.value.query.grouped).toBeUndefined()
-  })
-
-  it('does not use a planned destination when a failed source path has no directory', async () => {
-    const histories = [
-      createHistory(1, 'Track 1', {
-        dest: '/media/Artist/Predicted Album/01.flac',
-        src: '01.flac',
-        status: false,
-        type: '音乐',
-      }),
-      createHistory(2, 'Track 2', {
-        dest: '/media/Artist/Predicted Album/02.flac',
-        src: '02.flac',
-        status: false,
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { router } = await renderHistory('/history')
-
-    await waitFor(() => expect(screen.getByText('Track 1')).toBeInTheDocument())
-    expect(router.currentRoute.value.query.grouped).toBeUndefined()
-  })
-
-  it('does not count repeated history rows for one file as multiple album tracks', async () => {
-    const histories = [
-      createHistory(1, 'Track', {
-        dest: '/media/Artist/Album/01.flac',
-        type: '音乐',
-      }),
-      createHistory(2, 'Track retry', {
-        dest: '/media/Artist/Album/01.flac',
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { router } = await renderHistory('/history')
-
-    await waitFor(() => expect(screen.getByText('Track retry')).toBeInTheDocument())
-    expect(router.currentRoute.value.query.grouped).toBeUndefined()
-  })
-
-  it('respects an explicit flat-view choice for a multi-track music album', async () => {
-    const tracks = [
-      createHistory(1, 'Track 1', {
-        dest: 'D:\\Music\\Artist\\Album\\01.flac',
-        type: '音乐',
-      }),
-      createHistory(2, 'Track 2', {
-        dest: 'D:\\Music\\Artist\\Album\\02.flac',
-        type: '音乐',
-      }),
-    ]
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'system/setting/public/Storages') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(tracks))
-    })
-
-    const { container, router } = await renderHistory('/history?grouped=false')
-
-    await waitFor(() => expect(container.querySelectorAll('[data-history-group-key]')).toHaveLength(2))
-    expect(router.currentRoute.value.query.grouped).toBe('false')
   })
 
   it('selects a mobile status from the titlebar dropdown and refreshes with the explicit status query', async () => {
@@ -1488,13 +1123,13 @@ describe('TransferHistoryView', () => {
     expect(screen.getByText('已选择 1/2 项')).toBeInTheDocument()
   })
 
-  it.each(['电视剧', '音乐'])('toggles the entire %s group row without toggling on selection', async type => {
+  it('toggles the entire group row without toggling on selection', async () => {
     const histories = [1, 2].map(id =>
       createHistory(id, '测试分组', {
-        type,
-        seasons: type === '电视剧' ? 'S01' : undefined,
-        episodes: type === '电视剧' ? `E0${id}` : undefined,
-        dest: `/media/Artist/测试分组/${id}.flac`,
+        type: '电视剧',
+        seasons: 'S01',
+        episodes: `E0${id}`,
+        dest: `/media/测试分组/${id}.mkv`,
       }),
     )
     mocks.apiGet.mockImplementation((path: string) =>
@@ -1618,23 +1253,6 @@ describe('TransferHistoryView', () => {
         expect(container.querySelector(`time[datetime="${date}"]`)?.textContent).toBe(text)
       },
     )
-
-    it('uses the same calendar date in a collapsed album summary', async () => {
-      vi.useFakeTimers({ toFake: ['Date'] })
-      vi.setSystemTime(new Date(2026, 10, 12, 21, 4))
-      const date = '2026-11-10 21:05:39'
-      histories = [1, 2].map(id =>
-        createHistory(id, `Track ${id}`, { date, dest: `/media/Artist/Album/${id}.flac`, type: '音乐' }),
-      )
-
-      const { container } = await renderHistory('/history?grouped=true', true, true)
-      await screen.findByText('Album')
-
-      expect(container.querySelectorAll('.transfer-history-desktop-record')).toHaveLength(0)
-      expect(
-        container.querySelector(`.transfer-history-album-summary__fact[title="${date}"]`)?.textContent?.trim(),
-      ).toBe('前天')
-    })
 
     it.each([true, false])(
       'preserves empty and unparseable history on desktop=%s without invalid labels',
@@ -1771,16 +1389,16 @@ describe('TransferHistoryView', () => {
   })
 
   it('does not restore the history route after navigation changes the global query', async () => {
-    const tracks = [
-      createHistory(1, 'Hotel California', {
-        dest: '/media/Eagles/Hotel California (1976)/01 - Hotel California.dsf',
-        src: '/downloads/Eagles - Hotel California/01 - Hotel California.dsf',
-        type: '音乐',
+    const histories = [
+      createHistory(1, '星际穿越', {
+        dest: '/media/电影/星际穿越 (2014)/星际穿越 (2014).mkv',
+        src: '/downloads/Interstellar.2014/Interstellar.2014.mkv',
+        type: '电影',
       }),
     ]
     mocks.apiGet.mockImplementation((path: string) => {
       if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse(tracks))
+      return Promise.resolve(historyResponse(histories))
     })
 
     const { router } = await renderHistory('/history?itemsPerPage=50&currentPage=1&grouped=true')
@@ -1809,13 +1427,13 @@ describe('TransferHistoryView', () => {
 
     historyRequest.resolve(
       historyResponse([
-        createHistory(1, 'Hotel California', {
-          dest: '/media/Eagles/Hotel California (1976)/01 - Hotel California.dsf',
-          type: '音乐',
+        createHistory(1, '测试剧集', {
+          dest: '/media/电视剧/测试剧集/Season 1/测试剧集 S01E01.mkv',
+          type: '电视剧',
         }),
-        createHistory(2, 'New Kid in Town', {
-          dest: '/media/Eagles/Hotel California (1976)/02 - New Kid in Town.dsf',
-          type: '音乐',
+        createHistory(2, '测试剧集', {
+          dest: '/media/电视剧/测试剧集/Season 1/测试剧集 S01E02.mkv',
+          type: '电视剧',
         }),
       ]),
     )
@@ -1980,28 +1598,6 @@ describe('TransferHistoryView', () => {
     expect(transferHistorySource).not.toContain("storageDict[item?.dest_storage || '']")
   })
 
-  it('shows actual audio specs in mobile music history', async () => {
-    mocks.desktop = false
-    const item = createHistory(2, '晴天', {
-      audio_format: 'FLAC',
-      bit_depth: 24,
-      bitrate: 2_304_000,
-      category: '华语流行',
-      sample_rate: 96_000,
-      type: '音乐',
-      year: '2003',
-    })
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([item]))
-    })
-
-    await renderHistory()
-    await fireEvent.click(screen.getByRole('button', { name: '加载下一页' }))
-
-    expect(await screen.findByText('华语流行 / 2003 / FLAC · 24-bit · 96 kHz · 2,304 kbps')).toBeInTheDocument()
-  })
-
   it('shows subtitle and attached audio as distinct history categories', async () => {
     mocks.desktop = false
     const histories = [
@@ -2130,13 +1726,13 @@ describe('TransferHistoryView', () => {
     [true, true],
     [false, false],
     [false, true],
-  ])('serializes music deletion by ID on desktop=%s batch=%s', async (desktop, batch) => {
-    // 通过真实页面生成专辑摘要，并模拟 HTTP 客户端序列化，防止循环引用被 API mock 掩盖。
+  ])('serializes deletion by ID on desktop=%s batch=%s', async (desktop, batch) => {
+    // 模拟 HTTP 客户端序列化，确认删除请求只携带记录 ID。
     mocks.desktop = desktop
-    const item = createHistory(7, '音乐删除回归', {
-      dest: '/media/歌手/专辑/01.flac',
+    const item = createHistory(7, '删除回归', {
+      dest: '/media/电影/regression/7.mkv',
       image: '/cover.jpg',
-      type: '音乐',
+      type: '电影',
     })
     const payloads: string[] = []
     mocks.apiGet.mockImplementation((path: string) => {
@@ -2150,7 +1746,7 @@ describe('TransferHistoryView', () => {
 
     const { container } = await renderHistory()
     if (!desktop) await fireEvent.click(screen.getByRole('button', { name: '加载下一页' }))
-    expect(await screen.findByText('音乐删除回归')).toBeInTheDocument()
+    expect(await screen.findByText('删除回归')).toBeInTheDocument()
     if (batch) {
       if (desktop) {
         await fireEvent.click(screen.getByRole('button', { name: '选择当前页' }))
@@ -2179,11 +1775,10 @@ describe('TransferHistoryView', () => {
 
     await renderHistory()
     expect(await screen.findByText('异常删除')).toBeInTheDocument()
-    i18n.global.locale.value = 'en-US'
     await fireEvent.click(screen.getByRole('button', { name: '删除' }))
     await getDialogCall().events.delete(false, false)
 
-    expect(mocks.toastError).toHaveBeenCalledWith('Failed to delete: Request failed')
+    expect(mocks.toastError).toHaveBeenCalledWith('删除失败：请求异常')
   })
 
   it('retries only the unfinished file step after a partial deletion', async () => {
@@ -2288,14 +1883,13 @@ describe('TransferHistoryView', () => {
     runDynamicAction('transferHistory.actions.selectAll')
     await nextTick()
     runDynamicAction('transferHistory.actions.batchDelete')
-    i18n.global.locale.value = 'zh-TW'
     await getDialogCall().events.delete(false, false)
 
-    expect(screen.getByRole('button', { name: '退出批量選擇' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '退出批量选择' })).toBeInTheDocument()
     expect(getDynamicMenuItems()?.find(item => item.titleKey === 'transferHistory.selectedCount')?.titleParams).toEqual(
       { count: 0, total: 0 },
     )
-    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('刪除失敗：2/3'))
+    expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('删除失败：2/3'))
 
     await fireEvent.click(screen.getByRole('button', { name: '加载下一页' }))
     expect(await screen.findByText('保留甲')).toBeInTheDocument()
@@ -2337,151 +1931,18 @@ describe('TransferHistoryView', () => {
     expect(getDynamicMenuItems()).toBeUndefined()
   })
 
-  it('owns the batch AI redo SSE lifecycle through the progress boundary', async () => {
-    const histories = [createHistory(1, 'AI 重整')]
-    let historyCalls = 0
+  it('keeps one outer container on desktop while flattening individual history rows', async () => {
     mocks.apiGet.mockImplementation((path: string) => {
       if (path === 'storage/options') return Promise.resolve(storageResponse())
-      historyCalls += 1
-      return Promise.resolve(historyResponse(histories))
-    })
-
-    const { unmount } = await renderHistory()
-    expect(await screen.findByText('AI 重整')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '选择当前页' }))
-    await nextTick()
-    runDynamicAction('transferHistory.actions.batchAiRedo')
-    await flushPromises()
-
-    expect(mocks.apiPost).toHaveBeenCalledWith('history/transfer/ai-redo', { history_ids: [1] })
-    expect(mocks.progressStart).toHaveBeenCalledOnce()
-    expect(mocks.progressCallback).toBeTypeOf('function')
-
-    await mocks.progressCallback?.(
-      new MessageEvent('message', {
-        data: JSON.stringify({ enable: true, text: '处理中' }),
-      }),
-    )
-    const progressController = mocks.openSharedDialog.mock.results[0]?.value as {
-      close: ReturnType<typeof vi.fn>
-      updateProps: ReturnType<typeof vi.fn>
-    }
-    expect(progressController.updateProps).toHaveBeenCalledWith({ text: '处理中' })
-
-    await mocks.progressCallback?.(
-      new MessageEvent('message', {
-        data: JSON.stringify({ data: { error: 'AI 失败', success: false }, enable: false }),
-      }),
-    )
-    expect(mocks.progressStop).toHaveBeenCalledOnce()
-    expect(progressController.close).toHaveBeenCalledOnce()
-    expect(mocks.toastError).toHaveBeenCalledWith('AI 失败')
-    expect(historyCalls).toBeGreaterThan(1)
-
-    unmount()
-    expect(mocks.progressStop).toHaveBeenCalled()
-  })
-
-  it('starts the single AI redo progress boundary with the accepted progress key', async () => {
-    const item = createHistory(7, '单条 AI')
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([item]))
-    })
-    mocks.apiPost.mockResolvedValueOnce({ data: { progress_key: 'single-progress' }, success: true })
-
-    await renderHistory()
-    expect(await screen.findByText('单条 AI')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '智能助手整理' }))
-    await flushPromises()
-
-    expect(mocks.apiPost).toHaveBeenCalledWith('history/transfer/7/ai-redo')
-    expect(mocks.progressStart).toHaveBeenCalledOnce()
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-  })
-
-  it('shows the durable retry rejection reason instead of a generic AI error', async () => {
-    const item = createHistory(8, '租约阻塞记录')
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([item]))
-    })
-    mocks.apiPost.mockResolvedValueOnce({
-      data: null,
-      message: '这条整理任务正在被其他进程处理，请等待结束后再试',
-      success: false,
-    })
-
-    await renderHistory()
-    await fireEvent.click(await screen.findByRole('button', { name: '智能助手整理' }))
-    await flushPromises()
-
-    expect(mocks.toastError).toHaveBeenCalledWith('这条整理任务正在被其他进程处理，请等待结束后再试')
-    expect(mocks.progressStart).not.toHaveBeenCalled()
-  })
-
-  it('does not start a single AI redo progress boundary when its POST resolves after unmount', async () => {
-    const item = createHistory(1, '卸载中的单条 AI')
-    const pending = createDeferred<{ data: { progress_key: string }; success: boolean }>()
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([item]))
-    })
-    mocks.apiPost.mockReturnValueOnce(pending.promise)
-
-    const { unmount } = await renderHistory()
-    expect(await screen.findByText('卸载中的单条 AI')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '智能助手整理' }))
-    unmount()
-    pending.resolve({ data: { progress_key: 'late-single' }, success: true })
-    await flushPromises()
-
-    expect(mocks.progressStart).not.toHaveBeenCalled()
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
-  })
-
-  it('does not start a batch AI redo progress boundary when its POST resolves after unmount', async () => {
-    const item = createHistory(1, '卸载中的批量 AI')
-    const pending = createDeferred<{
-      data: { history_ids: number[]; progress_key: string }
-      success: boolean
-    }>()
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([item]))
-    })
-    mocks.apiPost.mockReturnValueOnce(pending.promise)
-
-    const { unmount } = await renderHistory()
-    expect(await screen.findByText('卸载中的批量 AI')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '选择当前页' }))
-    await nextTick()
-    runDynamicAction('transferHistory.actions.batchAiRedo')
-    unmount()
-    pending.resolve({ data: { history_ids: [1], progress_key: 'late-batch' }, success: true })
-    await flushPromises()
-
-    expect(mocks.progressStart).not.toHaveBeenCalled()
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
-  })
-
-  it('keeps one outer glass container on desktop while flattening individual history rows', async () => {
-    mocks.apiGet.mockImplementation((path: string) => {
-      if (path === 'storage/options') return Promise.resolve(storageResponse())
-      return Promise.resolve(historyResponse([createHistory(1, '桌面无嵌套玻璃记录')]))
+      return Promise.resolve(historyResponse([createHistory(1, '桌面无嵌套容器记录')]))
     })
 
     const { container } = await renderHistory()
-    await screen.findByText('桌面无嵌套玻璃记录')
+    await screen.findByText('桌面无嵌套容器记录')
 
-    expect(container.querySelector('.transfer-history-desktop-page')).toHaveAttribute(
-      'data-glass-optical-mode',
-      'static-material',
-    )
+    expect(container.querySelector('.transfer-history-desktop-page')).toBeInTheDocument()
     expect(transferHistorySource).toContain('var(--mp-list-row-divider)')
-    expect(transferHistorySource).toContain(
-      '.transfer-history-desktop-virtual.v-table {\n    border: 1px solid var(--glass-border)',
-    )
+    expect(transferHistorySource).not.toContain('--glass-')
     expect(transferHistorySource).toContain('.transfer-history-desktop-record {\n  display: grid;')
   })
 })

@@ -200,16 +200,6 @@ describe('useTorrentFilter', () => {
     expect(filter.filterForm.site).toEqual(['Site A'])
   })
 
-  it('does not merge different music tracks merely because they share an album', () => {
-    const filter = useTorrentFilter()
-    const first = createTorrent({ name: '同一专辑', title: '第一首' })
-    const second = createTorrent({ name: '同一专辑', title: '第二首' })
-    first.meta_info.type = second.meta_info.type = '音乐'
-    first.meta_info.title = '第一首'
-    second.meta_info.title = '第二首'
-    expect(filter.filterCardData([first, second])).toHaveLength(2)
-  })
-
   it('keeps unconfirmed sources individually visible', () => {
     const filter = useTorrentFilter()
     const first = createTorrent({ title: '同名资源' })

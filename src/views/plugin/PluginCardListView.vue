@@ -38,9 +38,6 @@ import { openSharedDialog } from '@/composables/useSharedDialog'
 import { usePluginRuntimeStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
 import { resolvePluginInstallBlock } from '@/composables/usePluginInstallBlock'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import type { NativePanelSource } from '@/native/registry'
-import { nativePanelId } from '@/native/panel'
-import { nativeChromeActive } from '@/native/layout'
 
 // 国际化
 const { t } = useI18n()
@@ -112,34 +109,6 @@ registerHeaderTab({
       ),
       class: 'settings-icon-button',
       dataAttr: 'installed-filter-btn',
-      panel: () => ({
-        title: t('common.filter'),
-        search: { text: installedFilter.value || '', placeholder: t('plugin.name') },
-        onQuery: value => {
-          installedFilter.value = value
-        },
-        sections: [
-          {
-            id: 'installed-filter',
-            items: [
-              {
-                id: 'running',
-                title: t('plugin.running'),
-                icon: 'mdi-play-circle',
-                selected: enabledFilter.value,
-                invoke: toggleEnabledInstalledFilter,
-              },
-              {
-                id: 'updates',
-                title: t('plugin.hasNewVersion'),
-                icon: 'mdi-arrow-up-circle',
-                selected: hasUpdateFilter.value,
-                invoke: toggleHasUpdateInstalledFilter,
-              },
-            ],
-          },
-        ],
-      }),
       permission: 'admin',
       action: () => {
         filterInstalledPluginDialog.value = true
@@ -163,7 +132,6 @@ registerHeaderTab({
       color: computed(() => (isFilterFormEmpty.value ? 'gray' : 'primary')),
       class: 'settings-icon-button',
       dataAttr: 'market-filter-btn',
-      panel: () => nativeMarketFilterPanel(),
       permission: 'admin',
       action: () => {
         filterMarketPluginDialog.value = true
@@ -426,53 +394,6 @@ const authorFilterOptions = ref<string[]>([])
 const labelFilterOptions = ref<string[]>([])
 // 插件库过滤项
 const repoFilterOptions = ref<string[]>([])
-
-/** 系统筛选菜单只投影当前排序和多选条件，筛选结果继续由原有 watcher 计算。 */
-function nativeMarketFilterPanel(): NativePanelSource {
-  const filters = (['author', 'label', 'repo'] as const).map(key => {
-    const options =
-      key === 'author'
-        ? authorFilterOptions.value
-        : key === 'label'
-          ? labelFilterOptions.value
-          : repoFilterOptions.value
-    return {
-      id: key,
-      title: t(key === 'repo' ? 'plugin.repository' : `plugin.${key}`),
-      children: options.map(value => ({
-        id: nativePanelId(key, value),
-        title: value,
-        selected: filterForm[key].includes(value),
-        keepOpen: true,
-        invoke: () => {
-          filterForm[key] = filterForm[key].includes(value)
-            ? filterForm[key].filter(item => item !== value)
-            : [...filterForm[key], value]
-        },
-      })),
-    }
-  })
-  return {
-    title: t('common.filter'),
-    search: { text: filterForm.name || '', placeholder: t('plugin.name') },
-    onQuery: value => {
-      filterForm.name = value
-    },
-    sections: [
-      {
-        id: 'sort',
-        title: t('plugin.sortTitle'),
-        items: sortOptions.value.map(option => ({
-          id: option.value,
-          title: option.title,
-          selected: (activeSort.value || 'count') === option.value,
-          invoke: () => selectMarketSort(option.value),
-        })),
-      },
-      { id: 'filters', title: t('common.filter'), items: filters.filter(item => item.children.length) },
-    ],
-  }
-}
 
 // 插件文件夹配置
 const pluginFolders = ref<PluginFolderMap>({})
@@ -1791,7 +1712,7 @@ onMounted(async () => {
   isPluginPageActive.value = true
   await loadPluginOrderConfig()
   await loadPluginFolders() // 加载文件夹配置
-  // 全局入口与原生容器带目标插件进入时，已安装列表和运行时状态就绪即打开，市场列表与统计随后补齐。
+  // 全局入口带目标插件进入时，已安装列表和运行时状态就绪即打开，市场列表与统计随后补齐。
   await refreshData({}, async () => {
     if (userStore.superUser) await pluginRuntimeStore.refresh()
     await revealRoutePlugin()
@@ -2380,8 +2301,8 @@ function onDragStartPlugin(evt: { oldIndex?: number; item?: HTMLElement }) {
   <div
     class="plugin-card-list-view"
     :class="{
-      'plugin-card-list-view--fab-clearance': !nativeChromeActive && !appMode,
-      'plugin-card-list-view--app-shell': !nativeChromeActive && appMode,
+      'plugin-card-list-view--fab-clearance': !appMode,
+      'plugin-card-list-view--app-shell': appMode,
     }"
   >
     <!-- 已安装插件过滤下拉菜单 -->

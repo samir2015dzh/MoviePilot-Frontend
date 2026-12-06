@@ -28,6 +28,28 @@ module.exports = {
         'on-media': 'var(--mp-on-media)',
         'on-media-muted': 'var(--mp-on-media-muted)',
       },
+      // Tailwind 预检样式按 fontFamily.sans 给 html 设置字体，且在 Vuetify 样式之后加载；
+      // 这里与 Vuetify 的 $font-family-custom 保持同一系统字体栈，避免默认栈覆盖界面字体。
+      fontFamily: {
+        sans: [
+          '-apple-system',
+          'BlinkMacSystemFont',
+          '"Segoe UI"',
+          '"PingFang SC"',
+          '"Hiragino Sans GB"',
+          '"Microsoft YaHei"',
+          '"Noto Sans SC"',
+          '"Noto Sans CJK SC"',
+          '"Source Han Sans SC"',
+          'Roboto',
+          '"Helvetica Neue"',
+          'Arial',
+          'sans-serif',
+          '"Apple Color Emoji"',
+          '"Segoe UI Emoji"',
+          '"Segoe UI Symbol"',
+        ],
+      },
       borderRadius: {
         'mp-surface': 'var(--app-theme-surface-radius)',
         'mp-field': 'var(--app-field-radius)',

@@ -83,7 +83,6 @@ const tooltip = computed(() =>
 
 /* 插件没有可用 Logo 时，用与洗版徽标一致的深色半透明底加白色拼图图标 */
 .subscribe-source-mark__plugin {
-  backdrop-filter: blur(6px);
   background: rgba(0, 0, 0, 75%);
   color: #fff;
 }

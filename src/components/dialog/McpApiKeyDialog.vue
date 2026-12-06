@@ -68,7 +68,6 @@ const expiryOptions = computed(() => [
 
 /** 单把密钥可选收敛的权限分类，留空继承账号实时权限。 */
 const scopeOptions = computed<{ title: string; value: McpKeyScope }[]>(() => [
-  { title: t('profile.mcpKeyScopeDiscovery'), value: 'discovery' },
   { title: t('profile.mcpKeyScopeSearch'), value: 'search' },
   { title: t('profile.mcpKeyScopeSubscribe'), value: 'subscribe' },
   { title: t('profile.mcpKeyScopeManage'), value: 'manage' },
@@ -77,7 +76,6 @@ const scopeOptions = computed<{ title: string; value: McpKeyScope }[]>(() => [
 /** 格式化权限分类标签文案。 */
 function formatScopeLabel(scope: McpKeyScope): string {
   const labels: Record<McpKeyScope, string> = {
-    discovery: t('profile.mcpKeyScopeDiscovery'),
     search: t('profile.mcpKeyScopeSearch'),
     subscribe: t('profile.mcpKeyScopeSubscribe'),
     manage: t('profile.mcpKeyScopeManage'),

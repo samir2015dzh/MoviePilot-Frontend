@@ -8,8 +8,6 @@ import ClassificationRuleEditor from '@/components/classification/Classification
 import userEvent from '@testing-library/user-event'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
-import { nativeCardMenus } from '@/native/card'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('vuedraggable', async () => {
@@ -68,7 +66,6 @@ vi.mock('@/components/classification/ClassificationConditionBuilder.vue', async 
 const categories: ClassificationCategory[] = [
   { id: 'movie-cn', media_type: '电影', name: '华语电影', path: ['电影', '华语'], enabled: true, labels: [] },
   { id: 'tv-animation', media_type: '电视剧', name: '动画剧集', path: ['电视剧', '动画'], enabled: true, labels: [] },
-  { id: 'music-rock', media_type: '音乐', name: '摇滚专辑', path: ['音乐', '摇滚'], enabled: true, labels: [] },
 ]
 
 const fields: ClassificationFieldDefinition[] = [
@@ -78,16 +75,16 @@ const fields: ClassificationFieldDefinition[] = [
     group: '媒体',
     value_type: 'string_list',
     operators: ['contains_any'],
-    media_types: ['电影', '电视剧', '音乐'],
+    media_types: ['电影', '电视剧'],
     options: [],
     allow_custom_values: true,
-    source_support: { themoviedb: 'native', musicbrainz: 'partial' },
+    source_support: { themoviedb: 'native', douban: 'partial' },
   },
 ]
 
 const sourceOptions: ClassificationSourceOption[] = [
   { value: 'themoviedb', title: 'TheMovieDB' },
-  { value: 'musicbrainz', title: 'MusicBrainz' },
+  { value: 'douban', title: '豆瓣' },
 ]
 
 /** 创建测试规则，覆盖分类规则和标签规则共用的数据结构。 */
@@ -159,18 +156,6 @@ describe('ClassificationRuleEditor', () => {
     )
   })
 
-  it('排序后原生菜单仍复制同一条规则，并使用最新位置', async () => {
-    const rules = ['a', 'b', 'c', 'd'].map(id => createRule({ id, name: `规则 ${id}` }))
-    const editor = await renderEditor(rules)
-    const root = editor.container.querySelectorAll('.classification-rule')[1]!
-    const menu = readNativeCardMenu(root)!
-    expect(menu.items.map(item => item.id)).toEqual(['action-up', 'action-down', 'action-copy', 'action-delete'])
-    await userEvent.click(screen.getByRole('button', { name: '模拟拖拽反转' }))
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-copy', () => {})).toBe(true)
-    expect(editor.latestRules().map(rule => rule.id)).toEqual(['d', 'c', 'b', 'b-copy', 'a'])
-    expect(editor.latestRules()[3]!.name).toContain('规则 b')
-  })
-
   it('新增、复制和删除规则，并为副本生成独立稳定 ID', async () => {
     const user = userEvent.setup()
     const editor = await renderEditor([createRule()])
@@ -205,13 +190,13 @@ describe('ClassificationRuleEditor', () => {
     const user = userEvent.setup()
     const editor = await renderEditor([
       createRule(),
-      createRule({ id: 'rule-music', name: '音乐规则', priority: 1, media_types: ['音乐'] }),
+      createRule({ id: 'rule-doc', name: '纪录规则', priority: 1, media_types: ['电视剧'] }),
       createRule({ id: 'rule-tv', name: '剧集规则', priority: 2, media_types: ['电视剧'] }),
     ])
 
     await runRuleAction('电影规则', '下移')
     expect(editor.latestRules().map(rule => [rule.id, rule.priority])).toEqual([
-      ['rule-music', 0],
+      ['rule-doc', 0],
       ['rule-movie', 1],
       ['rule-tv', 2],
     ])
@@ -220,7 +205,7 @@ describe('ClassificationRuleEditor', () => {
     expect(editor.latestRules().map(rule => [rule.id, rule.priority])).toEqual([
       ['rule-tv', 0],
       ['rule-movie', 1],
-      ['rule-music', 2],
+      ['rule-doc', 2],
     ])
   })
 
@@ -238,19 +223,19 @@ describe('ClassificationRuleEditor', () => {
     const user = userEvent.setup()
     const editor = await renderEditor([createRule()])
 
-    await fireEvent.update(screen.getByLabelText('规则名称 1'), '音乐来源规则')
-    await fireEvent.update(screen.getByLabelText('规则编号 1'), 'rule-music-source')
-    await user.click(screen.getByRole('checkbox', { name: '启用规则 音乐来源规则' }))
-    await selectOption('媒体类型 音乐来源规则', '音乐')
-    await selectOption('数据来源 音乐来源规则', 'MusicBrainz')
+    await fireEvent.update(screen.getByLabelText('规则名称 1'), '豆瓣来源规则')
+    await fireEvent.update(screen.getByLabelText('规则编号 1'), 'rule-douban-source')
+    await user.click(screen.getByRole('checkbox', { name: '启用规则 豆瓣来源规则' }))
+    await selectOption('媒体类型 豆瓣来源规则', '电视剧')
+    await selectOption('数据来源 豆瓣来源规则', '豆瓣')
 
     expect(editor.latestRules()[0]).toEqual(
       expect.objectContaining({
-        id: 'rule-music-source',
-        name: '音乐来源规则',
+        id: 'rule-douban-source',
+        name: '豆瓣来源规则',
         enabled: false,
-        media_types: ['电影', '音乐'],
-        sources: ['musicbrainz'],
+        media_types: ['电影', '电视剧'],
+        sources: ['douban'],
       }),
     )
   })
@@ -280,18 +265,18 @@ describe('ClassificationRuleEditor', () => {
 
     await user.click(screen.getByLabelText('分类目标 电影规则'))
     expect(await screen.findByRole('option', { name: '华语电影 · 路径：电影 / 华语' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: '摇滚专辑 · 路径：音乐 / 摇滚' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '动画剧集 · 路径：电视剧 / 动画' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
 
-    await selectOption('媒体类型 电影规则', '音乐')
+    await selectOption('媒体类型 电影规则', '电视剧')
     expect(editor.latestRules()[0]?.target.category_id).toBe('movie-cn')
 
     await selectOption('媒体类型 电影规则', '电影')
-    expect(editor.latestRules()[0]?.media_types).toEqual(['音乐'])
+    expect(editor.latestRules()[0]?.media_types).toEqual(['电视剧'])
     expect(editor.latestRules()[0]?.target.category_id).toBeNull()
 
-    await selectOption('分类目标 电影规则', '摇滚专辑 · 路径：音乐 / 摇滚')
-    expect(editor.latestRules()[0]?.target.category_id).toBe('music-rock')
+    await selectOption('分类目标 电影规则', '动画剧集 · 路径：电视剧 / 动画')
+    expect(editor.latestRules()[0]?.target.category_id).toBe('tv-animation')
   })
 
   it('切换为标签规则后清理分类目标并编辑标签输出', async () => {

@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import api from '@/api'
 import type { DownloadingInfo } from '@/api/types'
 import { formatFileSize } from '@/@core/utils/formatters'
@@ -62,7 +61,6 @@ const mediaTypeText = computed(() => {
   const type = String(media.value.type || '').trim()
   if (type === '电影' || type.toLowerCase() === 'movie') return t('mediaType.movie')
   if (type === '电视剧' || type.toLowerCase() === 'tv') return t('mediaType.tv')
-  if (type === '音乐' || type.toLowerCase() === 'music') return t('mediaType.music')
   if (type) return type
   if (media.value.season || media.value.episode || props.info?.season_episode) return t('mediaType.tv')
   return media.value.title ? t('mediaType.movie') : ''
@@ -74,7 +72,6 @@ const mediaTypeIcon = computed(() => {
     .toLowerCase()
   if (type === '电影' || type === 'movie') return 'mdi-movie-outline'
   if (type === '电视剧' || type === 'tv') return 'mdi-television-classic'
-  if (type === '音乐' || type === 'music') return 'mdi-music-note'
   return 'mdi-play-box-outline'
 })
 
@@ -187,37 +184,6 @@ async function deleteDownload() {
     pendingAction.value = null
   }
 }
-/** 下载任务补充同语义的长按来源，保留原内联按钮及其忙碌、确认和设置流程。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: props.info?.hash && JSON.stringify([props.downloaderName, props.info.hash]),
-  title: mediaTitle.value,
-  available: () => cardState.value,
-  items: () => [
-    nativeCardAction('toggle', {
-      title: toggleActionText.value,
-      icon: isDownloading.value ? 'mdi-pause' : 'mdi-play',
-      color: isDownloading.value ? 'info' : 'warning',
-      enabled: pendingAction.value !== 'delete',
-      loading: pendingAction.value === 'toggle',
-      invoke: toggleDownload,
-    }),
-    nativeCardAction('settings', {
-      title: t('downloading.settings.title'),
-      icon: 'mdi-tune-variant',
-      enabled: !pendingAction.value && Boolean(props.info?.hash),
-      invoke: () => {
-        settingsDialog.value = true
-      },
-    }),
-    nativeCardAction('delete', {
-      title: t('common.delete'),
-      icon: 'mdi-trash-can-outline',
-      enabled: pendingAction.value !== 'toggle' && !deleteConfirmationPending.value,
-      loading: pendingAction.value === 'delete',
-      invoke: deleteDownload,
-    }),
-  ],
-}))
 </script>
 
 <template>
@@ -231,7 +197,6 @@ const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
         >
           <!-- 以海报 2:3 的高度为下限，较长的剩余时间可撑开卡片，避免被固定高度裁切。 -->
           <VCard
-            v-native-card-menu="nativeCardMenu"
             :key="props.info?.hash"
             class="downloading-card h-full overflow-hidden"
             :class="{

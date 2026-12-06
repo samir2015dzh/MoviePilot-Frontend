@@ -876,7 +876,6 @@ onUnmounted(() => {
 <style scoped>
 /* stylelint-disable selector-pseudo-class-no-unknown */
 .logging-view {
-  --logging-shell-backdrop-filter: none;
   --logging-shell-background: var(--mp-card);
   --logging-record-bg-even: var(--mp-list-group-bg);
   --logging-record-bg-odd: transparent;
@@ -896,15 +895,6 @@ onUnmounted(() => {
   --logging-shell-background: rgba(var(--v-theme-surface), 0.72);
   --logging-record-bg-even: var(--mp-list-group-bg);
   --logging-record-bg-odd: transparent;
-  --logging-border: var(--mp-border);
-  --logging-shadow: none;
-}
-
-/* 玻璃主题下日志视图嵌在弹窗表面内部，透明承接外层玻璃材质，避免二次叠加模糊或实心遮罩。 */
-:global(html[data-theme='glass'] .logging-view),
-:global(html[data-theme='glass'] .logging-view.is-dark-theme) {
-  --logging-shell-backdrop-filter: none;
-  --logging-shell-background: transparent;
   --logging-border: var(--mp-border);
   --logging-shadow: none;
 }
@@ -1054,8 +1044,6 @@ onUnmounted(() => {
   flex: 1 1 auto;
   padding: 0.875rem;
   border: 1px solid var(--logging-border);
-  -webkit-backdrop-filter: var(--logging-shell-backdrop-filter);
-  backdrop-filter: var(--logging-shell-backdrop-filter);
   background: var(--logging-shell-background);
   box-shadow: var(--logging-shadow);
 }
@@ -1066,7 +1054,6 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(2px);
   background: linear-gradient(180deg, rgba(var(--v-theme-surface), 0.72), rgba(var(--v-theme-surface), 0.64));
   inset-block-start: 0;
   margin-block-end: 0.75rem;

@@ -2,12 +2,8 @@
 import type { MediaServerPlayItem } from '@/api/types'
 import noImage from '@images/no-image.jpeg'
 import { openMediaServerItem } from '@/utils/appDeepLink'
-import { vNativeCardMenu } from '@/native/card'
-import { nativeChromeActive } from '@/native/layout'
-import { createNativeDashboardMediaCardMenu } from '@/utils/nativeDashboardMediaCard'
 import { useGlobalSettingsStore } from '@/stores'
 import { getProxyImageUrl } from '@/utils/imageUtils'
-import { useI18n } from 'vue-i18n'
 // 输入参数
 const props = defineProps({
   media: Object as PropType<MediaServerPlayItem>,
@@ -16,7 +12,6 @@ const props = defineProps({
   height: String,
 })
 const globalSettingsStore = useGlobalSettingsStore()
-const { t } = useI18n()
 
 // 图片是否加载完成
 const imageLoaded = ref(false)
@@ -45,19 +40,6 @@ async function goPlay() {
   }
 }
 
-/** App 长按菜单仅提供当前媒体的本地播放与原媒体服务器打开入口。 */
-const nativeCardMenu = computed(() =>
-  createNativeDashboardMediaCardMenu(
-    () => props.media,
-    () => props.server,
-    {
-      play: t('file.play'),
-      mediaServer: t('notificationSwitch.mediaServer'),
-      openInServer: server => t('dashboard.openInServer', { server }),
-    },
-  ),
-)
-
 // 计算图片地址
 const getImgUrl = computed(() => {
   const image = props.media?.image || ''
@@ -74,19 +56,13 @@ const getImgUrl = computed(() => {
 <template>
   <VHover>
     <template #default="hover">
-      <!-- Web 的 Hover 命中区域保持静止；App 不上浮卡片，避免位置变化撤销原生长按菜单。 -->
+      <!-- Hover 命中区域保持静止，只让卡片本身上浮。 -->
       <div v-bind="hover.props" class="backdrop-card-hover-area">
         <VCard
-          v-native-card-menu="nativeCardMenu"
           :style="cardStyle"
-          :role="nativeChromeActive ? 'group' : undefined"
-          :aria-label="nativeChromeActive ? props.media?.title : undefined"
-          :data-glass-optical-mode="
-            Boolean(props.media?.image) && imageLoaded && !imageLoadError ? 'excluded' : undefined
-          "
           class="backdrop-card app-hover-lift-card"
           :class="{
-            'app-hover-lift-card--hovering': hover.isHovering && !nativeChromeActive,
+            'app-hover-lift-card--hovering': hover.isHovering,
             'backdrop-card--loaded': imageLoaded,
           }"
           @click="goPlay"

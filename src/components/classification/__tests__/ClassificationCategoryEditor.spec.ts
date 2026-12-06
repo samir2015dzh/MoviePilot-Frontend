@@ -18,7 +18,6 @@ function createCategory(
 const categories: ClassificationCategory[] = [
   createCategory('movie.scifi', '电影', '科幻电影', ['电影', '科幻']),
   createCategory('tv.documentary', '电视剧', '纪录剧集', ['电视剧', '纪录']),
-  createCategory('music.lossless', '音乐', '无损音乐', ['音乐', '专辑', '无损']),
 ]
 
 /** 渲染编辑器并记录双向绑定事件。 */
@@ -52,7 +51,7 @@ async function renderEditor(
 }
 
 describe('ClassificationCategoryEditor', () => {
-  it('按电影、电视剧和音乐分段展示分类名称与多级路径，内部编号留在编辑表单', async () => {
+  it('按电影和电视剧分段展示分类名称与多级路径，内部编号留在编辑表单', async () => {
     const user = userEvent.setup()
     await renderEditor()
 
@@ -65,32 +64,28 @@ describe('ClassificationCategoryEditor', () => {
     await user.click(screen.getByRole('button', { name: '电视剧' }))
     expect(screen.getByText('纪录剧集')).toBeInTheDocument()
     expect(screen.queryByText('tv.documentary')).not.toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: '音乐' }))
-    expect(screen.getByText('无损音乐')).toBeInTheDocument()
-    expect(screen.queryByText('music.lossless')).not.toBeInTheDocument()
-    expect(screen.getByRole('list', { name: '无损音乐分类路径' })).toHaveTextContent('音乐专辑无损')
+    expect(screen.getByRole('list', { name: '纪录剧集分类路径' })).toHaveTextContent('电视剧纪录')
   })
 
   it('新建时录入分类编号，并编辑既有分类的名称、路径、媒体类型和启停状态', async () => {
     const user = userEvent.setup()
     const { events } = await renderEditor()
 
-    await user.click(screen.getByRole('button', { name: '音乐' }))
-    await user.click(screen.getByRole('button', { name: '新增音乐分类' }))
-    await user.type(screen.getByRole('textbox', { name: /分类名称/ }), '现场专辑')
-    await user.type(screen.getByRole('textbox', { name: /分类编号/ }), 'music.live')
-    await user.type(screen.getByRole('textbox', { name: /分类路径/ }), '音乐/专辑/现场')
+    await user.click(screen.getByRole('button', { name: '电视剧' }))
+    await user.click(screen.getByRole('button', { name: '新增电视剧分类' }))
+    await user.type(screen.getByRole('textbox', { name: /分类名称/ }), '现场综艺')
+    await user.type(screen.getByRole('textbox', { name: /分类编号/ }), 'tv.live')
+    await user.type(screen.getByRole('textbox', { name: /分类路径/ }), '电视剧/综艺/现场')
     await user.click(screen.getByRole('button', { name: '保存分类' }))
 
     expect(events.updateCategories).toHaveBeenCalledOnce()
     expect(events.updateCategories.mock.calls[0][0]).toEqual([
       ...categories,
       {
-        id: 'music.live',
-        media_type: '音乐',
-        name: '现场专辑',
-        path: ['音乐', '专辑', '现场'],
+        id: 'tv.live',
+        media_type: '电视剧',
+        name: '现场综艺',
+        path: ['电视剧', '综艺', '现场'],
         enabled: true,
         labels: [],
       },
@@ -205,10 +200,10 @@ describe('ClassificationCategoryEditor', () => {
     const user = userEvent.setup()
     const { events } = await renderEditor()
 
-    await user.click(screen.getByRole('combobox', { name: '音乐默认分类' }))
-    await user.click(await screen.findByRole('option', { name: '无损音乐 · 路径：音乐 / 专辑 / 无损' }))
+    await user.click(screen.getByRole('combobox', { name: '电视剧默认分类' }))
+    await user.click(await screen.findByRole('option', { name: '纪录剧集 · 路径：电视剧 / 纪录' }))
 
-    await waitFor(() => expect(events.updateFallbacks).toHaveBeenCalledWith({ 音乐: 'music.lossless' }))
+    await waitFor(() => expect(events.updateFallbacks).toHaveBeenCalledWith({ 电视剧: 'tv.documentary' }))
   })
 
   it('默认分类选项不会重复显示路径中的分类名称', async () => {

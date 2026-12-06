@@ -49,7 +49,7 @@ describe('PWA 启动屏资源', () => {
     expect(indexHtml).toContain('inset: 0;')
     expect(indexHtml).toContain('inset-block-end: calc(env(safe-area-inset-bottom, 0px) + 48px)')
     expect(indexHtml).toContain('document.documentElement.dataset.launchStartedAt')
-    expect(indexHtml).toContain('function getSavedThemePreference()')
+    expect(indexHtml).toContain('function applyLaunchColorScheme()')
     expect(indexHtml).not.toContain('getCachedLaunchBackground')
     expect(indexHtml).toContain('opacity: 1')
     expect(indexHtml).not.toContain('apple-mobile-web-app-orientations')
@@ -59,7 +59,7 @@ describe('PWA 启动屏资源', () => {
 
   it('原生启动图不叠加网页接力层，普通浏览器继续使用网页动态加载层', () => {
     const detectionStart = indexHtml.indexOf('function hasActiveNativeLaunchScreen()')
-    const detectionEnd = indexHtml.indexOf('function getSavedThemePreference()', detectionStart)
+    const detectionEnd = indexHtml.indexOf('function applyLaunchColorScheme()', detectionStart)
     const detectionSource = indexHtml.slice(detectionStart, detectionEnd)
 
     expect(detectionStart).toBeGreaterThanOrEqual(0)
@@ -76,7 +76,6 @@ describe('PWA 启动屏资源', () => {
     expect(indexHtml).toContain("document.getElementById('loading-bg')?.remove()")
     expect(indexHtml).toContain("document.documentElement.removeAttribute('data-launch-loading')")
     expect(indexHtml).not.toContain("html[data-native-launch-screen='true'] #loading-bg")
-    expect(indexHtml).toContain("if (document.documentElement.dataset.nativeLaunchScreen === 'true') return")
     expect(indexHtml).toContain(
       '<body style="margin: 0; overscroll-behavior: none; -webkit-overflow-scrolling: touch">',
     )

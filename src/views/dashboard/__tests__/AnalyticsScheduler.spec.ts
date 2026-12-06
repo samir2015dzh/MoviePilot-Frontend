@@ -60,8 +60,6 @@ vi.mock('@/composables/useScheduleProgress', async importOriginal => {
 })
 
 function mountScheduler(props: { allowRefresh?: boolean } = {}) {
-  i18n.global.locale.value = 'zh-CN'
-
   return shallowMount(AnalyticsScheduler, {
     props,
     global: {

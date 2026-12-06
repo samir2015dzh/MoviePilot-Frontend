@@ -162,34 +162,3 @@ export async function getDominantColor(
 
   return (await extractDominantColor(image, options)) ?? fallback
 }
-
-// 预加载图片
-export async function preloadImage(url: string): Promise<boolean> {
-  return new Promise(resolve => {
-    const img = new Image()
-    let settled = false
-    const finish = (available: boolean) => {
-      if (settled) return
-
-      settled = true
-      clearTimeout(timeout)
-      resolve(available)
-    }
-
-    img.onload = () => finish(true)
-    img.onerror = () => finish(false)
-
-    // 设置超时，防止图片长时间加载
-    const timeout = setTimeout(() => {
-      img.src = ''
-      finish(false)
-    }, 5000) // 5秒超时
-
-    img.src = url
-
-    // 如果图片已经缓存，onload可能不会触发
-    if (img.complete) {
-      finish(img.naturalWidth > 0)
-    }
-  })
-}

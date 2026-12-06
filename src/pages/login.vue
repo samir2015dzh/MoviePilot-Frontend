@@ -6,49 +6,13 @@ import { authState, userState } from '@/stores/types'
 import api, { createPluginInstanceApi, pluginApi } from '@/api'
 import router from '@/router'
 import LoginMfaStep from '@/components/auth/LoginMfaStep.vue'
-import OpticalLogoLab from '@/components/misc/OpticalLogoLab.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 import { bufferToBase64Url, base64UrlToUint8Array } from '@/@core/utils/navigator'
-import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
-import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { getNavMenus } from '@/router/i18n-menu'
+import type { NavMenu } from '@/@layouts/types'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
 import { loadRemoteComponentFromModule, type RemoteModule } from '@/utils/federationLoader'
 import type { MfaMethod } from '@/types/auth'
-import { useGlassEffectsEnabled } from '@/composables/useThemeCustomizer'
-
-type LabTapTarget = 'logo' | 'title'
-
-const LAB_TAP_COUNT = 5
-const LAB_TAP_WINDOW_MS = 2000
-const labTapSequences: Record<LabTapTarget, { count: number; startedAt: number }> = {
-  logo: { count: 0, startedAt: 0 },
-  title: { count: 0, startedAt: 0 },
-}
-const glassEnabled = useGlassEffectsEnabled()
-const loginVisualProfile = computed(() => (glassEnabled.value ? 'glass' : 'plain'))
-
-/** 在指定区域连续点击五次时进入隐藏的 Logo 实验室。 */
-function handleLabTap(target: LabTapTarget) {
-  if (router.currentRoute.value.query.lab === '1') return
-
-  const now = performance.now()
-  const sequence = labTapSequences[target]
-  if (sequence.count === 0 || now - sequence.startedAt > LAB_TAP_WINDOW_MS) {
-    sequence.count = 1
-    sequence.startedAt = now
-    return
-  }
-
-  sequence.count += 1
-  if (sequence.count < LAB_TAP_COUNT) return
-
-  labTapSequences.logo.count = 0
-  labTapSequences.title.count = 0
-  void router.push({
-    path: '/login',
-    query: { ...router.currentRoute.value.query, lab: '1' },
-  })
-}
 
 // 国际化
 const { t } = useI18n()
@@ -87,15 +51,6 @@ const mfaStepActive = ref(false)
 const mfaOtpLoading = ref(false)
 
 const mfaMethods = ref<MfaMethod[]>([])
-
-// 语言选择菜单
-const langMenu = ref(false)
-
-// 当前语言
-const currentLocale = ref(getCurrentLocale())
-
-// 可用的语言列表
-const locales = Object.values(SUPPORTED_LOCALES)
 
 // 登录按钮 loading
 const loading = ref(false)
@@ -601,15 +556,8 @@ async function loginWithPassKey(isConditional = false) {
   )
 }
 
-// 切换语言
-async function switchLanguage(locale: SupportedLocale) {
-  await setI18nLanguage(locale)
-  currentLocale.value = locale
-  langMenu.value = false
-}
-
 /** 登录完成后恢复目标路由；应用级初始化由 App 统一处理。 */
-async function afterLogin(filteredMenus: ReturnType<typeof filterMenusByPermission>) {
+async function afterLogin(filteredMenus: NavMenu[]) {
   const originalPath = authStore.originalPath
   authStore.setOriginalPath(null)
 
@@ -618,7 +566,7 @@ async function afterLogin(filteredMenus: ReturnType<typeof filterMenusByPermissi
     await router.push(originalPath)
   } else {
     // 跳转到第一个有权限的菜单
-    await router.push(filteredMenus[0].to)
+    await router.push(filteredMenus[0].to ?? '/apps')
   }
 }
 
@@ -831,60 +779,15 @@ onUnmounted(() => {
 
 <template>
   <!-- 登录页面容器 -->
-  <div class="login-root" :data-login-visual-profile="loginVisualProfile">
-    <svg v-if="glassEnabled" class="login-glass-filter-defs" aria-hidden="true">
-      <defs>
-        <filter id="login-glass-static-refraction" x="-12%" y="-12%" width="124%" height="124%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.008 0.014" numOctaves="2" seed="8" result="noise" />
-          <feGaussianBlur in="noise" stdDeviation="0.35" result="softNoise" />
-          <feDisplacementMap in="SourceGraphic" in2="softNoise" scale="11" xChannelSelector="R" yChannelSelector="G" />
-        </filter>
-      </defs>
-    </svg>
-
-    <!-- 顶部漂浮语言切换 -->
-    <VMenu v-model="langMenu" :close-on-content-click="false">
-      <template #activator="{ props }">
-        <VBtn variant="text" size="small" v-bind="props" class="lang-switch-btn">
-          <span v-if="SUPPORTED_LOCALES[currentLocale].flag">{{ SUPPORTED_LOCALES[currentLocale].flag }}</span>
-          <VIcon v-else icon="mdi-translate" />
-          <span class="ms-1">{{ SUPPORTED_LOCALES[currentLocale].title }}</span>
-        </VBtn>
-      </template>
-      <VCard min-width="180" class="lang-menu-card">
-        <VList>
-          <VListItem
-            v-for="locale in locales"
-            :key="locale.name"
-            :value="locale.name"
-            @click="switchLanguage(locale.name as SupportedLocale)"
-          >
-            <template #prepend>
-              <span v-if="locale.flag" class="mr-2">{{ locale.flag }}</span>
-              <VIcon v-else icon="mdi-translate" size="small" />
-            </template>
-            <VListItemTitle>{{ locale.title }}</VListItemTitle>
-          </VListItem>
-        </VList>
-      </VCard>
-    </VMenu>
-
+  <div class="login-root">
     <!-- 登录表单 -->
     <div class="auth-wrapper d-flex align-center justify-center">
-      <VCard
-        class="auth-card login-card no-blur pa-7 pa-sm-9 w-full h-full login-card--enter"
-        :class="{ 'glass-effect': glassEnabled }"
-        max-width="24rem"
-        flat
-      >
-        <div class="login-card__surface" aria-hidden="true" />
-
+      <VCard class="auth-card login-card pa-7 pa-sm-9 w-full h-full login-card--enter" max-width="24rem" flat>
         <!-- 卡片头部：Logo + 标题 + 欢迎语 -->
         <div class="login-head">
-          <OpticalLogoLab class="login-logo" :locale="currentLocale" @logo-click="handleLabTap('logo')">
-            <h1 class="login-title moviepilot-wordmark" @click="handleLabTap('title')">MoviePilot</h1>
-            <p class="login-subtitle">{{ t('login.welcomeBack') || 'Welcome Back' }}</p>
-          </OpticalLogoLab>
+          <LogoMark class="login-logo" decorative />
+          <h1 class="login-title moviepilot-wordmark">MoviePilot</h1>
+          <p class="login-subtitle">{{ t('login.welcomeBack') || 'Welcome Back' }}</p>
         </div>
 
         <VCardText class="login-body">
@@ -1068,25 +971,8 @@ onUnmounted(() => {
   min-block-size: 100vh;
   min-block-size: 100dvh;
   padding-block: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-bottom, 0px) + 24px);
-}
-
-/* ===================== 浮动语言切换 ===================== */
-.lang-switch-btn {
-  position: absolute;
-  z-index: 3;
-  border: 1px solid rgba(var(--v-border-color), calc(var(--v-border-opacity) * 0.6));
-  border-radius: 999px;
-  background: rgba(var(--v-theme-surface), 0.6);
-  inset-block-start: calc(env(safe-area-inset-top, 0px) + 16px);
-  inset-inline-end: calc(env(safe-area-inset-right, 0px) + 16px);
-  transition:
-    background 200ms ease,
-    border-color 200ms ease;
-
-  &:hover {
-    border-color: rgba(var(--v-theme-primary), 0.3);
-    background: rgba(var(--v-theme-surface), 0.85);
-  }
+  /* 登录页使用跟随明暗主题的纯色画布，卡片以 surface 表面与画布区分。 */
+  background: rgb(var(--v-theme-background));
 }
 
 /* ===================== 表单容器 ===================== */
@@ -1100,15 +986,7 @@ onUnmounted(() => {
   padding-inline: 16px;
 }
 
-.login-glass-filter-defs {
-  position: absolute;
-  overflow: hidden;
-  block-size: 0;
-  inline-size: 0;
-  pointer-events: none;
-}
-
-/* ===================== 玻璃卡片 ===================== */
+/* ===================== 登录卡片 ===================== */
 .login-card {
   position: relative;
   z-index: 1;
@@ -1116,52 +994,6 @@ onUnmounted(() => {
   border: none !important;
   border-radius: var(--app-surface-radius, 20px) !important;
   box-shadow: 0 20px 54px rgba(var(--app-shadow-rgb, 0, 0, 0), 0.12) !important;
-
-  > :not(.login-card__surface) {
-    position: relative;
-    z-index: 2;
-  }
-
-  /* 顶部迎光棱镜保持单方向，不随指针另建一套光源。 */
-  &.glass-effect::before {
-    position: absolute;
-    z-index: 4;
-    background: linear-gradient(
-      90deg,
-      transparent,
-      rgba(255, 255, 255, 0.42) 32%,
-      rgba(255, 255, 255, 0.7) 50%,
-      transparent
-    );
-    block-size: 1px;
-    content: '';
-    inset-block-start: 0;
-    inset-inline: 13% 38%;
-    opacity: 0.34;
-    pointer-events: none;
-  }
-}
-
-/* 登录卡片使用独立光学表面。 */
-.glass-effect {
-  backdrop-filter: none !important;
-  background: transparent !important;
-}
-
-.login-card__surface {
-  position: absolute;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  inset: 0;
-  pointer-events: none;
-  transform: translateZ(0);
-}
-
-.login-root[data-login-visual-profile='glass'] .login-card__surface {
-  background:
-    linear-gradient(145deg, rgba(255, 255, 255, 0.08), transparent 34%),
-    linear-gradient(rgba(7, 14, 25, 0.04), rgba(7, 14, 25, 0.1));
 }
 
 /* ===================== 卡片头部 ===================== */
@@ -1174,17 +1006,17 @@ onUnmounted(() => {
   text-align: center;
 }
 
+/* 静态品牌标识：112px 方框与原动效舞台一致，SVG 视图框底部留白由负外边距收回，让标题贴近图形。 */
 .login-logo {
-  inline-size: 100%;
+  block-size: 112px;
+  inline-size: 112px;
+  margin-block-end: -9px;
 }
 
 .login-title {
   margin: 0;
   animation: text-enter 600ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
   font-size: 1.85rem;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 .login-subtitle {
@@ -1193,7 +1025,7 @@ onUnmounted(() => {
   font-size: 0.875rem;
   font-weight: 400;
   letter-spacing: 0.01em;
-  margin-block: 4px 0;
+  margin-block: 8px 0;
   margin-inline: 0;
   opacity: 0.8;
 }
@@ -1213,7 +1045,6 @@ onUnmounted(() => {
   min-block-size: 56px;
   border-radius: 12px;
   background: rgba(var(--v-theme-surface), 0.13);
-  backdrop-filter: blur(10px) saturate(118%);
   transition:
     border-color 150ms ease,
     box-shadow 150ms ease,
@@ -1366,7 +1197,7 @@ onUnmounted(() => {
   }
 }
 
-/* 登录按钮使用克制的主题色层级，避免在壁纸上形成独立霓虹光源。 */
+/* 登录按钮使用克制的主题色层级，避免形成独立霓虹光源。 */
 .login-submit {
   box-shadow: 0 6px 18px rgba(var(--v-theme-primary), 0.2);
   font-weight: 600;
@@ -1445,7 +1276,7 @@ onUnmounted(() => {
 }
 
 /* 浅色主题下 passkey 按钮保持绿色辨识度 */
-:deep([data-glass-color-scheme='light']) .passkey-btn.v-btn--variant-outlined {
+:global(html[data-color-scheme='light'] .passkey-btn.v-btn--variant-outlined) {
   color: rgb(86, 170, 0) !important;
 }
 
@@ -1511,29 +1342,9 @@ onUnmounted(() => {
   }
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .login-card__surface,
-  .native-login-field {
-    backdrop-filter: none !important;
-    background: rgb(var(--v-theme-surface)) !important;
-    filter: none !important;
-  }
-}
-
 @media (prefers-contrast: more) {
-  .login-card__surface {
-    background: rgba(var(--v-theme-surface), 0.94);
-  }
-
   .native-login-field {
     border-color: rgba(var(--v-theme-on-surface), 0.68);
-  }
-}
-
-@supports not (backdrop-filter: blur(1px)) {
-  .login-card__surface,
-  .native-login-field {
-    background: rgba(var(--v-theme-surface), 0.96) !important;
   }
 }
 
@@ -1554,10 +1365,6 @@ onUnmounted(() => {
 }
 
 @media (width <= 480px) and (height <= 600px) {
-  .lang-switch-btn {
-    inset-block-start: calc(env(safe-area-inset-top, 0px) + 4px);
-  }
-
   .login-card {
     padding-block: 0.75rem !important;
   }

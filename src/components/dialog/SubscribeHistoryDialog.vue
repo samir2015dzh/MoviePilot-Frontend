@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import api from '@/api'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 const SubscribeActivityDialog = defineAsyncComponent(() => import('./SubscribeActivityDialog.vue'))
@@ -107,8 +106,6 @@ async function loadHistory({ done }: { done: any }) {
 async function reSubscribe(item: Subscribe) {
   if (item.type === '电影') {
     progressText.value = t('dialog.subscribeHistory.resubscribeMovie', { name: item.name })
-  } else if (item.type === '音乐') {
-    progressText.value = t('dialog.subscribeHistory.resubscribeMusic', { name: item.name })
   } else {
     progressText.value = t('dialog.subscribeHistory.resubscribeTv', { name: item.name, season: item.season })
   }
@@ -174,23 +171,6 @@ const dropdownItems = ref([
   },
 ])
 
-/** 历史订阅仍传原记录给原回调，不把历史 ID 当成正在订阅的 ID。 */
-function nativeHistoryMenu(item: Subscribe): NativeCardMenuBinding {
-  return {
-    key: item.id,
-    title: item.name,
-    items: () =>
-      dropdownItems.value.map(menu =>
-        nativeCardAction(menu.value, {
-          title: menu.title,
-          icon: menu.props.prependIcon,
-          color: menu.color,
-          invoke: () => menu.props.click(item),
-        }),
-      ),
-  }
-}
-
 // 获取媒体类型文本
 function getMediaTypeText(type: string | undefined) {
   if (!type) return ''
@@ -223,13 +203,13 @@ function getMediaTypeText(type: string | undefined) {
           <VVirtualScroll v-if="historyList.length > 0" :renderless="true" :items="historyList" :item-height="104">
             <template #default="{ item, ...slotProps }">
               <div :ref="'itemRef' in slotProps ? slotProps.itemRef : undefined">
-                <VListItem v-native-card-menu="nativeHistoryMenu(item)">
+                <VListItem>
                   <template #prepend>
                     <VImg
-                      :height="item.type === '音乐' ? 64 : 75"
-                      :width="item.type === '音乐' ? 64 : 50"
+                      height="75"
+                      width="50"
                       :src="item.poster"
-                      :aspect-ratio="item.type === '音乐' ? 1 : 2 / 3"
+                      :aspect-ratio="2 / 3"
                       class="subscribe-history-poster object-cover rounded ring-gray-500 me-3"
                       cover
                     >
@@ -251,7 +231,7 @@ function getMediaTypeText(type: string | undefined) {
                   <VListItemSubtitle class="mt-2">{{ item.description }}</VListItemSubtitle>
                   <template #append>
                     <div class="me-n3">
-                      <IconBtn data-native-card-menu-trigger>
+                      <IconBtn>
                         <VIcon icon="mdi-dots-vertical" />
                         <VMenu activator="parent" close-on-content-click>
                           <VList>

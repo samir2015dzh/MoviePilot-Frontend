@@ -49,7 +49,6 @@ const { t } = useI18n()
 const MEDIA_TYPES: ReadonlyArray<{ value: ClassificationMediaType; labelKey: string; icon: string }> = [
   { value: '电影', labelKey: 'setting.classification.preview.mediaTypes.movie', icon: 'mdi-movie-open-outline' },
   { value: '电视剧', labelKey: 'setting.classification.preview.mediaTypes.tv', icon: 'mdi-television-classic' },
-  { value: '音乐', labelKey: 'setting.classification.preview.mediaTypes.music', icon: 'mdi-music-note-outline' },
 ]
 
 const previewMode = ref<ClassificationPreviewPolicyMode>('draft')
@@ -89,7 +88,6 @@ watch(previewMode, () => emit('invalidate-preview'))
 function sourceSupportsMediaType(source: MediaSourceInfo): boolean {
   const types = (source.media_types ?? []).map(type => type.trim().toLowerCase())
   if (!types.length) return true
-  if (mediaType.value === '音乐') return types.includes('音乐') || types.includes('music')
   return types.some(type => ['电影', '电视剧', 'movie', 'tv', 'media'].includes(type))
 }
 
@@ -109,16 +107,14 @@ function sourceDisplayName(source: string | undefined): string {
   )
 }
 
-/** 返回媒体搜索结果的可读标题，兼容艺术家结果没有 title 的情况。 */
+/** 返回媒体搜索结果的可读标题。 */
 function mediaTitle(media: MediaInfo): string {
-  return media.title || media.artist || media.album || t('setting.classification.preview.untitledMedia')
+  return media.title || t('setting.classification.preview.untitledMedia')
 }
 
 /** 返回搜索结果卡片中的简短说明。 */
 function mediaSummary(media: MediaInfo): string {
-  const details = [media.type, media.year, sourceDisplayName(media.media_source), media.artist || media.album].filter(
-    Boolean,
-  )
+  const details = [media.type, media.year, sourceDisplayName(media.media_source)].filter(Boolean)
   return details.join(' · ')
 }
 
@@ -145,7 +141,7 @@ async function searchMedia(): Promise<void> {
   try {
     const params: Record<string, string | number | MediaDataSource[]> = {
       title: query,
-      type: mediaType.value === '音乐' ? 'music' : 'media',
+      type: 'media',
       page: 1,
       count: 20,
     }
@@ -196,7 +192,6 @@ async function selectMedia(media: MediaInfo): Promise<void> {
       params: {
         media_source: media.media_source,
         type_name: media.type,
-        ...(media.music_type ? { music_type: media.music_type } : {}),
       },
       feedback: 'silent',
     })
@@ -205,8 +200,7 @@ async function selectMedia(media: MediaInfo): Promise<void> {
       !detail ||
       detail.media_source !== media.media_source ||
       String(detail.media_id) !== String(media.media_id) ||
-      detail.type !== media.type ||
-      (media.music_type && detail.music_type !== media.music_type)
+      detail.type !== media.type
     ) {
       throw new Error('分类预览详情与选择的媒体身份不一致')
     }
@@ -319,14 +313,6 @@ function fieldLabel(field: string): string {
     'media.content_rating': t('setting.classification.preview.fieldLabels.contentRating'),
     'media.companies': t('setting.classification.preview.fieldLabels.companies'),
     'media.networks': t('setting.classification.preview.fieldLabels.networks'),
-    'music.entity_type': t('setting.classification.preview.fieldLabels.musicType'),
-    'music.album_type': t('setting.classification.preview.fieldLabels.albumType'),
-    'music.secondary_types': t('setting.classification.preview.fieldLabels.secondaryTypes'),
-    'music.genres': t('setting.classification.preview.fieldLabels.musicGenres'),
-    'music.tags': t('setting.classification.preview.fieldLabels.tags'),
-    'music.artists': t('setting.classification.preview.fieldLabels.artists'),
-    'music.artist_country': t('setting.classification.preview.fieldLabels.artistCountry'),
-    'music.release_status': t('setting.classification.preview.fieldLabels.releaseStatus'),
   }
   if (labels[field]) return labels[field]
   if (field.startsWith('extensions.')) return t('setting.classification.preview.fieldLabels.sourceExtension')
@@ -467,14 +453,14 @@ function factSourceLabel(source: ClassificationFactSource | null | undefined): s
       >
         <VListItem
           v-for="media in searchResults"
-          :key="`${media.media_source}:${media.media_id}:${media.music_type || ''}`"
+          :key="`${media.media_source}:${media.media_id}`"
           :value="media.media_id"
           color="primary"
           @click="selectMedia(media)"
         >
           <template #prepend>
             <VImg
-              :src="media.cover_url || media.poster_path"
+              :src="media.poster_path"
               width="48"
               height="68"
               aspect-ratio="2/3"
@@ -512,7 +498,7 @@ function factSourceLabel(source: ClassificationFactSource | null | undefined): s
         </div>
         <div v-if="advanced" class="classification-preview__selected-main">
           <VImg
-            :src="selectedMedia.cover_url || selectedMedia.poster_path"
+            :src="selectedMedia.poster_path"
             width="72"
             height="104"
             aspect-ratio="2/3"
@@ -545,14 +531,6 @@ function factSourceLabel(source: ClassificationFactSource | null | undefined): s
             <div v-if="selectedMedia.genres?.length">
               <dt>{{ t('setting.classification.preview.genres') }}</dt>
               <dd>{{ listText(selectedMedia.genres) }}</dd>
-            </div>
-            <div v-if="selectedMedia.artists?.length || selectedMedia.artist">
-              <dt>{{ t('setting.classification.preview.artists') }}</dt>
-              <dd>{{ listText(selectedMedia.artists || [selectedMedia.artist || '']) }}</dd>
-            </div>
-            <div v-if="selectedMedia.album">
-              <dt>{{ t('setting.classification.preview.album') }}</dt>
-              <dd>{{ selectedMedia.album }}</dd>
             </div>
           </dl>
         </div>
@@ -1226,15 +1204,5 @@ function factSourceLabel(source: ClassificationFactSource | null | undefined): s
     align-items: flex-start;
     flex-direction: column;
   }
-}
-
-:global(html[data-theme='glass'] .classification-preview__search-results),
-:global(html[data-theme='glass'] .classification-preview__selected) {
-  border-color: var(--glass-border-raised);
-  -webkit-backdrop-filter: var(--glass-surface-backdrop-filter);
-  backdrop-filter: var(--glass-surface-backdrop-filter);
-  background-color: var(--glass-surface-soft);
-  background-image: var(--glass-sheen);
-  box-shadow: var(--glass-control-shadow);
 }
 </style>

@@ -238,7 +238,6 @@ function mockLoadedSettings(
         SCRAP_SOURCE: 'themoviedb',
         MOVIE_RENAME_FORMAT: '{{ title }}',
         TV_RENAME_FORMAT: '{{ name }}',
-        MUSIC_RENAME_FORMAT: '{{ artist }}',
       }
       return {
         data: {
@@ -296,7 +295,7 @@ function getCard(title: string) {
   return within(card as HTMLElement)
 }
 
-/** 获取电影、音乐和电视剧的重命名模板编辑器。 */
+/** 获取电影和电视剧的重命名模板编辑器。 */
 function getRenameEditors() {
   return screen.getAllByRole('textbox').filter(element => element.tagName === 'TEXTAREA')
 }
@@ -349,11 +348,7 @@ describe('AccountSettingDirectory', () => {
     expect(mocks.apiGet).not.toHaveBeenCalledWith('system/env')
     expect(screen.getByRole('checkbox', { name: '挂载盘删除空目录' })).toBeChecked()
     expect(screen.getByRole('button', { name: '自动分类策略' })).toBeInTheDocument()
-    expect(getRenameEditors().map(input => (input as HTMLTextAreaElement).value)).toEqual([
-      '{{ title }}',
-      '{{ artist }}',
-      '{{ name }}',
-    ])
+    expect(getRenameEditors().map(input => (input as HTMLTextAreaElement).value)).toEqual(['{{ title }}', '{{ name }}'])
 
     const refreshOptions = mocks.useSilentSettingRefresh.mock.calls[0]?.[1]
     expect(computed(() => refreshOptions.active.value).value).toBe(true)
@@ -606,7 +601,6 @@ describe('AccountSettingDirectory', () => {
         SCRAP_SOURCE: 'themoviedb',
         MOVIE_RENAME_FORMAT: null,
         TV_RENAME_FORMAT: null,
-        MUSIC_RENAME_FORMAT: null,
       })
       expect(mocks.apiPost).toHaveBeenCalledWith('system/setting/MountedLocalDiskDeleteEmptyDirs', false)
     })

@@ -61,7 +61,6 @@ onUnmounted(() => {
   justify-content: center;
   border: 1px solid rgba(var(--v-theme-on-surface), 0.05);
   border-radius: 50%;
-  backdrop-filter: blur(10px);
   background-color: rgba(var(--v-theme-background), 0.8);
   block-size: 44px;
   box-shadow: 0 5px 15px rgba(0, 0, 0, 8%);

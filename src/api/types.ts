@@ -1,5 +1,4 @@
 import type { UserPermissions } from '@/utils/permission'
-import type { WorkflowCardActionItem, WorkflowCardFlowItem } from '@/@core/utils/workflowGradient'
 
 /** 主程序内置的媒体来源常量；插件可以注册额外的稳定来源标识。 */
 export enum MediaSource {
@@ -9,9 +8,6 @@ export enum MediaSource {
   AniList = 'anilist',
   IMDb = 'imdb',
   TVDB = 'tvdb',
-  MusicBrainz = 'musicbrainz',
-  TheAudioDB = 'theaudiodb',
-  DoubanMusic = 'doubanmusic',
   Bilibili = 'bilibili',
   MangoTV = 'mangguodiscover',
   MiguVideo = 'migu',
@@ -130,8 +126,6 @@ export interface ManualScrapeOptions {
   type_name?: string
   // TMDB 电视剧剧集组
   episode_group?: string
-  // 音乐实体类型
-  music_type?: MusicEntityType
 }
 
 // 订阅
@@ -144,7 +138,7 @@ export interface Subscribe {
   name: string
   // 订阅年份
   year: string
-  // 订阅类型 电影/电视剧/音乐
+  // 订阅类型 电影/电视剧
   type: string
   // 搜索关键字
   keyword?: string
@@ -152,12 +146,6 @@ export interface Subscribe {
   media_source?: MediaDataSource
   // 数据源原生ID
   media_id?: string
-  // 音乐实体类型：recording 单曲、album 专辑、artist 艺术家
-  music_type?: MusicEntityType
-  // 专辑总曲目数
-  total_tracks?: number
-  // 专辑已累计下载曲目数
-  completed_tracks?: number
   // 季号
   season?: number
   // 海报
@@ -180,16 +168,6 @@ export interface Subscribe {
   resolution?: string
   // 特效
   effect?: string
-  // 音乐音质等级正则
-  audio_quality?: string
-  // 音频格式正则
-  audio_format?: string
-  // 最低码率（bps）
-  min_bitrate?: number
-  // 最低位深（bit）
-  min_bit_depth?: number
-  // 最低采样率（Hz）
-  min_sample_rate?: number
   // 总集数
   total_episode?: number
   // 开始集数
@@ -216,14 +194,6 @@ export interface Subscribe {
   search_imdbid?: number | boolean
   // 当前优先级
   current_priority: number
-  // 当前音乐版本格式
-  current_audio_format?: string
-  // 当前音乐版本码率（bps）
-  current_bitrate?: number
-  // 当前音乐版本位深（bit）
-  current_bit_depth?: number
-  // 当前音乐版本采样率（Hz）
-  current_sample_rate?: number
   // 洗版时已下载剧集的优先级状态
   episode_priority?: Record<string, number>
   // 保存目录
@@ -287,108 +257,6 @@ export interface SubscribeDeletionResult {
   status: 'deleted'
 }
 
-// 订阅分享
-export interface SubscribeShare {
-  // 分享ID
-  id?: number
-  // 订阅ID
-  subscribe_id?: number
-  // 分享标题
-  share_title?: string
-  // 分享说明
-  share_comment?: string
-  // 分享人
-  share_user?: string
-  // 分享人唯一ID
-  share_uid?: string
-  // 订阅名称
-  name?: string
-  // 订阅年份
-  year?: string
-  // 订阅类型 电影/电视剧
-  type?: string
-  // 搜索关键字
-  keyword?: string
-  // 主媒体数据源
-  media_source?: MediaDataSource
-  // 数据源原生ID
-  media_id?: string
-  // 音乐实体类型：recording 单曲、album 专辑、artist 艺术家
-  music_type?: MusicEntityType
-  // 专辑总曲目数
-  total_tracks?: number
-  // 季号
-  season?: number
-  // 海报
-  poster?: string
-  // 背景图
-  backdrop?: string
-  // 评分
-  vote?: number
-  // 描述
-  description?: string
-  // 过滤规则
-  filter?: string
-  // 包含
-  include?: string
-  // 排除
-  exclude?: string
-  // 质量
-  quality?: string
-  // 分辨率
-  resolution?: string
-  // 特效
-  effect?: string
-  // 总集数
-  total_episode?: number
-  // 时间
-  date?: string
-  // 自定义识别词
-  custom_words?: string
-  // 自定义媒体类别
-  media_category?: string
-  // 复用次数
-  count?: number
-  // 自定义剧集组
-  episode_group?: string
-}
-
-// 工作流分享
-export interface WorkflowShare {
-  // 分享ID
-  id?: string
-  // 工作流ID
-  workflow_id?: string
-  // 分享标题
-  share_title?: string
-  // 分享说明
-  share_comment?: string
-  // 分享人
-  share_user?: string
-  // 分享人唯一ID
-  share_uid?: string
-  // 工作流名称
-  name?: string
-  // 工作流描述
-  description?: string
-  // 定时器
-  timer?: string
-  // 触发类型：timer-定时触发 event-事件触发 manual-手动触发
-  trigger_type?: string
-  // 事件类型（当trigger_type为event时使用）
-  event_type?: string
-  // 动作列表（接口以JSON字符串返回，兼容数组形式）
-  actions?: WorkflowAction[] | string
-  // 动作流（接口以JSON字符串返回，兼容数组形式）
-  flows?: WorkflowFlow[] | string
-  // 上下文
-  context?: string
-  // 时间
-  date?: string
-  // 复用次数
-  count?: number
-}
-
 // 历史记录
 export interface TransferHistory {
   // ID
@@ -445,20 +313,6 @@ export interface TransferHistory {
   cleanup_error?: string
   // 日期
   date?: string
-  // 音乐实体类型
-  music_type?: MusicEntityType
-  // 专辑预期总曲目数
-  total_tracks?: number
-  // 实际音频格式
-  audio_format?: string
-  // 是否无损音频
-  audio_lossless?: boolean
-  // 实际位深（bit）
-  bit_depth?: number
-  // 实际采样率（Hz）
-  sample_rate?: number
-  // 实际码率（bps）
-  bitrate?: number
   // 源文件项
   src_fileitem?: FileItem
   // 目标文件项
@@ -498,8 +352,6 @@ export interface DownloadHistory {
   media_source?: MediaDataSource
   // 数据源原生 ID
   media_id?: string
-  // 音乐实体类型：recording/album/artist
-  music_type?: MusicEntityType
   // 季 Sxx
   seasons?: string
   // 集 Exx
@@ -538,11 +390,11 @@ export interface DownloadHistory {
 export interface MediaInfo {
   // 主媒体数据源
   media_source?: MediaDataSource
-  // 类型 电影、电视剧、音乐、合集
+  // 类型 电影、电视剧、合集
   type?: string
   // 媒体标题
   title?: string
-  // 年份（音乐等数据源返回数字，订阅接口要求字符串）
+  // 年份（部分数据源可能返回数字，订阅接口要求字符串）
   year?: string | number
   // 标题（年）
   title_year?: string
@@ -648,217 +500,6 @@ export interface MediaInfo {
   names?: string[]
   // 剧集组
   episode_group?: string
-  // 音乐艺术家列表
-  artists?: string[]
-  // 音乐艺术家展示文本
-  artist?: string
-  // 音乐实体类型：recording 单曲、album 专辑、artist 艺术家
-  music_type?: MusicEntityType
-  // 音乐艺术家标准ID，顺序与 artists 一致
-  artist_ids?: string[]
-  // 专辑
-  album?: string
-  // 专辑艺术家
-  album_artist?: string
-  // 所属专辑标准ID
-  album_id?: string
-  // 专辑主类型：Album、EP、Single 等
-  album_type?: string
-  // 专辑副类型：Live、Compilation、Soundtrack 等
-  secondary_types?: string[]
-  // 音乐标签
-  tags?: string[]
-  // 艺术家国家或地区
-  artist_country?: string
-  // 发行状态
-  release_status?: string
-  // 发行版本
-  version?: string
-  // 音轨号
-  track_number?: number
-  // 碟号
-  disc_number?: number
-  // 总音轨数
-  total_tracks?: number
-  // 音轨时长（秒）
-  duration?: number
-  // ISRC
-  isrc?: string
-  // 音乐封面
-  cover_url?: string
-  // ListenBrainz 收听次数
-  listen_count?: number
-  // 音频格式
-  audio_format?: string
-  // 是否无损音频
-  audio_lossless?: boolean
-  // 音质等级
-  audio_quality?: 'hires' | 'lossless' | 'lossy'
-  // 音质洗版分数
-  audio_quality_score?: number
-  // 格式化音频参数
-  audio_specs?: string
-  // 音频位深
-  bit_depth?: number
-  // 音频采样率
-  sample_rate?: number
-  // 音频码率
-  bitrate?: number
-}
-
-// 音乐作品在媒体库中的存在状态
-export interface MusicLibraryStatus {
-  media_source: MediaDataSource
-  media_id: string
-  exists: boolean
-}
-
-// 音乐可浏览实体类型
-export type MusicEntityType = 'recording' | 'album' | 'artist'
-
-// 音乐专辑下的单个发行版本
-export interface MusicRelease {
-  // 发行版本标准ID
-  media_id?: string
-  // 发行版本名称
-  title?: string
-  // 发行日期
-  date?: string
-  // 发行年份
-  year?: number
-  // 发行地区
-  country?: string
-  // 发行状态：Official、Promotion 等
-  status?: string
-  // 包装形式
-  packaging?: string
-  // 介质格式：CD、Vinyl 等
-  formats?: string[]
-  // 音轨总数
-  track_count?: number
-  // 封面
-  cover_url?: string
-}
-
-// 音乐专辑详情
-export interface MusicAlbumInfo {
-  // 当前曲目表所属具体发行与发行组，不能作为录音ID使用
-  musicbrainz_release_id?: string | null
-  musicbrainz_release_group_id?: string | null
-  // 类型，固定为音乐
-  type?: string
-  // 实体类型，固定为 album
-  music_type?: MusicEntityType
-  // 媒体数据源
-  media_source?: MediaDataSource
-  // 专辑标准ID
-  media_id?: string
-  // 专辑名称
-  title?: string
-  // 艺术家列表
-  artists?: string[]
-  // 艺术家展示文本
-  artist?: string
-  // 艺术家标准ID，顺序与 artists 一致
-  artist_ids?: string[]
-  // 专辑名称，与 title 一致，便于复用音乐展示组件
-  album?: string
-  // 专辑主类型
-  album_type?: string
-  // 专辑副类型
-  secondary_types?: string[]
-  // 首次发行年份
-  year?: number
-  // 首次发行日期
-  release_date?: string
-  // 音轨总数
-  total_tracks?: number
-  // 专辑总时长（秒）
-  duration?: number
-  // 封面
-  cover_url?: string
-  // 风格
-  genres?: string[]
-  // 标签
-  tags?: string[]
-  // 媒体库目录分类
-  library_category?: string
-  // 主类型与副类型组合文本
-  metadata_category?: string
-  // 本次分类结果快照
-  classification?: MediaClassificationResult
-  // 媒体库目录分类兼容字段
-  category?: string
-  // 10 分制评分
-  rating?: number
-  // 评分人数
-  rating_votes?: number
-  // 详情页面
-  detail_link?: string
-  // 专辑内的音乐
-  tracks?: MediaInfo[]
-  // 同一专辑的其它发行版本
-  releases?: MusicRelease[]
-  // 海报
-  poster_path?: string
-  // 背景图
-  backdrop_path?: string
-  // 摘要
-  overview?: string
-}
-
-// 音乐艺术家详情
-export interface MusicArtistInfo {
-  // 类型，固定为音乐
-  type?: string
-  // 实体类型，固定为 artist
-  music_type?: MusicEntityType
-  // 媒体数据源
-  media_source?: MediaDataSource
-  // 艺术家标准ID
-  media_id?: string
-  // 艺术家名称
-  name?: string
-  // 名称，与 name 一致，便于复用通用展示组件
-  title?: string
-  // 排序名称
-  sort_name?: string
-  // 消歧义说明
-  disambiguation?: string
-  // 艺术家类型：Person、Group 等
-  artist_type?: string
-  // 性别
-  gender?: string
-  // 国家代码
-  country?: string
-  // 地区
-  area?: string
-  // 出道或成立日期
-  begin_date?: string
-  // 解散或去世日期
-  end_date?: string
-  // 是否已结束活动
-  ended?: boolean
-  // 活跃时间区间文本
-  life_span?: string
-  // 风格
-  genres?: string[]
-  // 标签
-  tags?: string[]
-  // 别名
-  aliases?: string[]
-  // 与当前艺术家的关系文本
-  relation?: string
-  // 艺术家图片
-  image_url?: string
-  // 详情页面
-  detail_link?: string
-  // 外部站点链接
-  external_links?: Record<string, string>
-  // 海报
-  poster_path?: string
-  // 摘要
-  overview?: string
 }
 
 // 季信息
@@ -1068,9 +709,6 @@ export interface MediaReviewPage {
   items?: MediaReview[]
 }
 
-/** 全局演员/艺术家搜索返回的影视人物或音乐艺术家。 */
-export type PersonSearchResult = Person | MusicArtistInfo
-
 // 站点
 export interface Site {
   // ID
@@ -1188,12 +826,6 @@ export interface DownloadTaskMedia {
   backdrop?: string | null
   media_source?: MediaDataSource | null
   media_id?: string | null
-  music_type?: string | null
-  artists?: string[]
-  album?: string | null
-  album_id?: string | null
-  total_tracks?: number | null
-  track_number?: number | null
   site_name?: string
 }
 
@@ -1646,8 +1278,8 @@ export interface PluginSidebarNavItem {
   nav_key: string
   title: string
   icon: string
-  section: 'start' | 'discovery' | 'subscribe' | 'organize' | 'system'
-  permission?: 'subscribe' | 'discovery' | 'search' | 'manage' | 'admin' | null
+  section: 'start' | 'subscribe' | 'organize' | 'system'
+  permission?: 'subscribe' | 'search' | 'manage' | 'admin' | null
   order: number
 }
 
@@ -1851,24 +1483,6 @@ export interface MetaInfo {
   en_name?: string
   // 年份
   year?: string | number
-  // 音乐艺术家列表
-  artists?: string[]
-  // 音乐艺术家展示文本
-  artist?: string
-  // 音乐专辑
-  album?: string
-  // 音乐专辑艺术家
-  album_artist?: string
-  // 音乐碟号
-  disc_number?: number
-  // 音乐音轨号
-  track_number?: number
-  // 音乐总音轨数
-  total_tracks?: number
-  // 音乐时长（秒）
-  duration?: number
-  // 音乐 ISRC
-  isrc?: string
   // 总季数
   total_season: number
   // 识别的开始季 数字
@@ -1895,22 +1509,6 @@ export interface MetaInfo {
   video_encode?: string
   // 音频编码
   audio_encode?: string
-  // 音频格式
-  audio_format?: string
-  // 是否无损音频
-  audio_lossless?: boolean
-  // 音质等级
-  audio_quality?: 'hires' | 'lossless' | 'lossy'
-  // 音质洗版分数
-  audio_quality_score?: number
-  // 格式化音频参数
-  audio_specs?: string
-  // 音频位深
-  bit_depth?: number
-  // 音频采样率
-  sample_rate?: number
-  // 音频码率
-  bitrate?: number
   // 名称（自动中英文）
   name: string
   // SXX-SXX
@@ -2018,9 +1616,7 @@ export interface MediaStatistic {
   tv_count: number
   // 电视剧总集数，未获取时为 null
   episode_count: number | null
-  // 音乐总数
-  music_count: number
-  // 用户数量，仪表板已改为展示音乐数量，仅保留接口字段兼容
+  // 用户数量，仪表板不展示，仅保留接口字段兼容
   user_count?: number
   // 本月新增电影数量
   movie_count_month: number
@@ -2028,8 +1624,6 @@ export interface MediaStatistic {
   tv_count_month: number
   // 本月新增剧集数量
   episode_count_month: number
-  // 本月新增音乐数量
-  music_count_month: number
 }
 
 // 后台进程
@@ -2165,10 +1759,6 @@ export interface NotificationSwitch {
   // 开关
   wechat: boolean
   telegram: boolean
-  slack: boolean
-  synologychat: boolean
-  vocechat: boolean
-  webpush: boolean
 }
 
 /** 文件浏览各操作共享的 HTTP 端点描述。 */
@@ -2303,7 +1893,7 @@ export interface Message {
   link?: string
   // 消息图片
   image?: string
-  // 独立媒体海报，旧通知为空；原生通知中心不回退到背景图
+  // 独立媒体海报，旧通知为空；通知中心不回退到背景图
   poster?: string | null
   // 消息时间
   date?: string
@@ -2351,7 +1941,7 @@ export interface NotificationConf {
   id: string
   // 名称
   name: string
-  // 类型 telegram/wechat/vocechat/synologychat
+  // 类型 wechat/wechatclawbot/telegram，插件自定义渠道为自定义类型
   type: string
   // 配置
   config: Record<string, unknown>
@@ -2411,7 +2001,7 @@ export interface StorageCatalogOption {
 export interface MediaServerConf {
   // 名称
   name: string
-  // 类型 emby/zspace/jellyfin/plex/trimemedia/ugreen/navidrome/mediavault
+  // 类型 emby
   type: string
   // 配置
   config: Record<string, unknown>
@@ -2427,7 +2017,7 @@ export interface MediaServerConf {
 export interface MediaServerClient {
   // 实例名称
   name: string
-  // 类型 emby/zspace/jellyfin/plex/trimemedia/ugreen/navidrome/mediavault
+  // 类型 emby
   type: string
 }
 
@@ -2519,7 +2109,7 @@ export interface FilterRuleGroup {
   name: string
   // 规则串
   rule_string?: string
-  // 适用媒体类型 None-全部 电影/电视剧/音乐
+  // 适用媒体类型 None-全部 电影/电视剧
   media_type?: string
   // # 适用媒体类别 None-全部 对应二级分类
   category?: string
@@ -2569,7 +2159,7 @@ export interface SubscribeLibraryFileInfo {
   file_path?: string
   // 媒体服务器名称
   server?: string
-  // 媒体服务器类型：emby、jellyfin、plex 等
+  // 媒体服务器类型：emby
   server_type?: string
   // 媒体服务器条目 ID
   itemid?: string
@@ -2611,20 +2201,6 @@ export interface TransferForm {
   media_source?: MediaDataSource | null
   // 数据源原生ID
   media_id?: string | null
-  // 音乐实体类型
-  music_type?: Exclude<MusicEntityType, 'artist'> | 'artist_collection' | null
-  // 具体 Release ID；media_id 仍使用 Release Group ID
-  musicbrainz_release_id?: string | null
-  // MusicBrainz 发行地区优先级；未传时继承系统设置
-  music_release_regions?: string[] | null
-  // MusicBrainz 文字字形优先级；未传时继承系统设置
-  music_release_scripts?: string[] | null
-  // 本次是否识别 CUE；未传时继承系统设置
-  music_cue_enable?: boolean | null
-  // 本次手选专辑的对齐方式；默认严格校验，顺序模式按源路径自然排序。
-  music_track_match?: 'strict' | 'ignore_duration' | 'sequential'
-  // 本次音乐最终目录；留空沿用目录模板，填写时仅应用文件名模板。
-  music_target_path?: string | null
   // 季号
   season?: number
   // 类型
@@ -2658,9 +2234,7 @@ export interface TransferForm {
 }
 
 // 手动整理请求
-export interface ManualTransferPayload extends Omit<TransferForm, 'fileitem' | 'logid' | 'music_type'> {
-  // 后端仅接收实际参与识别的单曲或专辑实体；艺术家合集由前端拆分后转换。
-  music_type?: Exclude<MusicEntityType, 'artist'> | null
+export interface ManualTransferPayload extends Omit<TransferForm, 'fileitem' | 'logid'> {
   // 预览和执行均跳过已有成功整理记录，保留其目标文件与历史。
   skip_success?: boolean
   // 文件项
@@ -2719,63 +2293,11 @@ export interface ManualTransferPreviewSummary {
   failed: number
 }
 
-/** 音乐候选摘要；发行、发行组和录音身份不能互换。 */
-export interface MusicTransferCandidate {
-  media_source?: MediaDataSource | null
-  media_id?: string | null
-  music_type?: string | null
-  release_id?: string | null
-  album_id?: string | null
-  title?: string | null
-  artist?: string | null
-  year?: string | null
-}
-
-/** 后端识别证据，与文件是否成功整理分别展示。 */
-export interface MusicTransferPreview {
-  status:
-    | 'local_tags'
-    | 'local_cue'
-    | 'matched'
-    | 'manual'
-    | 'metadata'
-    | 'not_found'
-    | 'ambiguous'
-    | 'conflict'
-    | 'service_error'
-    | 'budget_exhausted'
-    | 'unsupported'
-  online_confirmed: boolean
-  music_type?: string | null
-  media_source?: MediaDataSource | null
-  media_id?: string | null
-  title?: string | null
-  album?: string | null
-  artists: string[]
-  album_artist?: string | null
-  year?: number | null
-  musicbrainz_release_id?: string | null
-  musicbrainz_release_group_id?: string | null
-  disc_number?: number | null
-  track_number?: number | null
-  total_discs?: number | null
-  total_tracks?: number | null
-  layout?: string | null
-  field_sources: Record<string, string>
-  candidates: MusicTransferCandidate[]
-  read_status: 'tags' | 'stream_only' | 'unreadable' | 'name_only' | 'companion' | 'unknown'
-  file_role: 'audio' | 'companion'
-  group_id?: string | null
-  group_directory?: string | null
-  group_size?: number | null
-}
-
-/** 手动整理预览项，兼容未返回音乐投影的旧服务。 */
+/** 手动整理预览项。 */
 export interface ManualTransferPreviewItem {
-  // 预览实际扫描到的源文件，纠正仅使用这些文件，不重新展开目录
+  // 预览实际扫描到的源文件存储与文件项
   source_storage?: string | null
   source_item?: FileItem | null
-  music?: MusicTransferPreview | null
   // 原始路径
   source?: string
   // 目标路径
@@ -2811,10 +2333,6 @@ export interface ManualTransferPreviewItem {
   resource_team?: string
   // 自定义占位符
   customization?: string
-  // 艺术家合集模式下的一级目录分组，仅用于前端聚合展示。
-  collection_group?: string
-  // 艺术家合集中的实际整理实体。
-  collection_entity?: 'album' | 'recording'
 }
 
 // 手动整理预览数据
@@ -2926,81 +2444,11 @@ export interface TransferManualReviewPage {
   page_size: number
 }
 
-// 探索的数据源
-export interface DiscoverSource {
-  // 数据源名称
-  name: string
-  // 内置或插件扩展媒体来源
-  media_source?: MediaDataSource
-  // 媒体ID的前缀，不含:
-  mediaid_prefix: string
-  // 媒体数据源API地址
-  api_path: string
-  // 过滤参数
-  filter_params: Record<string, unknown>
-  // 过滤参数UI配置
-  filter_ui: RenderProps[]
-  // UI依赖关系字典
-  depends?: { [key: string]: string[] }
-}
-
-// 推荐的数据源
-export interface RecommendSource {
-  // 数据源名称
-  name: string
-  // 媒体数据源API地址
-  api_path: string
-  // 类型
-  type: string
-}
-
 // 站点资源分类
 export interface SiteCategory {
   id: number
   cat: string
   desc: string
-}
-
-/** 工作流节点保留编辑器和插件扩展字段，已知展示字段复用卡片契约。 */
-export type WorkflowAction = WorkflowCardActionItem & Record<string, unknown>
-
-/** 工作流连线保留编辑器扩展字段及来源、目标身份。 */
-export type WorkflowFlow = WorkflowCardFlowItem & Record<string, unknown>
-
-// 工作流
-export interface Workflow {
-  // 工作流ID
-  id?: string
-  // 工作流名称
-  name?: string
-  // 工作流描述
-  description?: string
-  // 定时器
-  timer?: string
-  // 触发类型：timer-定时触发 event-事件触发 manual-手动触发
-  trigger_type?: string
-  // 事件类型（当trigger_type为event时使用）
-  event_type?: string
-  // 状态
-  state?: string
-  // 当前执行动作
-  current_action?: string
-  // 任务执行结果
-  result?: string
-  // 已执行次数
-  run_count?: number
-  // 动作列表
-  actions?: WorkflowAction[]
-  // 动作流
-  flows?: WorkflowFlow[]
-  // 工作流执行配置
-  execution_config?: Record<string, unknown>
-  // 工作流结构化执行状态
-  execution_state?: { nodes?: Record<string, unknown>; runtime?: Record<string, unknown> }
-  // 创建时间
-  add_time?: string
-  // 最后执行时间
-  last_time?: string
 }
 
 // 种子缓存项
@@ -3029,8 +2477,6 @@ export interface TorrentCacheItem {
   media_source?: MediaDataSource
   // 数据源原生媒体 ID
   media_id?: string
-  // 音乐实体类型
-  music_type?: Exclude<MusicEntityType, 'artist'>
   // 季集信息
   season_episode?: string
   // 资源信息
@@ -3095,69 +2541,22 @@ export interface RecognitionCacheData {
   data: RecognitionCacheItem[]
 }
 
-// 音乐识别缓存项
-export interface MusicRecognitionCacheItem {
-  // 缓存键
-  key: string
-  // MusicBrainz ID，空字符串表示未识别
-  media_id?: string
-  // 识别后的曲名/专辑名
-  title: string
-  // 艺术家列表
-  artists?: string[]
-  // 所属专辑
-  album?: string
-  // 发行年份
-  year?: string | number
-  // 音乐实体类型：recording/album/artist
-  music_type?: string
-  // 封面图片地址
-  cover_url?: string
-}
-
-// 音乐识别缓存数据
-export interface MusicRecognitionCacheData {
-  // 缓存总数
-  count: number
-  // 已识别数量
-  recognized: number
-  // 未识别数量
-  unrecognized: number
-  // 缓存数据
-  data: MusicRecognitionCacheItem[]
-}
-
-// 订阅分享统计
-export interface SubscribeShareStatistics {
-  // 分享人
-  share_user?: string
-  // 分享数量
-  share_count?: number
-  // 总复用人次
-  total_reuse_count?: number
-}
-
-/** 后端 API 的固定 envelope；失败及无返回值操作允许 data 为 null。 */
+/** 站点资源后台更新状态机阶段。 */
 export type SystemUpdateState = 'idle' | 'available' | 'downloading' | 'ready' | 'installing' | 'failed'
 
-/** 后台更新支持的两类升级目标。 */
-export type SystemUpdateType = 'application' | 'resources'
-export type SystemUpdateTarget = SystemUpdateType | 'all'
+/** 后台更新只剩站点资源一类目标；主程序在线更新已删除。 */
+export type SystemUpdateType = 'resources'
 
-/** 单类升级的后台状态。 */
+/** 站点资源包的后台更新状态。 */
 export interface SystemUpdateItemStatus {
   type: SystemUpdateType
   state: SystemUpdateState
-  current_version?: string | null
+  /** 站点资源整体目标标识，与认证、索引资源版本一起区分一次更新。 */
   version?: string | null
-  frontend_version?: string | null
   current_auth_version?: string | null
   auth_version?: string | null
   current_indexer_version?: string | null
   indexer_version?: string | null
-  release_name?: string | null
-  release_notes?: string | null
-  published_at?: string | null
   checked_at?: string | null
   downloaded_bytes: number
   total_bytes: number
@@ -3167,31 +2566,14 @@ export interface SystemUpdateItemStatus {
   can_install: boolean
 }
 
-/** 后端主程序与站点资源后台更新状态机快照。 */
+/** 后端站点资源后台更新状态快照，前端只读取其中的站点资源条目。 */
 export interface SystemUpdateStatus {
-  /** 新后端支持合并下载与一次重启安装，旧后端继续使用单类入口。 */
-  supports_batch_update?: boolean
-  /** 当前自动检查开关；由后端实时返回，避免旧缓存继续触发提醒。 */
-  auto_update?: boolean
-  /** 站点资源单独控制自动检查和提醒。 */
+  /** 站点资源自动检查和提醒开关，由后端实时返回。 */
   auto_update_resource?: boolean
-  state: SystemUpdateState
-  current_version: string
-  version?: string | null
-  frontend_version?: string | null
-  release_name?: string | null
-  release_notes?: string | null
-  published_at?: string | null
-  checked_at?: string | null
-  downloaded_bytes: number
-  total_bytes: number
-  progress: number
-  error?: string | null
-  can_update: boolean
-  can_install: boolean
   updates?: SystemUpdateItemStatus[]
 }
 
+/** 后端 API 的固定 envelope；失败及无返回值操作允许 data 为 null。 */
 export interface ApiResponse<T = unknown> {
   success: boolean
   message: string

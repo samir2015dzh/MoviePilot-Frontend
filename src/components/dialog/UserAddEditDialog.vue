@@ -86,7 +86,6 @@ const userForm = ref<ExtendedUser>({
   avatar: '',
   is_otp: false,
   permissions: {
-    discovery: true,
     search: true,
     subscribe: true,
     manage: false,
@@ -96,22 +95,12 @@ const userForm = ref<ExtendedUser>({
     wechat_userid: null,
     wechatclawbot_userid: null,
     telegram_userid: null,
-    slack_userid: null,
-    discord_userid: null,
-    vocechat_userid: null,
-    synologychat_userid: null,
   },
   nickname: '', // 昵称字段
 })
 
 // 权限选项
 const permissionOptions = [
-  {
-    key: 'discovery',
-    title: t('dialog.userAddEdit.permissions.discovery'),
-    description: t('dialog.userAddEdit.permissions.discoveryDesc'),
-    icon: 'mdi-cards-outline',
-  },
   {
     key: 'search',
     title: t('dialog.userAddEdit.permissions.search'),
@@ -132,7 +121,7 @@ const permissionOptions = [
   },
 ] as const
 
-const activePermissionCategory = ref<UserPermissionCategoryKey>('discovery')
+const activePermissionCategory = ref<UserPermissionCategoryKey>('search')
 
 // 权限状态计算属性
 const userPermissions = computed({
@@ -605,42 +594,6 @@ onMounted(() => {
             </VCol>
             <VCol cols="12" md="6">
               <VTextField
-                v-model="userForm.settings.slack_userid"
-                density="comfortable"
-                clearable
-                :label="t('dialog.userAddEdit.slack')"
-                prepend-inner-icon="mdi-slack"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="userForm.settings.discord_userid"
-                density="comfortable"
-                clearable
-                :label="t('dialog.userAddEdit.discord')"
-                prepend-inner-icon="mdi-discord"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="userForm.settings.vocechat_userid"
-                density="comfortable"
-                clearable
-                :label="t('dialog.userAddEdit.vocechat')"
-                prepend-inner-icon="mdi-chat"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="userForm.settings.synologychat_userid"
-                density="comfortable"
-                clearable
-                :label="t('dialog.userAddEdit.synologyChat')"
-                prepend-inner-icon="mdi-message"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
                 v-model="userForm.settings.douban_userid"
                 density="comfortable"
                 clearable
@@ -836,7 +789,6 @@ onMounted(() => {
   --permission-editor-hover-bg: rgba(var(--v-theme-primary), 0.04);
   --permission-editor-active-bg: rgba(var(--v-theme-primary), 0.1);
   --permission-editor-selected-bg: rgba(var(--v-theme-primary), 0.08);
-  --permission-editor-backdrop-filter: none;
   --permission-editor-shadow: none;
 
   display: flex;
@@ -860,8 +812,6 @@ onMounted(() => {
 .permission-category-option,
 .permission-feature-item,
 .permission-feature-panel {
-  -webkit-backdrop-filter: var(--permission-editor-backdrop-filter);
-  backdrop-filter: var(--permission-editor-backdrop-filter);
   box-shadow: var(--permission-editor-shadow);
 }
 

@@ -1,98 +1,80 @@
 import {
-  applyDocumentThemeChrome,
-  applyGlassThemePalette,
-  getGlassThemePalette,
-  getThemeColorScheme,
-  glassAppearancePreference,
-  normalizeThemePreference,
-  readThemePreference,
+  applyDocumentColorScheme,
+  getAppliedColorScheme,
+  getSystemColorScheme,
+  getThemePalette,
+  SYSTEM_DARK_SCHEME_QUERY,
 } from '@/utils/themePalette'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
 import vuetify from '@/plugins/vuetify'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
-beforeEach(() => {
-  localStorage.clear()
+/** 用指定的系统明暗替换 matchMedia，其余查询保持不匹配。 */
+function mockSystemDark(dark: boolean) {
+  vi.spyOn(window, 'matchMedia').mockImplementation(
+    query =>
+      ({
+        matches: query === SYSTEM_DARK_SCHEME_QUERY && dark,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      }) as unknown as MediaQueryList,
+  )
+}
+
+afterEach(() => {
   vi.restoreAllMocks()
+  delete document.documentElement.dataset.colorScheme
+  document.documentElement.style.colorScheme = ''
 })
 
-describe('glass appearance preference', () => {
+describe('单一浅色/深色配色', () => {
+  it('Vuetify 只注册浅色与深色两套主题，主色固定为品牌紫', () => {
+    expect(Object.keys(vuetify.theme.themes.value).sort()).toEqual(['dark', 'light'])
+    expect(vuetify.theme.themes.value.light.dark).toBe(false)
+    expect(vuetify.theme.themes.value.dark.dark).toBe(true)
+    expect(vuetify.theme.themes.value.light.colors.primary).toBe('#8D51F9')
+    expect(vuetify.theme.themes.value.dark.colors.primary).toBe('#8D51F9')
+  })
+
+  it('浅色与深色使用各自的不透明画布和表面', () => {
+    const light = getThemePalette('light')
+    const dark = getThemePalette('dark')
+
+    expect(light).toMatchObject({ dark: false, colors: { background: '#F2F2F7', surface: '#FFFFFF' } })
+    expect(dark).toMatchObject({ dark: true, colors: { background: '#0B1322', surface: '#182235' } })
+    expect(light.colors['on-surface']).toBe('#18181B')
+    expect(dark.colors['on-surface']).toBe('#F2F5FA')
+  })
+
+  it('返回的主题定义是副本，修改不会污染后续读取', () => {
+    const palette = getThemePalette('light')
+    palette.colors.primary = '#000000'
+    palette.variables['border-color'] = '#000000'
+
+    expect(getThemePalette('light').colors.primary).toBe('#8D51F9')
+    expect(getThemePalette('light').variables['border-color']).toBe('#3C3C43')
+  })
+
   it.each([
-    [null, 'auto'],
-    ['glass', 'auto'],
-    ['unknown', 'auto'],
-    ['default', 'light'],
-    ['light', 'light'],
-    ['dark', 'dark'],
-    ['purple', 'dark'],
-    ['transparent', 'dark'],
-    ['auto', 'auto'],
-  ])('migrates %s without retaining another theme implementation', (stored, expected) => {
-    if (stored !== null) localStorage.setItem('theme', stored)
-    expect(normalizeThemePreference(stored)).toBe(expected)
-    expect(readThemePreference()).toBe(expected)
+    [false, 'light'],
+    [true, 'dark'],
+  ] as const)('系统深色为 %s 时读取为 %s', (dark, expected) => {
+    mockSystemDark(dark)
+
+    expect(getSystemColorScheme()).toBe(expected)
+    expect(getAppliedColorScheme()).toBe(expected)
   })
 
-  it.each(['light', 'dark'] as const)('respects explicit choices and auto with a %s system', system => {
-    vi.spyOn(window, 'matchMedia').mockImplementation(
-      query => ({ matches: system === 'dark', media: query }) as MediaQueryList,
-    )
-    const glass = vuetify.theme.themes.value.glass
-    glass.colors.primary = '#00BCD4'
-    glass.colors['on-primary'] = '#000000'
-    for (const preference of ['light', 'dark', 'auto'] as const) {
-      localStorage.setItem('theme', preference)
-      applyGlassThemePalette(vuetify.theme)
-      const chrome = applyDocumentThemeChrome(preference, { persistLoaderColors: true })
-      const expected = preference === 'auto' ? system : preference
-      expect(getThemeColorScheme()).toBe(expected)
-      expect(glass.dark).toBe(expected === 'dark')
-      expect(glass.colors.background).toBe(expected === 'dark' ? '#0B1322' : '#F2F2F7')
-      expect(glass.colors.surface).toBe(expected === 'dark' ? '#182235' : '#FFFFFF')
-      expect(glass.colors['on-background']).toBe(expected === 'dark' ? '#F2F5FA' : '#18181B')
-      expect(glass.colors['on-surface']).toBe(expected === 'dark' ? '#F2F5FA' : '#18181B')
-      expect(glass.colors['on-surface-variant']).toBe(
-        expected === 'dark' ? 'rgba(242, 245, 250, 0.72)' : 'rgba(82, 82, 91, 0.82)',
-      )
-      expect(glass.colors.warning).toBe(expected === 'dark' ? '#E4B863' : '#D97706')
-      expect(glass.colors['on-warning']).toBe(expected === 'dark' ? '#171106' : '#FFFFFF')
-      expect(glass.colors.primary).toBe('#00BCD4')
-      expect(glass.colors['on-primary']).toBe('#000000')
-      expect(chrome.background).toBe(glass.colors.background)
-      expect(document.documentElement.style.colorScheme).toBe(expected)
-      expect(document.documentElement.dataset.glassColorScheme).toBe(expected)
-      expect(document.documentElement.dataset.theme).toBe('glass')
-      expect(document.documentElement.dataset.themePreference).toBe(preference)
-      expect(glassAppearancePreference.value).toBe(preference)
-      expect(localStorage.getItem('materio-initial-resolved-theme')).toBe(expected)
-      expect(getGlassThemePalette(expected).colors.primary).toBe('#8D51F9')
-    }
-  })
+  it('同步根节点明暗属性与浏览器原生控件配色，已应用的明暗优先于系统回落', () => {
+    mockSystemDark(false)
+    applyDocumentColorScheme('dark')
 
-  it('notifies the favicon renderer with the selected primary', () => {
-    const listener = vi.fn()
-    window.addEventListener('moviepilot-theme-primary-color-change', listener)
-    try {
-      const chrome = applyDocumentThemeChrome('dark', { primary: '#00BCD4' })
-      expect(chrome.primary).toBe('#00BCD4')
-      expect(document.documentElement.style.getPropertyValue('--initial-loader-color')).toBe('#00BCD4')
-      expect(listener).toHaveBeenCalledOnce()
-      expect((listener.mock.calls[0][0] as CustomEvent).detail).toEqual({ color: '#00BCD4' })
-    } finally {
-      window.removeEventListener('moviepilot-theme-primary-color-change', listener)
-    }
-  })
+    expect(document.documentElement.dataset.colorScheme).toBe('dark')
+    expect(document.documentElement.style.colorScheme).toBe('dark')
+    expect(getAppliedColorScheme()).toBe('dark')
 
-  it('defines explicit on-colors and light-safe variables instead of leaking dark variables into light mode', () => {
-    const darkPalette = getGlassThemePalette('dark')
-    const lightPalette = getGlassThemePalette('light')
-
-    expect(darkPalette.colors['on-info']).toBe('#07101C')
-    expect(darkPalette.colors['on-error']).toBe('#230808')
-    expect(lightPalette.colors['on-info']).toBe('#FFFFFF')
-    expect(lightPalette.colors['on-error']).toBe('#FFFFFF')
-    expect(lightPalette.variables['code-color']).toBe('#B45309')
-    expect(lightPalette.variables['overlay-scrim-opacity']).toBe(0.36)
-    expect(lightPalette.variables['table-header-background']).toBe('rgba(24, 24, 27, 0.04)')
-    expect(lightPalette.variables['custom-background']).toBe('rgba(24, 24, 27, 0.04)')
+    applyDocumentColorScheme('light')
+    expect(document.documentElement.dataset.colorScheme).toBe('light')
+    expect(document.documentElement.style.colorScheme).toBe('light')
   })
 })

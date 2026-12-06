@@ -33,9 +33,7 @@ const action: NativeSubscriptionAction = 'edit';
 sdk.files?.select({kind: 'directory', multiple: true}).then(result => {
   if (result.success) result.data?.forEach(file => file.path.toUpperCase());
 });
-sdk.workflows?.manage({action: 'design', workflowId: 7});
 sdk.environment?.subscribe(snapshot => snapshot.permissions.manage);
-sdk.subscriptions?.createMusic?.({type: '音乐', media_source: 'musicbrainz', media_id: 'album', music_type: 'album'});
 // @ts-expect-error 文件选择模式必须使用公开枚举。
 sdk.files?.select({kind: 'folder'});
 // @ts-expect-error 不公开任意外部事件连接地址参数。

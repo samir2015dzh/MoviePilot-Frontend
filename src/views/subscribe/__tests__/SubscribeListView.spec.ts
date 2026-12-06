@@ -1,7 +1,6 @@
 import type { Subscribe, SubscriptionBatchStatus } from '@/api/types'
 import type { SubscribeSource } from '@/utils/subscribeSource'
 import SubscribeListView from '@/views/subscribe/SubscribeListView.vue'
-import { NativeLayoutAdapter } from '@/native/layout'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { createSubscribe } from '@tests/support/factories/subscribe'
 import {
@@ -20,10 +19,7 @@ import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, nextTick, ref, watch, type PropType } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-const nativeLayout = new NativeLayoutAdapter(document, window)
-afterEach(() => nativeLayout.setActive(false))
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -299,17 +295,6 @@ function movie(id: number, name: string, overrides: Partial<Subscribe> = {}) {
 
 function tv(id: number, name: string, overrides: Partial<Subscribe> = {}) {
   return createSubscribe({ id, name, type: '电视剧', username: 'tester', ...overrides })
-}
-
-function album(id: number, name: string, overrides: Partial<Subscribe> = {}) {
-  return createSubscribe({
-    id,
-    name,
-    music_type: 'album',
-    type: '音乐',
-    username: 'tester',
-    ...overrides,
-  })
 }
 
 function executionBatch(overrides: Partial<SubscriptionBatchStatus> = {}): SubscriptionBatchStatus {
@@ -1016,7 +1001,13 @@ describe('SubscribeListView loading and filtering', () => {
         createSubscribe({ id: 35, name: 'Best paused', best_version: 1, state: 'S', type }),
         createSubscribe({ id: 36, name: 'Best pending', best_version: 1, state: 'P', type }),
         createSubscribe({ id: 37, name: 'Other user', best_version: 1, state: 'S', type, username: 'other' }),
-        createSubscribe({ id: 38, name: 'Other type', best_version: 1, state: 'S', type: '音乐' }),
+        createSubscribe({
+          id: 38,
+          name: 'Other type',
+          best_version: 1,
+          state: 'S',
+          type: type === '电影' ? '电视剧' : '电影',
+        }),
       ]
       const { rerender } = await renderList({ listResponse: subscriptions, statusFilter: 'best_version', type })
 
@@ -1120,21 +1111,6 @@ describe('SubscribeListView loading and filtering', () => {
       expect(displayedNames()).toEqual([...expectedNames])
     },
   )
-
-  it.each([
-    ['completed', 'Completed', { completed_tracks: 11, total_tracks: 11 }],
-    ['subscribing', 'Subscribing', { completed_tracks: 3, total_tracks: 11 }],
-    ['not_started', 'Not started', { completed_tracks: 0, total_tracks: 11 }],
-  ])('derives the %s status for an album from accumulated tracks', async (statusFilter, expectedName, progress) => {
-    await renderList({
-      listResponse: [album(21, expectedName, progress)],
-      statusFilter,
-      type: '音乐',
-    })
-
-    expect(await screen.findByText(expectedName)).toBeInTheDocument()
-    expect(displayedNames()).toEqual([expectedName])
-  })
 
   it('shows the empty state after a successful empty list response', async () => {
     await renderList({ listResponse: [] })
@@ -1309,24 +1285,6 @@ describe('SubscribeListView sorting and refresh boundaries', () => {
 })
 
 describe('SubscribeListView batch operations', () => {
-  it('shows native batch selection feedback and exits through the existing list action', async () => {
-    await renderList({ listResponse: [movie(1, 'Alpha'), movie(2, 'Beta')] })
-    await screen.findByText('Alpha')
-    await fireEvent.click(screen.getByRole('button', { name: 'host-enter-batch' }))
-    expect(screen.queryByText('批量操作')).not.toBeInTheDocument()
-
-    nativeLayout.setActive(true)
-    expect(await screen.findByText('已选择 0/2 项')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'select-1' }))
-    expect(screen.getByText('已选择 1/2 项')).toBeInTheDocument()
-    expect(card(1)).toHaveAttribute('data-selected', 'true')
-
-    await fireEvent.click(screen.getByRole('button', { name: '退出批量操作' }))
-    expect(screen.queryByText('批量操作')).not.toBeInTheDocument()
-    expect(card(1)).toHaveAttribute('data-selected', 'false')
-    expect(batchState()).toMatchObject({ enabled: false, selectedCount: 0 })
-  })
-
   it('exits drag sorting when batch mode makes the list unsortable', async () => {
     await renderList({
       listResponse: [movie(1, 'Alpha'), movie(2, 'Beta')],

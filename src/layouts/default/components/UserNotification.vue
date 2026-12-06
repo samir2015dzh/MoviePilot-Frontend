@@ -2,18 +2,11 @@
 import type { SystemNotification } from '@/api/types'
 import api from '@/api'
 import { appUnreadMessageCount, clearUnreadMessages } from '@/utils/badge'
-import { emitAgentAssistantNotificationBubble } from '@/utils/agentAssistantBubble'
 import { formatDateDifference } from '@core/utils/formatters'
 import { useBackground } from '@/composables/useBackground'
 import { useToast } from 'vue-toastification'
 import { useI18n } from 'vue-i18n'
 import { useConfirm } from '@/composables/useConfirm'
-import { useNativeGlobalAction, nativeRequestedPanel } from '@/native/registry'
-import { nativePanelId } from '@/native/panel'
-import type { NativePanelEntry, NativePanelSource } from '@/native/registry'
-import { nativeChromeActive } from '@/native/layout'
-import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
-import { appActivityLifecycle } from '@/utils/appActivityLifecycle'
 
 type NotificationDisplayItem =
   | { kind: 'section'; key: string; title: string; count: number }
@@ -26,8 +19,6 @@ const $toast = useToast()
 const createConfirm = useConfirm()
 
 const PAGE_SIZE = 20
-// 最坏情况下同时包含长正文和四 KiB 图片地址，仍不放大原生桥接的单次消息预算。
-const NATIVE_FEED_BATCH_SIZE = 3
 // 虚拟滚动的默认通知项高度，展开后的实际高度由 VVirtualScroll 的 itemRef 动态测量。
 const NOTIFICATION_ITEM_HEIGHT = 136
 
@@ -39,24 +30,13 @@ watch(
   () => route.query.shotcut,
   value => {
     if (value !== 'message') return
-    if (window.MoviePilotNative?.panelsVersion === 1) nativeRequestedPanel.value = 'notifications'
-    else appsMenu.value = true
+    appsMenu.value = true
     const query = { ...route.query }
     delete query.shotcut
     void router.replace({ query })
   },
   { immediate: true },
 )
-useNativeGlobalAction({
-  id: 'notifications',
-  title: () => t('notification.center'),
-  icon: 'notifications',
-  dataAttr: 'native-notifications',
-  panel: () => notificationNativePanel(),
-  invoke: () => {
-    appsMenu.value = true
-  },
-})
 const hasNewMessage = ref(false)
 const notificationList = ref<SystemNotification[]>([])
 const page = ref(1)
@@ -67,14 +47,6 @@ const hasMore = ref(true)
 let notificationRequestGeneration = 0
 const notificationKeys = new Set<string>()
 const expandedNotificationKeys = ref(new Set<string>())
-const nativePageOffset = ref(0)
-const nativeLoadedCount = ref(PAGE_SIZE)
-const nativeFeedGeneration = ref(0)
-const nativeFeedRevision = ref(0)
-const nativeLoadError = ref(false)
-const nativePublishedKeys = ref(new Set<string>())
-/** 未协商连续列表时保留旧容器行为，普通网页不进入原生分片流程。 */
-const usesNativeFeed = () => window.MoviePilotNative?.panelFeedsVersion === 1
 
 const hasUnreadNotifications = computed(() => notificationList.value.some(item => item.read === false))
 const hasBadgeUnreadMessages = computed(() => appUnreadMessageCount.value > 0)
@@ -242,7 +214,6 @@ function resetNotifications() {
   page.value = 1
   hasMore.value = true
   hasNewMessage.value = false
-  resetNativeNotificationFeed()
 }
 
 /** 重新根据当前列表生成去重 key，避免分类清理后遗留已移除消息的去重状态。 */
@@ -294,7 +265,6 @@ function removeNotificationsByScope(scope: NotificationClearScope) {
   rebuildNotificationKeys()
   rebuildExpandedNotificationKeys()
   syncUnreadStateAfterListChange()
-  resetNativeNotificationFeed()
 }
 
 /** 获取不同清理范围的确认文案。 */
@@ -390,11 +360,9 @@ async function refreshNotificationsOnOpen() {
     notificationKeys.clear()
     notificationList.value = compactNotifications(notificationList.value)
     rebuildNotificationKeys()
-    nativeLoadError.value = false
     await fetchNotificationPage()
   } catch (error) {
     if (generation !== notificationRequestGeneration) return
-    nativeLoadError.value = true
     console.error('刷新通知失败:', error)
   } finally {
     if (generation === notificationRequestGeneration) loading.value = false
@@ -449,8 +417,6 @@ function handleMessage(event: MessageEvent) {
 
     if (mergeNotifications([notification], { prepend: true, read: false })) {
       hasNewMessage.value = true
-      if (usesNativeFeed()) publishNativeNotificationPage(0)
-      emitAgentAssistantNotificationBubble(notification)
     }
   } catch (error) {
     console.error('解析通知失败:', error)
@@ -561,7 +527,7 @@ function toggleNotificationExpanded(item: SystemNotification) {
   expandedNotificationKeys.value = expandedKeys
 }
 
-const notificationStream = useDelayedSSE(
+useDelayedSSE(
   `${import.meta.env.VITE_API_BASE_URL}system/message?role=notification`,
   handleMessage,
   'user-notification',
@@ -573,188 +539,17 @@ const notificationStream = useDelayedSSE(
   },
 )
 
-// EventSource 不提供 HTTP 状态；前台流中断时用现有鉴权 ping 确认服务与会话状态。
-watch(notificationStream.isConnected, (connected, previouslyConnected) => {
-  if (connected || !previouslyConnected || window.MoviePilotNative?.transportVersion !== 1) return
-  const activity = appActivityLifecycle.getState()
-  if (activity === 'active' || activity === 'idle') useGlobalOfflineStatus().requestConnectionCheck()
-})
-
 /** 监听通知中心展开状态，展开时主动刷新首屏通知。 */
 function handleNotificationMenuVisibleChange(open: boolean) {
   if (open) void refreshNotificationsOnOpen()
 }
 
 watch(appsMenu, handleNotificationMenuVisibleChange)
-
-/** 清理或重新打开时撤销原生旧分片和旧回调，不让不同展示会话相互继承。 */
-function resetNativeNotificationFeed() {
-  nativeFeedGeneration.value += 1
-  nativeFeedRevision.value = 0
-  nativeLoadedCount.value = usesNativeFeed() ? NATIVE_FEED_BATCH_SIZE : PAGE_SIZE
-  nativePageOffset.value = 0
-  nativeLoadError.value = false
-  nativePublishedKeys.value = new Set()
-}
-
-/** 单次只传有界正文，已展示标识留在网页内以便向上回看和执行原有展开操作。 */
-function publishNativeNotificationPage(offset: number) {
-  nativePageOffset.value = offset
-  nativePublishedKeys.value = new Set([
-    ...nativePublishedKeys.value,
-    ...notificationList.value.slice(offset, offset + NATIVE_FEED_BATCH_SIZE).map(getNotificationKey),
-  ])
-}
-
-/** 继续使用原分页/去重流程；完成序号为原生提供明确应答，失败后等待用户重试。 */
-async function loadMoreNativeNotifications() {
-  if (loading.value || clearing.value) return
-  if (!usesNativeFeed()) {
-    if (nativePageOffset.value + PAGE_SIZE >= notificationList.value.length) await loadNotifications({ done: () => {} })
-    if (nativePageOffset.value + PAGE_SIZE < notificationList.value.length) nativePageOffset.value += PAGE_SIZE
-    return
-  }
-  try {
-    nativeLoadError.value = false
-    const offset = Math.min(nativeLoadedCount.value, notificationList.value.length)
-    if (offset >= notificationList.value.length)
-      await loadNotifications({
-        done: status => {
-          nativeLoadError.value = status === 'error'
-        },
-      })
-    if (!nativeLoadError.value && offset < notificationList.value.length) {
-      publishNativeNotificationPage(offset)
-      nativeLoadedCount.value = Math.min(offset + NATIVE_FEED_BATCH_SIZE, notificationList.value.length)
-    }
-  } finally {
-    nativeFeedRevision.value += 1
-  }
-}
-
-/** 旧行继续调用当前组件的已读/展开逻辑，并只补发该行所在的有界分片。 */
-function nativeNotificationEntry(item: SystemNotification): NativePanelEntry {
-  return {
-    id: nativePanelId('message', getNotificationKey(item)),
-    title: item.title || t('notification.center'),
-    subtitle: [
-      item.read === false ? '●' : '',
-      formatDateDifference(getNotificationTime(item)),
-      isNotificationExpanded(item) ? item.text : String(item.text || '').slice(0, 100),
-    ]
-      .filter(Boolean)
-      .join(' · '),
-    body: [
-      [item.read === false ? '●' : '', formatDateDifference(getNotificationTime(item))].filter(Boolean).join(' '),
-      isNotificationExpanded(item) ? item.text : String(item.text || '').slice(0, 100),
-    ]
-      .filter(Boolean)
-      .join('\n'),
-    icon: getNotificationIcon(item),
-    // 优先使用独立海报；历史消息缺海报时兼容原图片，由中心按竖版居中裁剪。
-    image: item.poster || item.image || undefined,
-    keepOpen: true,
-    invoke: () => {
-      const index = notificationList.value.findIndex(
-        current => getNotificationKey(current) === getNotificationKey(item),
-      )
-      if (index < 0) return
-      toggleNotificationExpanded(notificationList.value[index])
-      if (usesNativeFeed())
-        publishNativeNotificationPage(Math.floor(index / NATIVE_FEED_BATCH_SIZE) * NATIVE_FEED_BATCH_SIZE)
-    },
-  }
-}
-
-/** 原生消息中心复用网页列表和业务流程；新容器按分片连续追加，旧容器保留已发布兼容行为。 */
-function notificationNativePanel(): NativePanelSource {
-  const feed = usesNativeFeed()
-  const rows = notificationList.value.slice(
-    nativePageOffset.value,
-    nativePageOffset.value + (feed ? NATIVE_FEED_BATCH_SIZE : PAGE_SIZE),
-  )
-  return {
-    title: t('notification.center'),
-    width: 'full',
-    loading: loading.value || clearing.value,
-    hasMore:
-      (feed ? nativeLoadedCount.value : nativePageOffset.value + PAGE_SIZE) < notificationList.value.length ||
-      hasMore.value,
-    ...(feed
-      ? {
-          feed: {
-            id: `notifications-${nativeFeedGeneration.value}`,
-            offset: nativePageOffset.value,
-            revision: nativeFeedRevision.value,
-            sectionIds: ['system', 'media'],
-          },
-          retainedItems: notificationList.value
-            .filter(item => nativePublishedKeys.value.has(getNotificationKey(item)))
-            .map(nativeNotificationEntry),
-          ...(nativeLoadError.value ? { loadError: '加载失败，轻点重试' } : {}),
-        }
-      : {}),
-    emptyText: t('notification.empty'),
-    onOpen: async () => {
-      resetNativeNotificationFeed()
-      await refreshNotificationsOnOpen()
-      if (feed) publishNativeNotificationPage(0)
-    },
-    onLoadMore: loadMoreNativeNotifications,
-    sections: [
-      {
-        id: 'tools',
-        items: [
-          {
-            id: 'read',
-            title: t('notification.markRead'),
-            icon: 'mdi-check',
-            enabled: canMarkAllAsRead.value,
-            keepOpen: true,
-            invoke: markAllAsRead,
-          },
-          {
-            id: 'clear',
-            title: t('notification.clear'),
-            icon: 'mdi-trash-can-outline',
-            enabled: notificationList.value.length > 0 && !clearing.value,
-            children: notificationClearOptions.value.map(option => ({
-              id: `clear-${option.scope}`,
-              title: option.title,
-              destructive: true,
-              enabled: option.count > 0,
-              invoke: () => clearNotifications(option.scope),
-            })),
-          },
-          ...(!feed && nativePageOffset.value
-            ? [
-                {
-                  id: 'previous',
-                  title: t('common.previous'),
-                  icon: 'mdi-chevron-left',
-                  keepOpen: true,
-                  invoke: () => {
-                    nativePageOffset.value = Math.max(0, nativePageOffset.value - PAGE_SIZE)
-                  },
-                },
-              ]
-            : []),
-        ],
-      },
-      ...(['system', 'media'] as const).map(kind => ({
-        id: kind,
-        title: t(kind === 'system' ? 'notification.systemMessages' : 'notification.mediaMessages'),
-        items: rows.filter(item => getNotificationClearScope(item) === kind).map(nativeNotificationEntry),
-      })),
-    ],
-  }
-}
 </script>
 
 <template>
   <VMenu
     v-model="appsMenu"
-    :activator="nativeChromeActive ? '[data-menu-activator=native-notifications]' : undefined"
     width="420"
     max-width="calc(100vw - 24px)"
     transition="scale-transition"
@@ -762,7 +557,7 @@ function notificationNativePanel(): NativePanelSource {
     class="notification-menu"
     scrim
   >
-    <template v-if="!nativeChromeActive" #activator="{ props }">
+    <template #activator="{ props }">
       <VBadge
         v-if="hasUnreadMessageIndicator"
         dot

@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatDateDifference } from '@/@core/utils/formatters'
@@ -16,7 +15,6 @@ import { useGlobalSettingsStore } from '@/stores'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import { loadPosterTone, type PosterTone } from '@/utils/posterTone'
-import { buildMusicDetailRoute, formatMusicAudioSpecs, formatMusicBitrate } from '@/utils/music'
 import SubscribeExecutionDialog from '@/components/dialog/SubscribeExecutionDialog.vue'
 import SubscribeSourceMark from '@/components/misc/SubscribeSourceMark.vue'
 import type { SubscribeSource } from '@/utils/subscribeSource'
@@ -37,7 +35,6 @@ const BACKGROUND_EXECUTION_SOURCES = new Set(['new', 'fallback'])
 const SubscribeEditDialog = defineAsyncComponent(() => import('../dialog/SubscribeEditDialog.vue'))
 const SubscribeFilesDialog = defineAsyncComponent(() => import('../dialog/SubscribeFilesDialog.vue'))
 const SubscribeActivityDialog = defineAsyncComponent(() => import('../dialog/SubscribeActivityDialog.vue'))
-const SubscribeShareDialog = defineAsyncComponent(() => import('../dialog/SubscribeShareDialog.vue'))
 
 // 显示器宽度
 const display = useDisplay()
@@ -192,17 +189,8 @@ function isTvSubscribe(media?: Subscribe) {
   return media?.type === '电视剧' || media?.type === 'tv' || !!media?.season || !!media?.total_episode
 }
 
-// 专辑订阅使用独立曲目进度；没有总曲目数的旧数据继续展示实体元数据。
-const isMusicAlbumSubscribe = computed(() => {
-  const total = props.media?.total_tracks || 0
-  return props.media?.type === '音乐' && props.media?.music_type === 'album' && total > 0
-})
-
-// 电视剧和专辑共用卡片进度展示，但两者的完成事实分别由后端派生。
-const hasSubscribeProgress = computed(() => {
-  const totalEpisode = props.media?.total_episode || 0
-  return totalEpisode > 0 || isMusicAlbumSubscribe.value
-})
+// 有总集数的订阅展示分集进度。
+const hasSubscribeProgress = computed(() => (props.media?.total_episode || 0) > 0)
 
 // 已下载集数：total_episode - lack_episode
 const downloadedEpisode = computed(() => {
@@ -262,66 +250,17 @@ const completedEpisode = computed(() => {
   return Math.min(Math.max(props.media?.completed_episode ?? 0, 0), total)
 })
 
-// 已累计下载曲目数：由后端按独立音轨事实去重后返回，前端只负责显示边界内的值。
-const completedTracks = computed(() => {
-  const total = props.media?.total_tracks || 0
-  return Math.min(Math.max(props.media?.completed_tracks ?? 0, 0), total)
-})
+const subscribeProgressTotal = computed(() => props.media?.total_episode || 0)
 
-const subscribeProgressTotal = computed(() => {
-  if (isMusicAlbumSubscribe.value) return props.media?.total_tracks || 0
-  return props.media?.total_episode || 0
-})
-
-const subscribeProgressDownloaded = computed(() => {
-  if (isMusicAlbumSubscribe.value) return completedTracks.value
-  return isBestVersion.value ? completedEpisode.value : downloadedEpisode.value
-})
+const subscribeProgressDownloaded = computed(() =>
+  isBestVersion.value ? completedEpisode.value : downloadedEpisode.value,
+)
 
 // 卡片主文案：已下载集数 / 总集数
 const subscribeProgressText = computed(() => {
   const total = subscribeProgressTotal.value
   if (!total) return ''
-  const downloaded = isMusicAlbumSubscribe.value ? completedTracks.value : downloadedEpisode.value
-  return `${downloaded} / ${total}`
-})
-
-// 音乐订阅始终展示实体类型；旧数据缺少 music_type 时按既有单曲语义兼容。
-const musicSubscribeMeta = computed(() => {
-  if (props.media?.type !== '音乐') return null
-  const currentSpecs = formatMusicAudioSpecs({
-    audio_format: props.media.current_audio_format,
-    bit_depth: props.media.current_bit_depth,
-    sample_rate: props.media.current_sample_rate,
-    bitrate: props.media.current_bitrate,
-  })
-  const selectedQuality = {
-    hires: t('music.audioQualityHires'),
-    'hires|lossless': t('music.audioQualityLossless'),
-    lossy: t('music.audioQualityLossy'),
-  }[props.media.audio_quality || '']
-  const selectedFormat = props.media.audio_format
-    ? props.media.audio_format === 'DSD|FLAC|ALAC|APE|WAV|AIFF|PCM'
-      ? t('music.audioFormatLossless')
-      : props.media.audio_format.replaceAll('|', '/')
-    : ''
-  const selectedBitrate = props.media.min_bitrate ? `≥ ${formatMusicBitrate(props.media.min_bitrate)}` : ''
-  const qualityText = currentSpecs || [selectedQuality, selectedFormat, selectedBitrate].filter(Boolean).join(' · ')
-  if (props.media.music_type === 'album') {
-    const trackCount = props.media.total_tracks
-    const entityText = trackCount
-      ? `${t('music.entityAlbum')} · ${t('music.trackCount', { count: trackCount })}`
-      : t('music.entityAlbum')
-    return {
-      icon: 'mdi-album',
-      text: [entityText, qualityText].filter(Boolean).join(' · '),
-    }
-  }
-
-  return {
-    icon: 'mdi-music-note',
-    text: [t('music.entityRecording'), qualityText].filter(Boolean).join(' · '),
-  }
+  return `${downloadedEpisode.value} / ${total}`
 })
 
 // 电影或无总集数订阅在手机底座展示紧凑状态词，避免只剩孤立图标造成视觉失衡。
@@ -333,21 +272,16 @@ const mobileIdleStateLabel = computed(() => {
 })
 
 const compactStateText = computed(
-  () =>
-    executionStateDisplay.value?.label ||
-    subscribeProgressText.value ||
-    musicSubscribeMeta.value?.text ||
-    mobileIdleStateLabel.value,
+  () => executionStateDisplay.value?.label || subscribeProgressText.value || mobileIdleStateLabel.value,
 )
 
-// 常态分集与曲目计数使用高对比正文色突出数字，执行反馈与纯状态词保留语义强调色。
+// 常态分集计数使用高对比正文色突出数字，执行反馈与纯状态词保留语义强调色。
 const isCompactNumericProgress = computed(() => !executionStateDisplay.value && Boolean(subscribeProgressText.value))
 
-// 手机底座右侧辅助元信息：有进度展示百分比，无进度且非音乐展示年份，平衡原生隐藏三点菜单后的留白。
+// 手机底座右侧辅助元信息：有进度展示百分比，无进度展示年份。
 const mobileTrailingMetaText = computed(() => {
   if (executionStateDisplay.value) return ''
   if (hasSubscribeProgress.value) return `${getPercentage()}%`
-  if (musicSubscribeMeta.value) return ''
   return props.media?.year ? String(props.media.year).trim() : ''
 })
 
@@ -357,13 +291,6 @@ const mobileTrailingMetaText = computed(() => {
 const subscribeProgressTooltip = computed(() => {
   const total = subscribeProgressTotal.value
   if (!total) return ''
-
-  if (isMusicAlbumSubscribe.value) {
-    return t('subscribe.musicSubscribeProgressTooltip', {
-      downloaded: completedTracks.value,
-      total,
-    })
-  }
 
   if (isBestVersion.value) {
     return t('subscribe.bestVersionEpisodeProgressTooltip', {
@@ -490,13 +417,6 @@ async function resetSubscribe() {
   }
 }
 
-//  分享订阅
-async function shareSubscribe() {
-  if (!props.media) return
-
-  openSharedDialog(SubscribeShareDialog, { sub: props.media }, {}, { closeOn: ['close'] })
-}
-
 // 编辑订阅响应
 async function editSubscribeDialog() {
   openSharedDialog(
@@ -518,10 +438,6 @@ function getMediaId() {
 
 // 查看媒体详情
 async function viewMediaDetail() {
-  if (props.media?.type === '音乐') {
-    router.push(buildMusicDetailRoute(props.media))
-    return
-  }
   const identity = getMediaId()
   if (!identity) return
   router.push({
@@ -585,16 +501,6 @@ const dropdownItems = computed(() => [
     },
   },
   {
-    title: t('common.share'),
-    value: 7,
-    props: {
-      prependIcon: 'mdi-share',
-      click: shareSubscribe,
-      color: 'success',
-    },
-    show: props.media?.type === '电视剧',
-  },
-  {
     title: t('subscriptionActivity.title'),
     value: 9,
     props: {
@@ -617,7 +523,6 @@ const dropdownItems = computed(() => [
       prependIcon: 'mdi-file-document-outline',
       click: viewSubscribeFiles,
     },
-    show: props.media?.type !== '音乐',
   },
   {
     title: t('common.unsubscribe'),
@@ -629,23 +534,6 @@ const dropdownItems = computed(() => [
     },
   },
 ])
-
-/** 桌面和移动菜单共享同一订阅来源；批量选择或排序时不触发原生操作。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: props.media?.id,
-  title: props.media?.name,
-  available: () => !props.sortable && !props.batchMode,
-  items: () =>
-    dropdownItems.value.map(item =>
-      nativeCardAction(item.value, {
-        title: item.title,
-        icon: item.props.prependIcon,
-        color: item.props.color,
-        visible: item.show !== false,
-        invoke: item.props.click,
-      }),
-    ),
-}))
 
 // 监听插件窗口状态变化
 watch(
@@ -689,11 +577,9 @@ watch([() => props.media?.id, () => props.media?.backdrop, () => props.media?.po
   posterLoadError.value = false
 })
 
-// 媒体占位图标：电影/电视剧/音乐各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
+// 媒体占位图标：电影/电视剧各自使用对应图标，缺失封面时统一渲染图标 + 底色占位
 const placeholderIcon = computed(() => {
   switch (props.media?.type) {
-    case '音乐':
-      return 'mdi-album'
     case '电视剧':
       return 'mdi-television-classic'
     case '电影':
@@ -721,7 +607,7 @@ const posterUrl = computed(() => {
 // 桌面卡左侧竖版海报：背景图加载完成且海报地址可用时才显示
 const showDesktopPoster = computed(() => imageLoaded.value && !!posterUrl.value)
 
-// 缺失封面时展示媒体占位背景（图标 + 底色），对齐音乐媒体卡片
+// 缺失封面时展示媒体占位背景（图标 + 底色）
 const showPlaceholder = computed(() => !backdropUrl.value)
 
 // 桌面卡片左侧纯色底取自竖版海报主色；读不到海报像素时保持 null，由样式回退到中性深色。
@@ -795,7 +681,6 @@ function handleCardClick() {
             }"
           >
             <VCard
-              v-native-card-menu="nativeCardMenu"
               :key="props.media?.id"
               class="subscribe-card flex flex-col h-full overflow-hidden"
               :class="{
@@ -818,12 +703,12 @@ function handleCardClick() {
                 <VIcon :icon="bestVersionBadge.icon" color="white" size="16" />
               </div>
               <div v-if="!props.sortable && display.smAndUp.value" class="me-n3 absolute top-1 right-4">
-                <IconBtn data-native-card-menu-trigger :aria-label="t('nav.more')" @click.stop>
+                <IconBtn :aria-label="t('nav.more')" @click.stop>
                   <VIcon icon="mdi-dots-vertical" color="white" />
                   <VMenu activator="parent" close-on-content-click>
                     <VList>
                       <template v-for="(item, i) in dropdownItems" :key="i">
-                        <VListItem v-if="item.show !== false" :base-color="item.props.color" @click="item.props.click">
+                        <VListItem :base-color="item.props.color" @click="item.props.click">
                           <template #prepend>
                             <VIcon :icon="item.props.prependIcon" />
                           </template>
@@ -954,7 +839,6 @@ function handleCardClick() {
                       </span>
 
                       <IconBtn
-                        data-native-card-menu-trigger
                         v-if="!props.sortable"
                         class="subscribe-card-mobile-menu"
                         size="small"
@@ -965,11 +849,7 @@ function handleCardClick() {
                         <VMenu activator="parent" close-on-content-click>
                           <VList>
                             <template v-for="(item, i) in dropdownItems" :key="i">
-                              <VListItem
-                                v-if="item.show !== false"
-                                :base-color="item.props.color"
-                                @click="item.props.click"
-                              >
+                              <VListItem :base-color="item.props.color" @click="item.props.click">
                                 <template #prepend>
                                   <VIcon :icon="item.props.prependIcon" />
                                 </template>
@@ -1027,7 +907,7 @@ function handleCardClick() {
                     </div>
                   </div>
                 </VCardText>
-                <!-- 底部单行：左侧进度或音乐规格，右侧执行状态、暂停/待定或更新时间 -->
+                <!-- 底部单行：左侧进度，右侧执行状态、暂停/待定或更新时间 -->
                 <VCardText
                   class="subscribe-card-desktop-text subscribe-card-footer absolute inset-x-0 bottom-1 z-10 flex min-w-0 align-center px-3 py-2"
                 >
@@ -1046,21 +926,12 @@ function handleCardClick() {
                       icon="mdi-progress-download"
                       color="white"
                     />
-                    <!-- 电视剧按集数、专辑按曲目数展示持续进度；无总数的旧专辑仍走实体元数据。 -->
+                    <!-- 电视剧按集数展示持续进度 -->
                     <div v-if="hasSubscribeProgress" class="flex-shrink-0 text-subtitle-2 me-2 text-white">
                       {{ subscribeProgressText }}
                       <VTooltip v-if="subscribeProgressTooltip" activator="parent" location="top">
                         {{ subscribeProgressTooltip }}
                       </VTooltip>
-                    </div>
-                    <!-- 音乐规格可能很长，与右侧状态同行时截断，完整内容放在 title 中 -->
-                    <div
-                      v-if="musicSubscribeMeta"
-                      class="flex min-w-0 align-center text-subtitle-2 me-2 text-white"
-                      :title="musicSubscribeMeta.text"
-                    >
-                      <VIcon :icon="musicSubscribeMeta.icon" size="small" class="flex-shrink-0 me-1" />
-                      <span class="min-w-0 truncate">{{ musicSubscribeMeta.text }}</span>
                     </div>
                   </div>
                   <!-- 右侧元数据：执行中 / 暂停 / 待定时替换"x 天前"为状态文案 -->
@@ -1142,11 +1013,6 @@ function handleCardClick() {
  */
 .subscribe-card-shell {
   border-radius: var(--app-surface-radius);
-}
-
-/* 原生长按使用卡片矩形定位预览；上浮和缩放会被位置校验当成布局变化而撤销菜单。 */
-.subscribe-card-shell:has([data-native-card-menu-ready]) {
-  transform: none;
 }
 
 .subscribe-card {
@@ -1429,7 +1295,7 @@ button.subscribe-card-mobile-state:active {
   --subscribe-card-tone-fallback: #1d2026;
 }
 
-/* 底板铺满整张卡片，位于图片层最底部；玻璃等主题会以 !important 覆盖卡片背景，所以不画在卡片本身上。 */
+/* 底板铺满整张卡片，位于图片层最底部，不画在卡片本身上，避免与卡片表面背景互相覆盖。 */
 .subscribe-card-window-base {
   position: absolute;
   background-color: var(--subscribe-card-tone, var(--subscribe-card-tone-fallback, #1d2026));
@@ -1519,7 +1385,7 @@ button.subscribe-card-mobile-state:active {
   white-space: nowrap;
 }
 
-/* 缺失封面时的媒体占位背景（图标 + 底色），对齐音乐媒体卡片 */
+/* 缺失封面时的媒体占位背景（图标 + 底色） */
 .subscribe-card-placeholder {
   background: rgba(var(--v-theme-on-surface), 0.08);
   block-size: 100%;
@@ -1567,8 +1433,7 @@ button.subscribe-card-mobile-state:active {
 
 /**
  * 洗版标识：桌面端左上角使用 24x24 圆形徽标。
- * 分集：深色半透底 + 模糊
- * 全集：磨砂玻璃半透白底 + 大模糊
+ * 统一使用深色半透底，保证压在剧照上时清晰可读。
  */
 .best-version-badge {
   position: absolute;
@@ -1577,7 +1442,6 @@ button.subscribe-card-mobile-state:active {
   align-items: center;
   justify-content: center;
   border-radius: 50%;
-  backdrop-filter: blur(6px);
   background: rgba(0, 0, 0, 75%);
   block-size: 24px;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 50%);
@@ -1587,7 +1451,6 @@ button.subscribe-card-mobile-state:active {
 }
 
 .best-version-badge-full {
-  backdrop-filter: blur(10px);
   background: rgba(255, 255, 255, 22%);
   box-shadow: 0 2px 8px rgba(255, 255, 255, 15%);
 }
@@ -1598,12 +1461,7 @@ button.subscribe-card-mobile-state:active {
   }
 
   .subscribe-card-shell:not(
-      :has(
-        [data-native-card-menu-ready],
-        .cursor-move,
-        .subscribe-card-mobile-menu:active,
-        button.subscribe-card-mobile-state:active
-      )
+      :has(.cursor-move, .subscribe-card-mobile-menu:active, button.subscribe-card-mobile-state:active)
     ):active {
     transform: scale(0.978);
   }
@@ -1627,7 +1485,7 @@ button.subscribe-card-mobile-state:active {
     min-block-size: 0 !important;
   }
 
-  :global(html[data-glass-color-scheme='dark']) .subscribe-card {
+  :global(html[data-color-scheme='dark']) .subscribe-card {
     --subscribe-mobile-media-base: #1b2434;
     --subscribe-mobile-placeholder-bg: linear-gradient(145deg, #273449 0%, #151e2e 100%);
     --subscribe-mobile-divider: rgba(255, 255, 255, 0.075);
@@ -1642,12 +1500,6 @@ button.subscribe-card-mobile-state:active {
     --app-surface-hover-shadow: var(--app-surface-shadow);
 
     border-color: rgba(255, 255, 255, 0.085);
-  }
-
-  :global(html[data-theme='glass']) .subscribe-card {
-    --subscribe-mobile-dock-bg: var(--mp-card-dock-bg);
-
-    border-color: var(--glass-border);
   }
 
   /* 多段平滑缓动渐变遮罩：保护顶部角标与底部片名对比度，同时保持画面主体通透 */

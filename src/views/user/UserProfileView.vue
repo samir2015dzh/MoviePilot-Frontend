@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useToast } from 'vue-toastification'
 import { VForm } from 'vuetify/lib/components/index.mjs'
 import api from '@/api'
@@ -371,35 +370,6 @@ watch(
     currentAvatar.value = userStore.avatar
   },
 )
-/** 账号安全菜单保留原副标题、启用徽标与密钥数量，不把状态并入主标题。 */
-const nativeSecurityMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'account-security',
-  title: t('profile.accountSecurity'),
-  items: action => [
-    action('otp', {
-      title: t('profile.authenticatorManagement'),
-      subtitle: t('profile.otpSecondFactor'),
-      icon: 'mdi-cellphone-key',
-      badge: accountInfo.value.is_otp ? { title: t('profile.enabled'), color: 'success' } : undefined,
-      invoke: openOtpDialog,
-    }),
-    action('passkey', {
-      title: t('profile.passkeyManagement'),
-      subtitle: t('profile.passkeyPasswordless'),
-      icon: 'material-symbols:passkey',
-      badge: passkeyList.value.length
-        ? { title: t('profile.keysCount', { count: passkeyList.value.length }), color: 'success' }
-        : undefined,
-      invoke: openPasskeyDialog,
-    }),
-    action('mcp-keys', {
-      title: t('profile.mcpKeyManagement'),
-      subtitle: t('profile.mcpKeySubtitle'),
-      icon: 'mdi-key-chain-variant',
-      invoke: openMcpApiKeyDialog,
-    }),
-  ],
-}))
 </script>
 
 <template>
@@ -446,7 +416,7 @@ const nativeSecurityMenu = computed<NativeStandaloneMenuBinding>(() => ({
                   <span v-if="display.mdAndUp.value" class="ms-2">{{ t('common.default') }}</span>
                 </VBtn>
 
-                <VMenu v-model="securityMenu" :close-on-content-click="false" :native-menu="nativeSecurityMenu">
+                <VMenu v-model="securityMenu" :close-on-content-click="false">
                   <template #activator="{ props }">
                     <VBtn color="primary" variant="tonal" v-bind="props" :aria-label="t('profile.accountSecurity')">
                       <VIcon icon="mdi-shield-key" />
@@ -598,74 +568,11 @@ const nativeSecurityMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 </VCol>
                 <VCol cols="12" md="6">
                   <VTextField
-                    v-model="accountInfo.settings.qq_userid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.qqUserId')"
-                    prepend-inner-icon="mdi-identifier"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.qq_openid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.qqOpenId')"
-                    prepend-inner-icon="mdi-account-key-outline"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.feishu_openid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.feishuUser')"
-                    prepend-inner-icon="mdi-message-badge-outline"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
                     v-model="accountInfo.settings.telegram_userid"
                     density="comfortable"
                     clearable
                     :label="t('profile.telegramUser')"
                     prepend-inner-icon="mdi-send"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.slack_userid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.slackUser')"
-                    prepend-inner-icon="mdi-slack"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.discord_userid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.discordUser')"
-                    prepend-inner-icon="mdi-discord"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.vocechat_userid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.vocechatUser')"
-                    prepend-inner-icon="mdi-chat"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
-                    v-model="accountInfo.settings.synologychat_userid"
-                    density="comfortable"
-                    clearable
-                    :label="t('profile.synologychatUser')"
-                    prepend-inner-icon="mdi-message"
                   />
                 </VCol>
                 <VCol cols="12" md="6">

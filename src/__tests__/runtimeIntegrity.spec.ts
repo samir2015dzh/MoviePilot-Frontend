@@ -1,7 +1,5 @@
 import AnalyticsCpu from '@/views/dashboard/AnalyticsCpu.vue'
 import QuickAccess from '@/layouts/default/components/QuickAccess.vue'
-import UserNotification from '@/layouts/default/components/UserNotification.vue'
-import { nativeGlobalActions } from '@/native/registry'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,14 +29,6 @@ vi.mock('@/utils/badge', async () => ({
   appUnreadMessageCount: (await import('vue')).ref(0),
   clearUnreadMessages: async () => {},
 }))
-
-function deferred<T>() {
-  let resolve!: (value: T) => void
-  const promise = new Promise<T>(done => {
-    resolve = done
-  })
-  return { resolve, promise }
-}
 
 describe('runtime integrity regressions', () => {
   beforeEach(() => {
@@ -87,33 +77,5 @@ describe('runtime integrity regressions', () => {
     await fireEvent.click(clear)
     await waitFor(() => expect(input).toHaveValue(''))
     expect(await screen.findByText('DemoPlugin')).toBeInTheDocument()
-  })
-
-  it.each(['all', 'system'] as const)('ROOT-011 ignores a page begun before successful clear: %s', async scope => {
-    vi.stubGlobal('MoviePilotNative', { transportVersion: 1, postMessage: vi.fn() })
-    const held = deferred<unknown[]>()
-    const first = Array.from({ length: 20 }, (_, i) => ({ id: i + 1, title: `系统通知${i}`, text: 'plain' }))
-    mocks.get.mockResolvedValueOnce(first).mockReturnValueOnce(held.promise)
-    mocks.delete.mockResolvedValue(undefined)
-    await renderWithProviders(UserNotification)
-    const panel = () => nativeGlobalActions.value.get('notifications')!.panel!()!
-    await panel().onOpen!()
-    const inFlight = panel().onLoadMore!()
-    await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(2))
-    await panel()
-      .sections[0].items.find(item => item.id === 'clear')!
-      .children!.find(item => item.id === `clear-${scope}`)!.invoke!()
-    expect(
-      panel()
-        .sections.slice(1)
-        .flatMap(section => section.items),
-    ).toHaveLength(0)
-    held.resolve([{ id: 21, title: '已清除的旧响应', text: 'stale' }])
-    await inFlight
-    expect(
-      panel()
-        .sections.slice(1)
-        .flatMap(section => section.items),
-    ).toHaveLength(0)
   })
 })

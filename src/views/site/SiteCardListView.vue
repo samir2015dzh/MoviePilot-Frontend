@@ -12,8 +12,6 @@ import { useKeepAliveRefresh, type KeepAliveRefreshContext } from '@/composables
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import { useNativePageHeader } from '@/native/page'
-import { nativeChromeActive } from '@/native/layout'
 
 // 国际化
 const { t } = useI18n()
@@ -66,10 +64,6 @@ const savingPriority = ref(false)
 // 筛选相关
 const filterMenu = ref(false)
 const filterOption = ref('all') // all, active, inactive, connected, slow, failed, unknown
-// 原生操作从系统顶栏发起，仍打开同一份 HTML 筛选菜单。
-const siteFilterActivator = computed(() =>
-  nativeChromeActive.value ? '[data-native-menu-anchor][data-menu-activator="site-filter-btn"]' : undefined,
-)
 
 // 筛选选项
 const filterOptions = computed(() => [
@@ -409,51 +403,17 @@ useDynamicButton({
   permission: 'manage',
   show: computed(() => appMode.value && shouldShowFloatingActions.value),
 })
-
-useNativePageHeader({
-  actions: computed(() => [
-    {
-      title: t('common.filter'),
-      icon: 'mdi-filter-multiple-outline',
-      dataAttr: 'site-filter-btn',
-      panel: () => ({
-        title: t('common.filter'),
-        sections: [
-          {
-            id: 'site-filter',
-            items: filterOptions.value.map(option => ({
-              id: option.value,
-              title: option.label,
-              icon: option.icon,
-              selected: filterOption.value === option.value,
-              invoke: () => selectFilter(option.value),
-            })),
-          },
-        ],
-      }),
-      action: () => {
-        filterMenu.value = true
-      },
-    },
-    {
-      title: t('file.sort'),
-      icon: 'mdi-sort-variant',
-      permission: 'manage',
-      action: toggleSortMode,
-    },
-  ]),
-})
 </script>
 
 <template>
   <div class="card-list-container">
     <!-- 页面标题和筛选/排序按钮 -->
-    <div class="d-flex justify-space-between align-center mb-3" data-native-page-heading>
+    <div class="d-flex justify-space-between align-center mb-3">
       <VPageContentTitle :title="t('navItems.siteManager')" class="my-0" style="margin-block: 0" />
       <!-- 右侧按钮组：保留筛选和排序，其他页面动作移到 FAB -->
       <div class="d-flex align-center gap-1.5">
         <button
-          v-if="!nativeChromeActive && failedSiteCount > 0"
+          v-if="failedSiteCount > 0"
           type="button"
           class="site-anomaly-filter-chip num"
           :class="{ 'site-anomaly-filter-chip--active': filterOption === 'failed' }"
@@ -464,15 +424,8 @@ useNativePageHeader({
           <span>{{ t('site.connectionFailed') }} {{ failedSiteCount }}</span>
         </button>
         <!-- 筛选按钮 -->
-        <VMenu
-          v-model="filterMenu"
-          :activator="siteFilterActivator"
-          offset-y
-          :close-on-content-click="false"
-          location="bottom end"
-        >
-          <!-- 原生模式只保留可访问的外部锚点；隐藏按钮的 aria-owns 会使 WebKit 连带隐藏菜单。 -->
-          <template v-if="!nativeChromeActive" #activator="{ props }">
+        <VMenu v-model="filterMenu" offset-y :close-on-content-click="false" location="bottom end">
+          <template #activator="{ props }">
             <IconBtn v-bind="props" :variant="filterOption === 'all' ? 'text' : 'tonal'" :color="currentFilter?.color">
               <VIcon :icon="currentFilter?.icon || 'mdi-filter'" />
             </IconBtn>
@@ -653,27 +606,5 @@ useNativePageHeader({
   background: currentcolor;
   block-size: 0.375rem;
   inline-size: 0.375rem;
-}
-
-// 浅色玻璃下异常筛选胶囊直接浮于鲜活壁纸之上，补充轻透白霜托底以维持错误语义文字可读性。
-:global(
-  html[data-theme='glass'][data-glass-color-scheme='light']
-    .site-anomaly-filter-chip:not(.site-anomaly-filter-chip--active)
-) {
-  border-color: rgba(var(--v-theme-error), 0.3);
-  -webkit-backdrop-filter: blur(10px) saturate(140%);
-  backdrop-filter: blur(10px) saturate(140%);
-  background: color-mix(in srgb, rgba(255, 255, 255, 0.72) 84%, rgba(var(--v-theme-error), 0.72));
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  :global(
-    html[data-theme='glass'][data-glass-color-scheme='light']
-      .site-anomaly-filter-chip:not(.site-anomaly-filter-chip--active)
-  ) {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-    background: color-mix(in srgb, rgb(var(--glass-popup-rgb, 255, 255, 255)) 88%, rgb(var(--v-theme-error)));
-  }
 }
 </style>

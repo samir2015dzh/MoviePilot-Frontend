@@ -1,13 +1,8 @@
 import DialogCloseBtn from '@/@core/components/DialogCloseBtn.vue'
-import i18n from '@/plugins/i18n'
-import { screen, waitFor } from '@testing-library/vue'
+import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@tests/support/render'
-import { afterEach, describe, expect, it } from 'vitest'
-
-afterEach(() => {
-  i18n.global.locale.value = 'zh-CN'
-})
+import { describe, expect, it } from 'vitest'
 
 describe('DialogCloseBtn', () => {
   it('keeps its visual and event contracts while exposing a localized name', async () => {
@@ -22,9 +17,6 @@ describe('DialogCloseBtn', () => {
     expect(icon).toHaveAttribute('role', 'img')
     expect(icon).toHaveAttribute('height', '1em')
     expect(icon).toHaveAttribute('width', '1em')
-
-    i18n.global.locale.value = 'en-US'
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Close' })).toBe(button))
 
     await user.click(button)
     expect(emitted()['update:modelValue']).toEqual([[false]])

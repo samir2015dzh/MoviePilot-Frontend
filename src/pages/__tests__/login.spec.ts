@@ -84,8 +84,7 @@ function loginResponse(overrides: Record<string, unknown> = {}) {
     avatar: 'avatar.png',
     level: 2,
     permissions: {
-      discovery: true,
-      features: { 'discovery.recommend': true },
+      features: { 'search.resource': true },
       manage: true,
       search: true,
       subscribe: true,
@@ -121,11 +120,6 @@ async function submitPassword(container: Element) {
 
 async function renderLogin(initialState: Record<string, Record<string, unknown>> = {}) {
   return renderWithProviders(LoginPage, {
-    global: {
-      stubs: {
-        OpticalLogoLab: { template: '<div><slot /></div>' },
-      },
-    },
     initialState,
     stubActions: false,
   })
@@ -276,15 +270,15 @@ describe('login page orchestration', () => {
     mocks.pluginApi.post.mockResolvedValue(loginResponse())
     const { container } = await renderLogin()
     const authStore = useAuthStore()
-    authStore.setOriginalPath('/recommend?tab=trending#today')
+    authStore.setOriginalPath('/subscribe/movie?tab=popular#today')
 
     await submitPassword(container)
 
-    await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/recommend?tab=trending#today'))
+    await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/subscribe/movie?tab=popular#today'))
     expect(authStore.token).toBe('synthetic-token')
     expect(authStore.originalPath).toBeNull()
     expect(useUserStore().userName).toBe('alice')
-    expect(useUserStore().permissions.features).toEqual({ 'discovery.recommend': true })
+    expect(useUserStore().permissions.features).toEqual({ 'search.resource': true })
     const formData = mocks.pluginApi.post.mock.calls[0][1] as FormData
     expect(formData.get('username')).toBe('alice')
     expect(formData.get('password')).toBe('secret')
@@ -351,16 +345,6 @@ describe('login page orchestration', () => {
     await submitPassword(container)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Status: 418')
-  })
-
-  it('switches the login page locale from the language menu', async () => {
-    await renderLogin()
-
-    await fireEvent.click(screen.getByRole('button', { name: /简体中文/ }))
-    await fireEvent.click(await screen.findByText('English'))
-
-    expect(await screen.findByRole('button', { name: /English/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument()
   })
 
   it('enters the OTP step only for a supported server-declared method', async () => {
@@ -660,13 +644,7 @@ describe('login page orchestration', () => {
     expect(mocks.pluginApi.post).not.toHaveBeenCalled()
   })
 
-  it('completes administrator login without owning the application WebPush lifecycle', async () => {
-    vi.stubGlobal('PushManager', class PushManagerStub {})
-    vi.stubGlobal('navigator', {
-      serviceWorker: {
-        ready: deferred<never>().promise,
-      },
-    })
+  it('completes administrator login', async () => {
     mocks.pluginApi.post.mockResolvedValue(loginResponse({ super_user: true }))
     const { container } = await renderLogin()
 
@@ -674,7 +652,6 @@ describe('login page orchestration', () => {
 
     await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/home'))
     expect(useAuthStore().token).toBe('synthetic-token')
-    expect(mocks.api.post).not.toHaveBeenCalledWith('/message/webpush/subscribe', expect.anything())
   })
 
   it('converts Passkey options and credential buffers for the authentication endpoints', async () => {

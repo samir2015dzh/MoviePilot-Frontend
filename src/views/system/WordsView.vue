@@ -754,7 +754,6 @@ onMounted(() => {
   overflow: hidden;
   border: var(--words-surface-border);
   border-radius: var(--words-surface-radius);
-  backdrop-filter: var(--words-surface-filter);
   background: var(--words-surface-background);
   block-size: min(40rem, calc(100dvh - 10rem));
   grid-template-columns: 19rem minmax(0, 1fr);
@@ -987,9 +986,8 @@ onMounted(() => {
   transform: translateZ(0);
 }
 
-/* 中性编辑底板覆盖 Ace 与玻璃皮肤的默认填充，正文语法颜色继续由编辑器管理。 */
+/* 中性编辑底板覆盖 Ace 的默认填充，正文语法颜色继续由编辑器管理。 */
 .words-view .words-text-editor {
-  backdrop-filter: none;
   background: rgba(var(--v-theme-on-surface), 0.04) !important;
   box-shadow: none;
   color: rgb(var(--v-theme-on-surface));
@@ -1106,7 +1104,6 @@ onMounted(() => {
   overflow: hidden;
   border: 0;
   border-radius: 0 !important;
-  backdrop-filter: none;
   background: transparent !important;
   background-image: none !important;
   border-block-start: 1px solid var(--words-separator-color);
@@ -1145,7 +1142,6 @@ onMounted(() => {
   flex: 0 0 auto;
   align-items: center;
   justify-content: space-between;
-  backdrop-filter: var(--words-surface-filter);
   background: var(--words-surface-background);
   border-block-start: 1px solid var(--words-separator-color);
   gap: 1rem;

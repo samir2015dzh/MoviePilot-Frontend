@@ -45,7 +45,7 @@ vi.mock('vue-toastification', () => ({
 async function renderDialog(
   oper: 'add' | 'edit',
   username?: string,
-  initialPermissions = { discovery: true, search: true, subscribe: true, manage: false, features: {} },
+  initialPermissions = { search: true, subscribe: true, manage: false, features: {} },
 ) {
   const events = { close: vi.fn(), save: vi.fn() }
   const result = await renderWithProviders(UserAddEditDialog, {
@@ -120,7 +120,7 @@ describe('UserAddEditDialog', () => {
         email: 'new@example.com',
         name: 'new-user',
         password: 'secret',
-        permissions: expect.objectContaining({ discovery: true, manage: false, search: true, subscribe: true }),
+        permissions: expect.objectContaining({ manage: false, search: true, subscribe: true }),
       }),
     )
     expect(mocks.toastSuccess).toHaveBeenCalledWith('用户【new-user】创建成功')
@@ -265,7 +265,7 @@ describe('UserAddEditDialog', () => {
         avatar: 'saved-avatar.png',
         email: 'alice@example.com',
         name: 'alice',
-        permissions: { discovery: true, search: false, subscribe: true, manage: false, features: {} },
+        permissions: { search: false, subscribe: true, manage: false, features: {} },
         settings: { nickname: 'Alice' },
       }),
     )
@@ -294,7 +294,6 @@ describe('UserAddEditDialog', () => {
     mocks.apiGet.mockResolvedValue(createUser({ avatar: 'saved-avatar.png', name: 'alice' }))
     mocks.apiPut.mockRejectedValueOnce(new Error('network')).mockResolvedValueOnce({ success: true })
     await renderDialog('edit', 'alice', {
-      discovery: false,
       search: false,
       subscribe: false,
       manage: false,
@@ -304,18 +303,15 @@ describe('UserAddEditDialog', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.apiPut).toHaveBeenCalledOnce())
-    expect(useUserStore().permissions).toMatchObject({ discovery: false, search: false, subscribe: false })
+    expect(useUserStore().permissions).toMatchObject({ search: false, subscribe: false })
 
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.apiPut).toHaveBeenCalledTimes(2))
     expect(mocks.apiPut.mock.calls[1][1].permissions).toMatchObject({
-      discovery: true,
       search: true,
       subscribe: true,
     })
-    await waitFor(() =>
-      expect(useUserStore().permissions).toMatchObject({ discovery: true, search: true, subscribe: true }),
-    )
+    await waitFor(() => expect(useUserStore().permissions).toMatchObject({ search: true, subscribe: true }))
   })
 
   it.each([

@@ -1,6 +1,5 @@
 import type { Subscribe, SubscrbieInfo } from '@/api/types'
 import SubscribeFilesDialog from '@/components/dialog/SubscribeFilesDialog.vue'
-import { NativeSheetAdapter } from '@/native/sheet'
 import { screen, waitFor, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { server } from '@tests/support/msw/server'
@@ -189,19 +188,6 @@ describe('SubscribeFilesDialog', () => {
     expect(screen.getByText('缺失 3')).toBeInTheDocument()
   })
 
-  it('原生接管后使用文件统计标题并继续调用原关闭事件', async () => {
-    useFilesResponse(3110, createTvFilesInfo() as unknown as JsonBodyType)
-    const { close } = await renderDialog(3110)
-    await screen.findByRole('heading', { name: '文件测试剧' })
-    const adapter = new NativeSheetAdapter(document)
-    const sheet = adapter.read('电视剧订阅')!
-    expect(sheet.title).toBe('文件统计')
-    expect(sheet.canDismiss).toBe(true)
-    expect(adapter.execute('presentation.dismiss', { id: sheet.id })).toBe(true)
-    expect(close).toHaveBeenCalledOnce()
-    adapter.reset()
-  })
-
   it('counts a non-TMDB custom episode range instead of treating its ending episode as the total', async () => {
     const episodes = Object.fromEntries(
       [44, 45, 46, 47, 48].map(episode => [
@@ -284,7 +270,7 @@ describe('SubscribeFilesDialog', () => {
 
   it('renders local library paths and safe HTTP(S) media-server links', async () => {
     const httpUrl = 'http://media.example.com/items/emby-1'
-    const httpsUrl = 'https://media.example.com/items/jellyfin-2'
+    const httpsUrl = 'https://media.example.com/items/emby-2'
     const info = createFilesInfo({
       episodes: {
         1: {
@@ -292,7 +278,7 @@ describe('SubscribeFilesDialog', () => {
           library: [
             { file_path: '/media/show.S01E01.1080p.mkv', storage: '本地存储' },
             { file_path: httpUrl, itemid: 'emby-1', server: '家庭 Emby', server_type: 'emby' },
-            { file_path: httpsUrl, itemid: 'jellyfin-2', server: '家庭 Jellyfin', server_type: 'jellyfin' },
+            { file_path: httpsUrl, itemid: 'emby-2', server: '书房 Emby', server_type: 'emby' },
             {},
           ],
           title: '媒体库详情集',
@@ -313,7 +299,7 @@ describe('SubscribeFilesDialog', () => {
     expect(screen.getByText('本地存储')).toBeInTheDocument()
     expect(screen.getByText('local')).toBeInTheDocument()
     expect(screen.getByText('家庭 Emby')).toBeInTheDocument()
-    expect(screen.getByText('家庭 Jellyfin')).toBeInTheDocument()
+    expect(screen.getByText('书房 Emby')).toBeInTheDocument()
 
     for (const url of [httpUrl, httpsUrl]) {
       const link = screen.getByRole('link', { name: url })

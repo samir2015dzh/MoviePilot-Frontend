@@ -1,8 +1,6 @@
 import DialogCloseBtn from '@/@core/components/DialogCloseBtn.vue'
 import type { ChannelMemberUpdate } from '@/api/authorization'
 import ChannelAuthorizationDialog from '@/components/dialog/ChannelAuthorizationDialog.vue'
-import { NativeLayoutAdapter } from '@/native/layout'
-import { NativeSheetAdapter } from '@/native/sheet'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { createChannelMember } from '@tests/support/factories/authorization'
@@ -41,81 +39,6 @@ describe('ChannelAuthorizationDialog', () => {
     expect(screen.queryByRole('button', { name: '刷新' })).not.toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: '取消' }))
     expect(await screen.findByRole('button', { name: '刷新' })).toBeEnabled()
-  })
-
-  it('App 将直接授权与刷新登记到原生标题栏菜单，进入表单后撤销两个旧入口', async () => {
-    server.use(authorizationListHandler([createChannelMember()]))
-    const layout = new NativeLayoutAdapter(document, window)
-    const adapter = new NativeSheetAdapter(document)
-    layout.setActive(true)
-    try {
-      await renderDialog()
-      await screen.findByRole('button', { name: '审批 小明' })
-      await waitFor(() => expect(screen.getByRole('button', { name: '直接授权' })).toBeEnabled())
-      const sheet = adapter.read('用户管理')!
-      expect(sheet.actions).toEqual([
-        expect.objectContaining({ title: '直接授权', enabled: true, icon: 'mdi-shield-check-outline' }),
-        expect.objectContaining({ title: '刷新', enabled: true, icon: 'mdi-refresh' }),
-      ])
-      expect(document.querySelector('.app-dialog-actions')).not.toBeInTheDocument()
-      expect(adapter.execute('presentation.action', { id: sheet.id, actionId: sheet.actions[0].id })).toBe(true)
-      await screen.findByLabelText('平台用户 ID')
-      expect(adapter.read('用户管理')!.actions).toEqual([])
-      for (const action of sheet.actions)
-        expect(adapter.execute('presentation.action', { id: sheet.id, actionId: action.id })).toBe(false)
-      await fireEvent.click(screen.getByRole('button', { name: '取消' }))
-      expect(await screen.findByRole('button', { name: '审批 小明' })).toBeInTheDocument()
-      expect(adapter.read('用户管理')!.actions).toHaveLength(2)
-    } finally {
-      adapter.reset()
-      layout.setActive(false)
-    }
-  })
-
-  it('App 原生刷新复用列表读取，加载时禁止重复触发并保留搜索条件', async () => {
-    const requested = vi.fn()
-    let finishRefresh!: () => void
-    const refreshResponse = new Promise<void>(resolve => {
-      finishRefresh = resolve
-    })
-    server.use(
-      http.get(authorizationApiUrls.list, async () => {
-        requested()
-        if (requested.mock.calls.length > 1) await refreshResponse
-        return apiJson({
-          members: requested.mock.calls.length === 1 ? [] : [createChannelMember()],
-          channels: [],
-        })
-      }),
-    )
-    const layout = new NativeLayoutAdapter(document, window)
-    const adapter = new NativeSheetAdapter(document)
-    layout.setActive(true)
-    try {
-      const { unmount } = await renderDialog()
-      await screen.findByText('暂无符合条件的成员')
-      await waitFor(() => expect(screen.getByRole('button', { name: '刷新' })).toBeEnabled())
-      await fireEvent.update(screen.getByRole('textbox', { name: '搜索昵称或用户 ID' }), '小')
-      const sheet = adapter.read('用户管理')!
-      expect(sheet.actions[0]).toEqual(expect.objectContaining({ title: '直接授权', enabled: false }))
-      const refresh = sheet.actions[1]
-      expect(refresh).toEqual(expect.objectContaining({ title: '刷新', enabled: true, icon: 'mdi-refresh' }))
-      expect(adapter.execute('presentation.action', { id: sheet.id, actionId: refresh.id })).toBe(true)
-      await waitFor(() => expect(requested).toHaveBeenCalledTimes(2))
-      expect(adapter.read('用户管理')!.actions[1].enabled).toBe(false)
-      expect(adapter.execute('presentation.action', { id: sheet.id, actionId: refresh.id })).toBe(false)
-      expect(requested).toHaveBeenCalledTimes(2)
-      finishRefresh()
-      expect(await screen.findByRole('button', { name: '审批 小明' })).toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: '搜索昵称或用户 ID' })).toHaveValue('小')
-      await waitFor(() => expect(adapter.read('用户管理')!.actions[1].enabled).toBe(true))
-      unmount()
-      expect(adapter.execute('presentation.action', { id: sheet.id, actionId: refresh.id })).toBe(false)
-    } finally {
-      finishRefresh()
-      adapter.reset()
-      layout.setActive(false)
-    }
   })
 
   it('在同一窗口审批默认成员，并按明确选择提交定时任务能力', async () => {

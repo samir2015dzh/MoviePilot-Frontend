@@ -60,13 +60,13 @@ describe('plugin sidebar navigation utilities', () => {
         createNavItem({ permission: null, plugin_id: 'open', title: 'Open' }),
         createNavItem({ permission: 'manage', plugin_id: 'category-denied', title: 'Category denied' }),
         createNavItem({ permission: 'admin', plugin_id: 'admin-denied', title: 'Admin denied' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'feature-denied', title: 'Feature denied' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'allowed', title: 'Allowed' }),
+        createNavItem({ permission: 'search', plugin_id: 'feature-denied', title: 'Feature denied' }),
+        createNavItem({ permission: 'search', plugin_id: 'allowed', title: 'Allowed' }),
       ],
       t,
       {
         admin: true,
-        discovery: true,
+        search: true,
         features: {
           'plugin.allowed.main': true,
           'plugin.feature-denied.main': false,
@@ -81,12 +81,12 @@ describe('plugin sidebar navigation utilities', () => {
 
   it('keeps the declared section for layout placement independently of its translated header', () => {
     const [entry] = filterPluginSidebarNavEntries(
-      [createNavItem({ plugin_id: 'discover-demo', section: 'discovery' })],
+      [createNavItem({ plugin_id: 'organize-demo', section: 'organize' })],
       t,
-      { discovery: true, features: {} },
+      { features: {} },
     )
 
-    expect(entry.section).toBe('discovery')
-    expect(entry.navMenu.header).toBe('menu.discovery')
+    expect(entry.section).toBe('organize')
+    expect(entry.navMenu.header).toBe('menu.organize')
   })
 })

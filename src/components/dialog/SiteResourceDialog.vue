@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import type { PropType } from 'vue'
 import api from '@/api'
 import type { Site, SiteCategory, TorrentInfo } from '@/api/types'
@@ -125,28 +124,6 @@ function getResourceIdentity(item: TorrentInfo): string {
 // 获取渐进网格使用的稳定键。
 function getResourceItemKey(item: TorrentInfo, index: number): string {
   return getResourceIdentity(item) || `${item.title ?? ''}-${item.pubdate ?? ''}-${index}`
-}
-
-/** 使用站点与资源身份登记原操作；做种人数等实时数据不参与实体标识。 */
-function nativeResourceMenu(item: TorrentInfo): NativeCardMenuBinding {
-  return {
-    key: JSON.stringify([props.site?.id, item.page_url || item.enclosure || [item.title, item.pubdate, item.size]]),
-    title: item.title,
-    items: () => [
-      nativeCardAction('details', {
-        title: t('dialog.siteResource.viewDetails'),
-        icon: 'mdi-open-in-new',
-        enabled: Boolean(item.page_url),
-        invoke: () => openTorrentDetail(item.page_url || ''),
-      }),
-      nativeCardAction('torrent', {
-        title: t('dialog.siteResource.downloadTorrent'),
-        icon: 'mdi-download-outline',
-        visible: item.enclosure?.startsWith('http') === true,
-        invoke: () => downloadTorrentFile(item.enclosure || ''),
-      }),
-    ],
-  }
 }
 
 // 打开种子详情页面。
@@ -329,12 +306,7 @@ onMounted(() => {
         class="site-resource-controls px-3 pt-3 pb-2"
         :class="{ 'site-resource-controls--collapsed': isMobileSearchCollapsed && isMobileLayout }"
       >
-        <VSheet
-          v-if="!isMobileSearchCollapsed || !isMobileLayout"
-          class="site-resource-filter-panel"
-          :class="{ 'no-blur': !isMobileLayout }"
-          elevation="0"
-        >
+        <VSheet v-if="!isMobileSearchCollapsed || !isMobileLayout" class="site-resource-filter-panel" elevation="0">
           <VRow class="site-resource-filter-row">
             <VCol cols="12" md="5" class="site-resource-filter-cell">
               <VTextField
@@ -469,10 +441,9 @@ onMounted(() => {
               >
                 <template #default="{ item }">
                   <VCard
-                    v-native-card-menu="nativeResourceMenu(item)"
                     class="site-resource-item"
                     :class="{
-                      'site-resource-item--desktop no-blur': !isMobileLayout,
+                      'site-resource-item--desktop': !isMobileLayout,
                       'site-resource-item--divided':
                         !isMobileLayout && item !== sortedResourceList[sortedResourceList.length - 1],
                     }"
@@ -526,7 +497,6 @@ onMounted(() => {
                             <template #activator="{ props: menuProps }">
                               <VBtn
                                 v-bind="menuProps"
-                                data-native-card-menu-trigger
                                 icon
                                 variant="text"
                                 size="small"
@@ -647,7 +617,6 @@ onMounted(() => {
   border: var(--app-grouped-list-border);
   border-radius: var(--app-grouped-list-radius);
   background: var(--app-grouped-list-background);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   box-shadow: var(--app-surface-shadow);
 }
 
@@ -747,7 +716,6 @@ onMounted(() => {
   border: var(--app-grouped-list-border);
   border-radius: var(--app-grouped-list-radius);
   background: var(--app-grouped-list-background);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   box-shadow: none !important;
   transition: background-color var(--mp-motion-duration-page) var(--mp-motion-ease-standard);
   cursor: pointer;
@@ -819,7 +787,6 @@ onMounted(() => {
   border: var(--app-grouped-list-border);
   border-radius: var(--app-grouped-list-radius);
   background: var(--app-grouped-list-background);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   box-shadow: var(--app-surface-shadow);
 }
 
@@ -901,7 +868,6 @@ onMounted(() => {
   .site-resource-filter-panel {
     border: 1px solid var(--mp-list-row-divider) !important;
     border-radius: var(--app-field-radius);
-    backdrop-filter: none !important;
     background: transparent !important;
     background-image: none !important;
     box-shadow: none !important;
@@ -917,7 +883,6 @@ onMounted(() => {
   .site-resource-dialog .site-resource-item--desktop.v-card {
     border: 0 !important;
     border-radius: 0 !important;
-    backdrop-filter: none !important;
     background: transparent !important;
     background-image: none !important;
     box-shadow: none !important;

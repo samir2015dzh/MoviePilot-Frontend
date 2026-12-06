@@ -2,7 +2,7 @@ import api from '@/api'
 import type { MediaServerClient } from '@/api/types'
 
 /** 媒体服务器播放同步模式。 */
-export type MediaServerSyncMode = 'session' | 'userdata' | 'scrobble' | 'none'
+export type MediaServerSyncMode = 'session' | 'userdata' | 'none'
 
 /** 当前用户与媒体服务器账号的绑定状态。 */
 export type MediaServerBindingStatus = 'bound' | 'invalid' | 'unbound' | 'builtin' | 'unsupported'
@@ -23,12 +23,11 @@ export interface MediaServerAccountBinding {
 /** 一次性换取媒体服务器个人访问令牌的绑定请求载荷（密码不落库）。 */
 export interface MediaServerAccountBindPayload {
   server: string
-  username?: string
-  password?: string
-  token?: string
+  username: string
+  password: string
 }
 
-const VALID_SYNC_MODES = new Set<MediaServerSyncMode>(['session', 'userdata', 'scrobble', 'none'])
+const VALID_SYNC_MODES = new Set<MediaServerSyncMode>(['session', 'userdata', 'none'])
 const VALID_BINDING_STATUSES = new Set<MediaServerBindingStatus>([
   'bound',
   'invalid',
@@ -91,7 +90,7 @@ export async function listMediaServerAccountBindings(signal?: AbortSignal): Prom
   })
 }
 
-/** 使用账号密码或 Plex Token 为当前用户绑定媒体服务器以启用实时会话同步。 */
+/** 使用账号密码为当前用户绑定媒体服务器以启用实时会话同步。 */
 export async function bindMediaServerAccount(
   payload: MediaServerAccountBindPayload,
 ): Promise<MediaServerAccountBinding> {

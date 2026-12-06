@@ -248,7 +248,7 @@ onMounted(getModules)
 .progress-card {
   padding: 20px;
   margin: 16px;
-  /* 玻璃主题可清除卡片底色，前景必须随当前表面明暗切换。 */
+  /* 前景必须随当前表面明暗切换。 */
   background: rgb(var(--v-theme-surface));
   color: rgb(var(--v-theme-on-surface));
 }

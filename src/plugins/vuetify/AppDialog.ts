@@ -1,7 +1,6 @@
 import { defineComponent, h } from 'vue'
 import { useDisplay } from 'vuetify'
 import { VDialog as VuetifyDialog } from 'vuetify/components/VDialog'
-import { nativeChromeActive } from '@/native/layout'
 
 const DEFAULT_ROOT_FONT_SIZE = 16
 
@@ -66,7 +65,7 @@ function resolveFullscreen(fullscreen: unknown, maxWidth: unknown, width: unknow
   return viewportWidth <= Math.min(...widthLimits)
 }
 
-/** 统一网页弹窗断点；原生 Sheet 接管时不再叠加网页的缩放、模糊进出动画。 */
+/** 统一网页弹窗断点。 */
 export default defineComponent({
   name: 'AppDialog',
   inheritAttrs: false,
@@ -79,14 +78,11 @@ export default defineComponent({
     return () => {
       const maxWidth = attrs.maxWidth ?? attrs['max-width']
       const resolvedFullscreen = resolveFullscreen(attrs.fullscreen, maxWidth, attrs.width, display.width.value)
-
-      const nativeSheet = nativeChromeActive.value && window.MoviePilotNative?.sheetsVersion === 1
       return h(
         VuetifyDialog,
         {
           ...attrs,
           fullscreen: resolvedFullscreen,
-          ...(nativeSheet ? { transition: false } : {}),
         },
         slots,
       )

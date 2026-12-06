@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores'
 import { initializeRequestOptimizer } from '@/utils/requestOptimizer'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
 import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
-import i18n, { getCurrentLocale } from '@/plugins/i18n'
+import i18n, { APP_LOCALE } from '@/plugins/i18n'
 import {
   ApiRequestError,
   createApiClients,
@@ -41,16 +41,6 @@ function handleUnauthorized(): true {
   const authStore = useAuthStore()
   if (authStore.token) {
     authStore.resetSession()
-    // 原生认证接管独立于 Vue Router，避免后端重启或桥重新协商时卡在网页恢复状态。
-    const transport = window.MoviePilotNative
-    if (transport?.transportVersion === 1 && transport.authenticationRequired) {
-      try {
-        transport.authenticationRequired()
-        return true
-      } catch {
-        // 旧宿主或认证 handler 已失效时仍保留既有路由恢复流程。
-      }
-    }
     void router.push('/login')
   }
   return true
@@ -98,9 +88,8 @@ function initializeClient(instance: AxiosInstance | DataApiClient) {
     const authStore = useAuthStore()
     if (authStore.token) config.headers.Authorization = `Bearer ${authStore.token}`
 
-    const locale = getCurrentLocale()
-    config.headers['X-MoviePilot-Locale'] = locale
-    config.headers['Accept-Language'] = locale
+    config.headers['X-MoviePilot-Locale'] = APP_LOCALE
+    config.headers['Accept-Language'] = APP_LOCALE
     return config
   })
 }

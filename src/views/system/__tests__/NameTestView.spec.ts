@@ -107,40 +107,6 @@ describe('NameTestView media identity', () => {
       { media_id: '154587', media_source: 'anilist', title: '测试番剧', type: '电视剧', year: '2026' },
       'https://anilist.co/anime/154587',
     ],
-    [
-      'MusicBrainz',
-      {
-        detail_link: 'https://musicbrainz.org/recording/8f97b17d-1234-4abc-9def-1234567890ab',
-        media_id: '8f97b17d-1234-4abc-9def-1234567890ab',
-        media_source: 'musicbrainz',
-        title: '测试单曲',
-        type: '音乐',
-        year: '2026',
-      },
-      'https://musicbrainz.org/recording/8f97b17d-1234-4abc-9def-1234567890ab',
-    ],
-    [
-      'TheAudioDB',
-      {
-        media_id: '32793500',
-        media_source: 'theaudiodb',
-        title: 'Yellow',
-        type: '音乐',
-        year: '2000',
-      },
-      'https://www.theaudiodb.com/track/32793500',
-    ],
-    [
-      '豆瓣音乐',
-      {
-        media_id: '1401853',
-        media_source: 'doubanmusic',
-        title: '范特西',
-        type: '音乐',
-        year: '2001',
-      },
-      'https://music.douban.com/subject/1401853',
-    ],
   ])('formats %s and links its native media ID', async (sourceLabel, media, expectedLink) => {
     await renderRecognizedMedia(media)
 
@@ -171,81 +137,6 @@ describe('NameTestView media identity', () => {
     expect(classificationStep).toHaveTextContent('媒体分类电视剧 · 动漫')
   })
 
-  it('renders music recognition results from music meta info without name field', async () => {
-    mocks.apiGet.mockResolvedValueOnce({
-      media_info: {
-        album: '叶惠美',
-        artist: '周杰伦',
-        metadata_category: 'Single',
-        media_id: '8f97b17d-1234-4abc-9def-1234567890ab',
-        media_source: 'musicbrainz',
-        title: '晴天',
-        type: '音乐',
-        year: 2003,
-      },
-      meta_info: {
-        apply_words: [],
-        artist: '周杰伦',
-        audio_format: 'FLAC',
-        org_string: '周杰伦 - 晴天.flac',
-        title: '晴天',
-        type: '音乐',
-      },
-      torrent_info: {},
-    })
-
-    await renderWithProviders(NameTestView, {
-      initialState: {
-        globalSettings: {
-          data: { RECOGNIZE_SOURCE: 'musicbrainz' },
-        },
-      },
-    })
-    const user = userEvent.setup()
-    await user.type(screen.getByLabelText('标题'), '周杰伦 - 晴天.flac')
-    await user.click(screen.getByRole('button', { name: '识别' }))
-
-    // 音乐元信息无 name 字段，仍应按识别成功展示曲名和来源
-    await screen.findByRole('link', { name: '8f97b17d-1234-4abc-9def-1234567890ab' })
-    expect(screen.getByText('晴天')).toBeInTheDocument()
-    expect(screen.getByText('2003 · 周杰伦 · 叶惠美')).toBeInTheDocument()
-
-    const sourceDisplay = screen.getByTestId('recognition-source')
-    expect(sourceDisplay).toHaveAttribute('data-source', 'musicbrainz')
-    expect(sourceDisplay).toHaveAccessibleName('MusicBrainz')
-
-    const metaStep = screen.getByText('元信息').closest('.pipeline-step')
-    expect(metaStep).toHaveTextContent('晴天 · 周杰伦 · FLAC')
-  })
-
-  it('hides the custom words input when MusicBrainz source is selected', async () => {
-    await renderWithProviders(NameTestView, {
-      initialState: {
-        globalSettings: {
-          data: { RECOGNIZE_SOURCE: 'themoviedb' },
-        },
-      },
-    })
-    const user = userEvent.setup()
-
-    // 默认影视数据源时识别词输入区可见
-    expect(screen.getByLabelText('识别词')).toBeInTheDocument()
-
-    await user.click(screen.getByLabelText('识别数据源'))
-    await user.click(await screen.findByRole('option', { name: 'MusicBrainz' }))
-    // 音乐识别不应用识别词，输入区应隐藏
-    expect(screen.queryByLabelText('识别词')).not.toBeInTheDocument()
-
-    await user.click(screen.getByLabelText('识别数据源'))
-    await user.click(await screen.findByRole('option', { name: 'TheAudioDB' }))
-    expect(screen.queryByLabelText('识别词')).not.toBeInTheDocument()
-
-    await user.click(screen.getByLabelText('识别数据源'))
-    await user.click(await screen.findByRole('option', { name: 'TheMovieDb' }))
-    // 切回影视数据源后输入区恢复
-    expect(screen.getByLabelText('识别词')).toBeInTheDocument()
-  })
-
   it('treats a resolved custom-word save as success after the data client unwraps the response', async () => {
     mocks.apiGet.mockResolvedValueOnce({ identifiers: ['已存在规则'] })
     mocks.apiPost.mockResolvedValueOnce({ identifiers: ['已存在规则', '新增规则'] })
@@ -273,7 +164,7 @@ describe('NameTestView media identity', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('识别词已保存到识别词表末尾')
   })
 
-  it('sends TheAudioDB through the unified media source parameter', async () => {
+  it('sends Bangumi through the unified media source parameter', async () => {
     mocks.apiGet.mockResolvedValueOnce({})
     await renderWithProviders(NameTestView, {
       initialState: {
@@ -285,12 +176,12 @@ describe('NameTestView media identity', () => {
     const user = userEvent.setup()
 
     await user.click(screen.getByLabelText('识别数据源'))
-    await user.click(await screen.findByRole('option', { name: 'TheAudioDB' }))
-    await user.type(screen.getByLabelText('标题'), 'Coldplay - Yellow')
+    await user.click(await screen.findByRole('option', { name: 'Bangumi' }))
+    await user.type(screen.getByLabelText('标题'), '[Group] 测试动画 - 01')
     await user.click(screen.getByRole('button', { name: '识别' }))
 
     expect(mocks.apiGet).toHaveBeenCalledWith('media/recognize', {
-      params: expect.objectContaining({ media_source: 'theaudiodb' }),
+      params: expect.objectContaining({ media_source: 'bangumi' }),
     })
   })
 
@@ -453,7 +344,6 @@ describe('NameTestView media identity', () => {
         media_source: 'themoviedb',
         media_id: '10376',
         mtype: '电影',
-        music_type: undefined,
       },
       feedback: 'silent',
     })

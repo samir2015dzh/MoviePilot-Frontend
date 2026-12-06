@@ -17,9 +17,7 @@ import {
   type DynamicButtonUnregister,
 } from '@/composables/dynamicButtonRegistry'
 import type { DynamicButtonMenuItem } from '@/composables/useDynamicButton'
-import { usePublishFooterDockGeometry } from '@/composables/useFooterDockGeometry'
 import { buildFooterMenus } from '@/utils/footerNavigation'
-import { nativeChromeActive } from '@/native/layout'
 
 const { register: registerSharedDynamicButton, unregister: unregisterSharedDynamicButton } = dynamicButtonRegistry
 
@@ -34,10 +32,7 @@ const props = defineProps({
 // PWA模式检测
 const { appMode } = usePWA()
 const { isLaunchLoading } = useLaunchLoading()
-const { t, locale } = useI18n()
-
-// 判断当前是否为英文环境
-const isEnglish = computed(() => locale.value === 'en-US')
+const { t } = useI18n()
 
 const route = useRoute()
 
@@ -50,7 +45,6 @@ const userPermissions = computed(() => {
   if (!userStore || userStore.userID === -1) {
     return {
       is_superuser: false,
-      discovery: false,
       search: false,
       subscribe: false,
       manage: false,
@@ -189,13 +183,8 @@ watch(
 )
 onUnmounted(() => clearTimeout(accessoryExitTimer))
 
-const shouldRenderFooterNav = computed(() => appMode.value && props.showNav && !nativeChromeActive.value)
+const shouldRenderFooterNav = computed(() => appMode.value && props.showNav)
 const shouldRevealFooterNav = computed(() => shouldRenderFooterNav.value && !isLaunchLoading.value)
-
-const dockContainerRef = ref<HTMLElement | null>(null)
-const dockGroupRef = ref<HTMLElement | null>(null)
-// Agent 形象插件需要避让 Dock，几何由 Footer 自己发布，外部不按样式类名查 DOM。
-usePublishFooterDockGeometry(dockContainerRef, dockGroupRef)
 
 const legacyDynamicMenuTitleKeyMap: Record<string, string> = {
   'components.subscribeHistory.title': 'dialog.subscribeHistory.title',
@@ -250,8 +239,8 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
 
 <template>
   <Teleport v-if="shouldRenderFooterNav" to="body">
-    <div v-show="shouldRevealFooterNav" ref="dockContainerRef" class="footer-nav-container">
-      <div ref="dockGroupRef" class="footer-nav-group">
+    <div v-show="shouldRevealFooterNav" class="footer-nav-container">
+      <div class="footer-nav-group">
         <VCard
           key="main-nav"
           data-footer-nav-role="primary"
@@ -279,7 +268,7 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
               >
                 <div class="btn-content">
                   <VIcon :icon="menu.icon" size="32"></VIcon>
-                  <span v-if="!isEnglish" class="text-xs">{{ menu.title }}</span>
+                  <span class="text-xs">{{ menu.title }}</span>
                 </div>
               </VBtn>
 
@@ -297,7 +286,7 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
               >
                 <div class="btn-content">
                   <VIcon icon="mdi-dots-horizontal" size="32"></VIcon>
-                  <span v-if="!isEnglish" class="text-xs">{{ t('nav.more') }}</span>
+                  <span class="text-xs">{{ t('nav.more') }}</span>
                 </div>
               </VBtn>
             </VBtnToggle>
@@ -364,16 +353,6 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
   pointer-events: none;
 }
 
-// 移动端两个设置面板都是全屏展示，打开时隐藏底部导航，避免不可见控件继续参与焦点和合成。
-html[data-theme-customizer-open='true'],
-html[data-agent-assistant-open='true'] {
-  .footer-nav-container {
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
-}
-
 .footer-nav-group {
   display: flex;
   align-items: center;
@@ -387,8 +366,7 @@ html[data-agent-assistant-open='true'] {
   position: relative;
   overflow: hidden;
   border-radius: 9999px !important;
-  backdrop-filter: blur(24px);
-  background-color: rgba(var(--v-theme-surface), 0.6);
+  background-color: rgb(var(--v-theme-surface));
   pointer-events: auto;
   transition:
     border-radius 0.3s cubic-bezier(0.25, 1, 0.5, 1),
@@ -404,6 +382,32 @@ html[data-agent-assistant-open='true'] {
     block-size: auto;
     min-block-size: 56px;
   }
+}
+
+// 底栏压在海报与列表之上，使用不透明表面与清晰前景保证深浅配色下都可读。
+html[data-color-scheme='light'] .footer-nav-card {
+  border: 1px solid rgba(15, 23, 42, 0.1) !important;
+  box-shadow:
+    0 6px 20px rgba(15, 23, 42, 0.1),
+    0 1px 3px rgba(15, 23, 42, 0.06) !important;
+
+  .footer-nav-btn {
+    color: rgba(var(--v-theme-on-surface), 0.84) !important;
+    opacity: 1 !important;
+
+    &.footer-nav-btn-active {
+      background: rgba(var(--v-theme-primary), 0.12) !important;
+      color: var(--mp-primary-fg) !important;
+    }
+  }
+
+  &.dynamic-btn-card .footer-nav-btn .v-icon {
+    color: inherit !important;
+  }
+}
+
+html[data-color-scheme='dark'] .footer-nav-card {
+  box-shadow: var(--app-fab-shadow) !important;
 }
 
 .footer-card-content {

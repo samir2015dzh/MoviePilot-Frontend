@@ -84,11 +84,11 @@ describe('plugin sidebar route permission', () => {
     const userStore = useUserStore()
     const sidebarStore = usePluginSidebarNavStore()
     userStore.setPermissions({
-      discovery: true,
+      search: true,
       features: { 'plugin.demo.settings': false },
     })
     sidebarStore.$patch({
-      items: [createNavItem({ nav_key: 'settings', permission: 'discovery' })],
+      items: [createNavItem({ nav_key: 'settings', permission: 'search' })],
       loaded: true,
     })
 
@@ -101,7 +101,6 @@ describe('plugin sidebar route permission', () => {
       loaded: true,
     })
     userStore.setPermissions({
-      discovery: true,
       features: { 'plugin.demo.settings': true },
       manage: false,
       search: true,
@@ -117,7 +116,6 @@ describe('plugin sidebar route permission', () => {
     })
     userStore.setPermissions({
       admin: true,
-      discovery: true,
       features: { 'plugin.demo.settings': true },
       manage: true,
       search: true,
@@ -135,11 +133,11 @@ describe('plugin sidebar route permission', () => {
     routerMocks.next.mockClear()
     userStore.setSuperUser(false)
     sidebarStore.$patch({
-      items: [createNavItem({ nav_key: 'settings', permission: 'discovery' })],
+      items: [createNavItem({ nav_key: 'settings', permission: 'search' })],
       loaded: true,
     })
     userStore.setPermissions({
-      discovery: true,
+      search: true,
       features: { 'plugin.demo.settings': true },
     })
     await runGuard('/plugin-app/demo/settings', 'demo', 'settings')

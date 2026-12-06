@@ -1,18 +1,11 @@
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
-import { nativeCardMenus } from '@/native/card'
-import { NativeLayoutAdapter } from '@/native/layout'
 import { clearCachedMediaSubscribeStatuses } from '@/utils/mediaStatusCache'
 import { clearMediaPosterPresentationCache, wasMediaPosterRevealed } from '@/utils/mediaPosterPresentationCache'
 import { fireEvent, waitFor } from '@testing-library/vue'
 import { createMediaInfo } from '@tests/support/factories/media'
 import { mediaExistsHandler } from '@tests/support/msw/handlers/media'
-import {
-  createSubscribeHandler,
-  defaultSubscribeConfigHandler,
-  querySubscribeByMediaHandler,
-  subscribeListHandler,
-} from '@tests/support/msw/handlers/subscribe'
+import { querySubscribeByMediaHandler, subscribeListHandler } from '@tests/support/msw/handlers/subscribe'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { HttpResponse, http } from 'msw'
@@ -20,7 +13,7 @@ import { apiJson } from '@tests/support/msw/response'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
 import { setNavigatingState } from '@/utils/requestOptimizer'
 import { defineComponent, h, KeepAlive, nextTick, reactive, ref, type PropType } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   openSharedDialog: vi.fn(),
@@ -38,11 +31,8 @@ vi.mock('@/router', () => ({
 }))
 
 const API_BASE_URL = 'http://localhost/api/v1/'
-const musicBrainzRecordingId = '977e6978-139d-425c-bb98-6b0c62d1e45e'
-const secondMusicBrainzRecordingId = 'be9d9b1b-8c1d-4dbe-85a5-4176dd8e7b6c'
 const movieSiteListUrl = new URL('site/media/movie', API_BASE_URL).href
 const tvSiteListUrl = new URL('site/media/tv', API_BASE_URL).href
-const musicSiteListUrl = new URL('site/media/music', API_BASE_URL).href
 const selectedSitesUrl = new URL('system/setting/public/IndexerSites', API_BASE_URL).href
 
 let intersectionObservers: IntersectionObserverMock[] = []
@@ -170,7 +160,6 @@ async function renderCard(media: MediaInfo, options: RenderCardOptions = {}) {
     initialState: {
       user: {
         permissions: options.permissions ?? {
-          discovery: true,
           manage: false,
           search: true,
           subscribe: true,
@@ -218,11 +207,10 @@ function getStatusObservers() {
 function installSearchHandlers(
   sites: Record<string, unknown>[],
   selected: number[],
-  mediaType: 'movie' | 'music' | 'tv' = 'movie',
+  mediaType: 'movie' | 'tv' = 'movie',
 ) {
   const siteListUrl = {
     movie: movieSiteListUrl,
-    music: musicSiteListUrl,
     tv: tvSiteListUrl,
   }[mediaType]
   server.use(
@@ -230,25 +218,6 @@ function installSearchHandlers(
     http.get(selectedSitesUrl, () => apiJson({ value: selected })),
   )
 }
-
-/** 只补充可见几何与已协商范围，菜单及回调均来自真实 MediaCard 指令。 */
-function nativeMediaMenu(container: Element) {
-  const card = getCard(container)
-  vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 100, 170, 255))
-  nativeCardMenus.setContext({ sessionId: 'media-card-test', routeRevision: 1 })
-  nativeCardMenus.synchronize()
-  const target = nativeCardMenus.targetFor(card)
-  return {
-    target,
-    menu: target && nativeCardMenus.menus.open(target.ownerId, target.menuId),
-  }
-}
-
-afterEach(() => {
-  nativeCardMenus.setContext(undefined)
-  new NativeLayoutAdapter(document, window).setActive(false)
-  delete window.MoviePilotNative
-})
 
 describe('MediaCard', () => {
   beforeEach(() => {
@@ -263,123 +232,6 @@ describe('MediaCard', () => {
     mocks.openSharedDialog.mockReturnValue({ close: vi.fn(), id: 1, updateProps: vi.fn() })
   })
 
-  it('adds native search and subscribe actions while retaining both original buttons and search behavior', async () => {
-    const media = createMediaInfo({ tmdb_id: 9591, title: '长按媒体' })
-    installSearchHandlers([], [])
-    const { container } = await renderCard(media)
-    expect(nativeCardMenus.targetFor(getCard(container))).toBeUndefined()
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getActionButtons(container)).toHaveLength(2))
-    const buttons = getActionButtons(container)
-    expect(buttons).toHaveLength(2)
-    const { menu } = nativeMediaMenu(container)
-    expect(menu?.items.map(item => [item.title, item.icon])).toEqual([
-      ['搜索', 'mdi-magnify'],
-      ['订阅 · 未知', 'mdi-help-circle-outline'],
-    ])
-    expect(container.querySelector('[data-native-card-menu-trigger]')).toBeNull()
-    expect(getActionButtons(container)).toEqual(buttons)
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-search', vi.fn())).toBe(true)
-    await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
-    await fireEvent.click(buttons[0])
-    await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledTimes(2))
-    expect(mocks.routerPush.mock.calls[0]).toEqual(mocks.routerPush.mock.calls[1])
-    expect(mocks.routerPush.mock.calls[0][0]).toMatchObject({
-      path: '/resource',
-      query: { media_source: 'themoviedb', media_id: '9591', title: '长按媒体' },
-    })
-  })
-
-  it('adds playback to a native long-press menu only for an existing movie', async () => {
-    const adapter = new NativeLayoutAdapter(document, window)
-    adapter.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: vi.fn(),
-    }
-    server.use(mediaExistsHandler({ data: { item: { id: 'library-movie-1', server: 'Emby-客厅' } }, success: true }))
-    const media = createMediaInfo({ media_id: 'movie-1', tmdb_id: 9110, title: '可播放电影', type: '电影' })
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-
-    await waitFor(() => expect(nativeMediaMenu(container).menu?.items[0]?.title).toBe('播放'))
-    const { menu } = nativeMediaMenu(container)
-    const playbackOpen = vi.fn()
-    window.addEventListener('moviepilot:playback-open', playbackOpen, { once: true })
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-play', vi.fn())).toBe(true)
-
-    expect(playbackOpen).toHaveBeenCalledWith(
-      expect.objectContaining({
-        detail: { itemId: 'library-movie-1', server: 'Emby-客厅', title: '可播放电影' },
-      }),
-    )
-    window.removeEventListener('moviepilot:playback-open', playbackOpen)
-    adapter.setActive(false)
-  })
-
-  it('uses the original TV season subscription dialog for native and inline subscribe', async () => {
-    const media = createMediaInfo({ tmdb_id: 9592, type: '电视剧', season: 3 })
-    server.use(
-      querySubscribeByMediaHandler('9592', {}),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-      http.get(new URL('system/setting/public/DefaultTvSubscribeConfig', API_BASE_URL).href, () =>
-        apiJson({ value: {} }),
-      ),
-    )
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await waitFor(() => expect(nativeMediaMenu(container).menu?.items[1]?.enabled).toBe(true))
-    const { menu } = nativeMediaMenu(container)
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-subscribe', vi.fn())).toBe(true)
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    const nativeProps = mocks.openSharedDialog.mock.calls[0][1]
-    expect(nativeProps).toMatchObject({ media, selectedSeason: undefined })
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await getSearchButton(container)
-    await fireEvent.click(getActionButtons(container)[1])
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledTimes(2))
-    expect(mocks.openSharedDialog.mock.calls[1][1]).toEqual(nativeProps)
-  })
-
-  it.each([
-    [true, false, ['搜索']],
-    [false, true, ['订阅 · 未知']],
-    [false, false, []],
-  ])('keeps original search=%s subscribe=%s permissions in the native menu', async (search, subscribe, titles) => {
-    const { container } = await renderCard(createMediaInfo({ tmdb_id: 9593 }), {
-      superUser: false,
-      permissions: { search, subscribe },
-    })
-    const { target, menu } = nativeMediaMenu(container)
-    expect(menu?.items.map(item => item.title) ?? []).toEqual(titles)
-    if (!titles.length) expect(target).toBeUndefined()
-  })
-
-  it.each([{ collection_id: 42 }, { media_id: '' }])(
-    'does not add native actions to a collection or missing identity: %j',
-    async overrides => {
-      const { container } = await renderCard(createMediaInfo({ tmdb_id: 9594, ...overrides }))
-      expect(nativeMediaMenu(container).target).toBeUndefined()
-    },
-  )
-
-  it('revokes an old selection when a reused card changes season or unmounts', async () => {
-    const media = reactive(createMediaInfo({ tmdb_id: 9595, type: '电视剧', season: 1 }))
-    const { container, unmount } = await renderCard(media)
-    const first = nativeMediaMenu(container)
-    media.season = 2
-    await nextTick()
-    nativeCardMenus.synchronize()
-    const target = nativeCardMenus.targetFor(getCard(container))!
-    expect(target.ownerId).not.toBe(first.target?.ownerId)
-    expect(await nativeCardMenus.menus.select(first.menu!.presentationId, 'action-search', vi.fn())).toBe(false)
-    const second = nativeCardMenus.menus.open(target.ownerId, target.menuId)!
-    unmount()
-    expect(await nativeCardMenus.menus.select(second.presentationId, 'action-search', vi.fn())).toBe(false)
-    expect(mocks.routerPush).not.toHaveBeenCalled()
-  })
-
   it('reflects the original subscribed heart state and unsubscribe action', async () => {
     const media = createMediaInfo({ tmdb_id: 9596, type: '电影' })
     server.use(
@@ -390,12 +242,7 @@ describe('MediaCard', () => {
     getStatusObservers()[0]?.trigger()
     await fireEvent.mouseEnter(getHoverArea(container))
     await waitFor(() => expect(getActionButtons(container)[1]).toHaveClass('text-error'))
-    expect(nativeMediaMenu(container).menu?.items[1]).toMatchObject({
-      title: '取消订阅',
-      icon: 'mdi-heart',
-      color: 'error',
-      selected: true,
-    })
+    expect(getActionButtons(container)[1]).toHaveAccessibleName('取消订阅')
   })
 
   it('loads exact subscribe and exists status only after entering the viewport', async () => {
@@ -650,127 +497,6 @@ describe('MediaCard', () => {
     await fireEvent.click(getCard(container))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledWith({ path, query }))
-  })
-
-  it('opens music detail and skips media-library existence checks', async () => {
-    const media = createMediaInfo({
-      artist: '周杰伦',
-      media_id: musicBrainzRecordingId,
-      media_source: 'musicbrainz',
-      title: '晴天',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    const existsRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler(musicBrainzRecordingId, {}, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: {} }, success: true }, 200, existsRequest),
-    )
-
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await waitFor(() => expect(subscribeRequest).toHaveBeenCalledOnce())
-    expect((subscribeRequest.mock.calls[0][0] as URL).searchParams.get('music_type')).toBe('recording')
-    expect(existsRequest).not.toHaveBeenCalled()
-
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getCard(container)).toHaveClass('app-hover-lift-card--hovering'))
-    await fireEvent.click(getCard(container))
-
-    await waitFor(() =>
-      expect(mocks.routerPush).toHaveBeenCalledWith({
-        path: '/music/detail',
-        query: {
-          media_source: 'musicbrainz',
-          media_id: musicBrainzRecordingId,
-          title: '晴天',
-        },
-      }),
-    )
-  })
-
-  it.each([
-    ['TheAudioDB', 'theaudiodb', 'album-2109619', 'Parachutes'],
-    ['豆瓣音乐', 'doubanmusic', '1401853', '范特西'],
-  ] as const)(
-    'keeps %s identity for explore-card detail, subscribe, and resource actions',
-    async (_label, source, mediaId, title) => {
-      const media = createMediaInfo({
-        artist: 'Artist',
-        media_id: mediaId,
-        media_source: source,
-        music_type: 'album',
-        poster_path: undefined,
-        title,
-        tmdb_id: undefined,
-        total_tracks: 10,
-        type: '音乐',
-      })
-      const subscribeRequest = vi.fn<(url: URL) => void>()
-      const created = vi.fn<(payload: Record<string, unknown>) => void>()
-      server.use(
-        querySubscribeByMediaHandler(mediaId, {}, 200, subscribeRequest),
-        createSubscribeHandler({ data: { id: 101 }, success: true }, 200, created),
-        defaultSubscribeConfigHandler('音乐', { show_edit_dialog: false }),
-      )
-      installSearchHandlers([], [21], 'music')
-
-      const { container } = await renderCard(media)
-      getStatusObservers()[0]?.trigger()
-      await waitFor(() => expect(subscribeRequest).toHaveBeenCalledOnce())
-      expect(subscribeRequest.mock.calls[0][0].searchParams.get('music_type')).toBe('album')
-
-      await fireEvent.mouseEnter(getHoverArea(container))
-      await waitFor(() => expect(getCard(container)).toHaveClass('app-hover-lift-card--hovering'))
-      await fireEvent.click(getCard(container))
-      await waitFor(() =>
-        expect(mocks.routerPush).toHaveBeenCalledWith({
-          path: '/music/album',
-          query: { media_id: mediaId, media_source: source, title },
-        }),
-      )
-
-      await fireEvent.click(getActionButtons(container).at(-1) as HTMLButtonElement)
-      await waitFor(() => expect(created).toHaveBeenCalledOnce())
-      expect(created.mock.calls[0][0]).toMatchObject({
-        media_id: mediaId,
-        media_source: source,
-        music_type: 'album',
-        name: title,
-        type: '音乐',
-      })
-
-      await fireEvent.click(await getSearchButton(container))
-      await waitFor(() =>
-        expect(mocks.routerPush).toHaveBeenCalledWith({
-          path: '/resource',
-          query: expect.objectContaining({
-            media_id: mediaId,
-            media_source: source,
-            music_type: 'album',
-            sites: '21',
-            type: '音乐',
-          }),
-        }),
-      )
-    },
-  )
-
-  it('uses an album placeholder instead of the movie fallback image for music without a cover', async () => {
-    const media = createMediaInfo({
-      media_id: secondMusicBrainzRecordingId,
-      media_source: 'musicbrainz',
-      poster_path: undefined,
-      title: '无封面歌曲',
-      tmdb_id: undefined,
-      type: '音乐',
-    })
-
-    const { container } = await renderCard(media)
-
-    expect(container.querySelector('.media-card-placeholder .v-icon')).not.toBeNull()
-    expect(container.querySelector('img[src*="no-image"]')).toBeNull()
   })
 
   it('routes directly to resource search when no active sites are available', async () => {
@@ -1040,14 +766,12 @@ describe('MediaCard', () => {
       global: { stubs: { VImg: VImgStub } },
     })
 
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     requests[0].load()
     await waitFor(() => expect(container.querySelector('.media-card')).toHaveClass('media-card--image-loaded'))
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
 
     requests[0].reveal()
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
-    expect(container).toHaveTextContent('TV')
+    await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
+    expect(container).toHaveTextContent('电视剧')
     expect(container).toHaveTextContent('8.6')
 
     requests[0].fail()
@@ -1055,7 +779,6 @@ describe('MediaCard', () => {
       expect(container.querySelector('.media-card-title')?.parentElement).not.toHaveStyle({ display: 'none' }),
     )
     await waitFor(() => expect(container.querySelector('.media-card-placeholder')).not.toBeNull())
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     expect(getCard(container)).not.toHaveClass('media-card--image-loaded')
     expect(requests.some(request => request.src.includes('no-image'))).toBe(false)
   })
@@ -1071,7 +794,6 @@ describe('MediaCard', () => {
     expect(requests).toHaveLength(0)
     expect(container.querySelector('.media-card-placeholder')).not.toBeNull()
     expect(getCard(container)).not.toHaveClass('media-card--image-loaded')
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
   })
 
   it('reuses a revealed poster without replaying either fade but still waits for its own load', async () => {
@@ -1086,7 +808,7 @@ describe('MediaCard', () => {
     expect(requests[0]).toMatchObject({ eager: false, transition: 'fade-transition' })
     requests[0].load()
     requests[0].reveal()
-    await waitFor(() => expect(getCard(first.container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(first.container)).toHaveClass('media-card--image-loaded'))
     first.unmount()
 
     const second = await renderWithProviders(MediaCard, options)
@@ -1094,14 +816,13 @@ describe('MediaCard', () => {
     expect(request).toMatchObject({ eager: true, transition: { css: false } })
     expect(getCard(second.container)).toHaveClass('media-card--poster-revisit')
     expect(getCard(second.container)).not.toHaveClass('media-card--image-loaded')
-    expect(getCard(second.container)).not.toHaveAttribute('data-glass-optical-mode')
     request.load()
-    await waitFor(() => expect(getCard(second.container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(second.container)).toHaveClass('media-card--image-loaded'))
 
     request.fail()
-    await waitFor(() => expect(getCard(second.container)).not.toHaveAttribute('data-glass-optical-mode'))
+    await waitFor(() => expect(second.container.querySelector('.media-card-placeholder')).not.toBeNull())
+    expect(getCard(second.container)).not.toHaveClass('media-card--image-loaded')
     expect(wasMediaPosterRevealed(request.src)).toBe(false)
-    expect(second.container.querySelector('.media-card-placeholder')).not.toBeNull()
   })
 
   it('does not remember a poster that unmounted before completing its first reveal', async () => {
@@ -1129,7 +850,7 @@ describe('MediaCard', () => {
     })
     requests[0].load()
     requests[0].reveal()
-    await waitFor(() => expect(getCard(first.container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(first.container)).toHaveClass('media-card--image-loaded'))
     first.unmount()
 
     // 使用真实 VImg 和 Vue Transition，不能只断言传入的 transition 参数。
@@ -1141,7 +862,6 @@ describe('MediaCard', () => {
     expect(image).not.toBeNull()
     expect(image).toHaveStyle({ display: 'none' })
     expect(second.container.querySelector('.v-img__placeholder')).not.toBeNull()
-    expect(getCard(second.container)).not.toHaveAttribute('data-glass-optical-mode')
 
     const forcedLayout = vi.spyOn(document.body, 'offsetHeight', 'get')
     await fireEvent.load(image)
@@ -1149,7 +869,7 @@ describe('MediaCard', () => {
     expect(image).not.toHaveStyle({ display: 'none' })
     expect(second.container.querySelector('.v-img__placeholder')).toBeNull()
     expect(second.container.querySelector('[class*="-enter-"], [class*="-leave-"]')).toBeNull()
-    expect(getCard(second.container)).toHaveAttribute('data-glass-optical-mode', 'excluded')
+    expect(getCard(second.container)).toHaveClass('media-card--image-loaded')
 
     const badgeObserver = intersectionObservers.find(observer =>
       observer.observe.mock.calls.some(
@@ -1204,14 +924,12 @@ describe('MediaCard', () => {
     const firstImage = first.container.querySelector<HTMLImageElement>('.v-img__img')!
     expect(firstImage).toHaveStyle({ display: 'none' })
     expect(first.container.querySelector('.v-img__placeholder')).not.toBeNull()
-    expect(getCard(first.container)).not.toHaveAttribute('data-glass-optical-mode')
     await fireEvent.load(firstImage)
     expect(getCard(first.container)).toHaveClass('media-card--image-loaded')
-    expect(getCard(first.container)).not.toHaveAttribute('data-glass-optical-mode')
     const revealed = new Event('transitionend', { bubbles: true })
     Object.defineProperty(revealed, 'propertyName', { value: 'opacity' })
     await fireEvent(firstImage, revealed)
-    await waitFor(() => expect(getCard(first.container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(first.container)).toHaveClass('media-card--image-loaded'))
     first.unmount()
 
     // 不触发任何 IntersectionObserver，真实 VImg 在重挂载时即进入 loading。
@@ -1220,11 +938,10 @@ describe('MediaCard', () => {
     const secondImage = second.container.querySelector<HTMLImageElement>('.v-img__img')!
     expect(secondImage).toHaveStyle({ display: 'none' })
     expect(second.container.querySelector('.v-img__placeholder')).not.toBeNull()
-    expect(getCard(second.container)).not.toHaveAttribute('data-glass-optical-mode')
     await fireEvent.load(secondImage)
     expect(secondImage).not.toHaveStyle({ display: 'none' })
     expect(second.container.querySelector('.v-img__placeholder')).toBeNull()
-    expect(getCard(second.container)).toHaveAttribute('data-glass-optical-mode', 'excluded')
+    expect(getCard(second.container)).toHaveClass('media-card--image-loaded')
   })
 
   it('resets poster presentation when the same media object changes its effective image source', async () => {
@@ -1232,7 +949,6 @@ describe('MediaCard', () => {
     const media = reactive(
       createMediaInfo({
         poster_path: '/original/movie-cover.jpg',
-        cover_url: 'https://example.com/music-cover.jpg',
         tmdb_id: 9563,
         type: '电影',
       }),
@@ -1245,43 +961,22 @@ describe('MediaCard', () => {
     const movieRequest = requests[0]
     movieRequest.load()
     movieRequest.reveal()
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
 
-    media.type = '音乐'
-    await waitFor(() => expect(requests.some(request => request.src.includes('music-cover.jpg'))).toBe(true))
-    const musicRequest = requests.find(request => request.src.includes('music-cover.jpg'))!
-    expect(musicRequest.src).not.toBe(movieRequest.src)
+    media.poster_path = '/original/second-cover.jpg'
+    await waitFor(() => expect(requests.some(request => request.src.includes('second-cover.jpg'))).toBe(true))
+    const secondRequest = requests.find(request => request.src.includes('second-cover.jpg'))!
+    expect(secondRequest.src).not.toBe(movieRequest.src)
     expect(getCard(container)).not.toHaveClass('media-card--image-loaded')
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     movieRequest.load()
     movieRequest.reveal()
     movieRequest.fail()
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
     expect(container.querySelector('.media-card-placeholder')).toBeNull()
 
-    musicRequest.load()
+    secondRequest.load()
     await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
-    musicRequest.reveal()
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
-  })
-
-  it('excludes music cards from the renderer after the cover finishes revealing', async () => {
-    const requests: ControlledImageRequest[] = []
-    const { container } = await renderWithProviders(MediaCard, {
-      props: {
-        media: createMediaInfo({ cover_url: 'https://example.com/cover.jpg', poster_path: undefined, type: '音乐' }),
-        width: '9rem',
-      },
-      initialState: { user: { superUser: true } },
-      global: { stubs: { VImg: createControlledImageStub(requests) } },
-    })
-
-    expect(requests).toHaveLength(1)
-    requests[0].load()
-    requests[0].reveal()
-
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    secondRequest.reveal()
+    await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
   })
 
   it('ignores a previous poster load after the card is reused for another media item', async () => {
@@ -1296,23 +991,19 @@ describe('MediaCard', () => {
 
     requests[0].load()
     await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
 
     await rerender({ media: mediaB, width: '9rem' })
     await waitFor(() => expect(requests.some(request => request.src.includes('/w500/b.jpg'))).toBe(true))
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
 
     requests[0].reveal()
     await Promise.resolve()
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
 
     const currentRequest = requests.find(request => request.src.includes('/w500/b.jpg'))
     currentRequest?.load()
     await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
-    expect(getCard(container)).not.toHaveAttribute('data-glass-optical-mode')
 
     currentRequest?.reveal()
-    await waitFor(() => expect(getCard(container)).toHaveAttribute('data-glass-optical-mode', 'excluded'))
+    await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
   })
 
   it.each([
@@ -1327,34 +1018,6 @@ describe('MediaCard', () => {
       }),
       'mdi-alpha-a-circle',
       '#02a9ff',
-    ],
-    [
-      'TheAudioDB',
-      createMediaInfo({
-        cover_url: 'https://example.com/theaudiodb.jpg',
-        media_id: 'album-2109619',
-        music_type: 'album',
-        poster_path: undefined,
-        media_source: 'theaudiodb',
-        tmdb_id: undefined,
-        type: '音乐',
-      }),
-      'mdi-music-box-multiple',
-      '#35a7a0',
-    ],
-    [
-      '豆瓣音乐',
-      createMediaInfo({
-        cover_url: 'https://example.com/doubanmusic.jpg',
-        media_id: '1401853',
-        music_type: 'album',
-        poster_path: undefined,
-        media_source: 'doubanmusic',
-        tmdb_id: undefined,
-        type: '音乐',
-      }),
-      'mdi-music-circle',
-      '#00b51d',
     ],
   ])('renders the %s source badge after the cover loads', async (_label, media, icon, color) => {
     const VImgStub = defineComponent({
@@ -1385,7 +1048,6 @@ describe('MediaCard', () => {
   it('hides search and subscribe actions when the user lacks both permissions', async () => {
     const { container } = await renderCard(createMediaInfo({ tmdb_id: 9601 }), {
       permissions: {
-        discovery: true,
         manage: false,
         search: false,
         subscribe: false,

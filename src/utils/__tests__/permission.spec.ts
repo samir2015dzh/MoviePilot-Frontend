@@ -15,13 +15,14 @@ import {
   PERMISSION_FEATURE,
   USER_PERMISSION_FEATURES,
   type UserPermissionFeatureMap,
+  type UserPermissions,
 } from '@/utils/permission'
 import { describe, expect, it } from 'vitest'
 
 describe('permission utilities', () => {
   it('normalizes legacy permissions and filters invalid feature values', () => {
     const normalized = normalizeUserPermissions({
-      discovery: false,
+      search: false,
       features: {
         enabled: true,
         invalid: 'yes',
@@ -30,10 +31,20 @@ describe('permission utilities', () => {
 
     expect(normalized).toEqual({
       ...DEFAULT_PERMISSIONS,
-      discovery: false,
+      search: false,
       features: { enabled: true },
     })
     expect(normalizeUserPermissions(null)).toEqual(DEFAULT_PERMISSIONS)
+  })
+
+  it('drops the removed discovery category from legacy permissions', () => {
+    const normalized = normalizeUserPermissions({
+      discovery: true,
+      features: { 'discovery.recommend': false, 'search.resource': true },
+    } as Partial<UserPermissions>)
+
+    expect(normalized).not.toHaveProperty('discovery')
+    expect(USER_PERMISSION_FEATURES.some(feature => feature.key.startsWith('discovery.'))).toBe(false)
   })
 
   it('builds default and plugin feature contracts', () => {
@@ -56,51 +67,51 @@ describe('permission utilities', () => {
   })
 
   it('checks category permissions as explicit booleans', () => {
-    const permissions = { discovery: true, search: false, subscribe: 1, manage: undefined }
+    const permissions = { search: true, subscribe: 1, manage: false }
 
-    expect(hasPermission(permissions, 'discovery')).toBe(true)
-    expect(hasPermission(permissions, 'search')).toBe(false)
+    expect(hasPermission(permissions, 'search')).toBe(true)
+    expect(hasPermission(permissions, 'manage')).toBe(false)
     expect(hasPermission(permissions, 'subscribe')).toBe(false)
     expect(hasPermission(null, 'manage')).toBe(false)
-    expect(hasAnyPermission(permissions, ['search', 'discovery'])).toBe(true)
-    expect(hasAllPermissions(permissions, ['discovery', 'search'])).toBe(false)
+    expect(hasAnyPermission(permissions, ['manage', 'search'])).toBe(true)
+    expect(hasAllPermissions(permissions, ['search', 'manage'])).toBe(false)
   })
 
   it('inherits missing feature flags but honors explicit denial and parent categories', () => {
-    const legacyUser = { discovery: true }
+    const legacyUser = { subscribe: true }
     const restrictedUser = {
-      discovery: true,
-      features: { [PERMISSION_FEATURE.DISCOVERY_RECOMMEND]: false },
+      subscribe: true,
+      features: { [PERMISSION_FEATURE.SUBSCRIBE_MOVIE]: false },
     }
 
     expect(hasFeaturePermission(legacyUser)).toBe(true)
-    expect(hasFeaturePermission(legacyUser, PERMISSION_FEATURE.DISCOVERY_RECOMMEND, 'discovery')).toBe(true)
-    expect(hasFeaturePermission(restrictedUser, PERMISSION_FEATURE.DISCOVERY_RECOMMEND, 'discovery')).toBe(false)
+    expect(hasFeaturePermission(legacyUser, PERMISSION_FEATURE.SUBSCRIBE_MOVIE, 'subscribe')).toBe(true)
+    expect(hasFeaturePermission(restrictedUser, PERMISSION_FEATURE.SUBSCRIBE_MOVIE, 'subscribe')).toBe(false)
     expect(
       hasFeaturePermission(
-        { discovery: false, features: { [PERMISSION_FEATURE.DISCOVERY_RECOMMEND]: true } },
-        PERMISSION_FEATURE.DISCOVERY_RECOMMEND,
-        'discovery',
+        { subscribe: false, features: { [PERMISSION_FEATURE.SUBSCRIBE_MOVIE]: true } },
+        PERMISSION_FEATURE.SUBSCRIBE_MOVIE,
+        'subscribe',
       ),
     ).toBe(false)
   })
 
   it('checks and filters permission-protected items consistently', () => {
     const permissions = {
-      discovery: true,
+      subscribe: true,
       manage: false,
-      features: { [PERMISSION_FEATURE.DISCOVERY_EXPLORE]: false },
+      features: { [PERMISSION_FEATURE.SUBSCRIBE_TV]: false },
     }
     const items = [
       { id: 'open' },
-      { id: 'recommend', permission: 'discovery' as const, feature: PERMISSION_FEATURE.DISCOVERY_RECOMMEND },
-      { id: 'explore', permission: 'discovery' as const, feature: PERMISSION_FEATURE.DISCOVERY_EXPLORE },
+      { id: 'movie', permission: 'subscribe' as const, feature: PERMISSION_FEATURE.SUBSCRIBE_MOVIE },
+      { id: 'tv', permission: 'subscribe' as const, feature: PERMISSION_FEATURE.SUBSCRIBE_TV },
       { id: 'manage', permission: 'manage' as const },
     ]
 
     expect(hasItemPermission(items[1], permissions)).toBe(true)
     expect(hasItemPermission(items[2], permissions)).toBe(false)
-    expect(filterItemsByPermission(items, permissions).map(item => item.id)).toEqual(['open', 'recommend'])
-    expect(filterMenusByPermission(items, permissions).map(item => item.id)).toEqual(['open', 'recommend'])
+    expect(filterItemsByPermission(items, permissions).map(item => item.id)).toEqual(['open', 'movie'])
+    expect(filterMenusByPermission(items, permissions).map(item => item.id)).toEqual(['open', 'movie'])
   })
 })

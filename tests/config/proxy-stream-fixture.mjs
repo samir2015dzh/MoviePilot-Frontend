@@ -19,7 +19,6 @@ export async function startMediaUpstream(t) {
         JSON.stringify({
           content_url: `${origin}/api/v1/mediaserver/stream?itemid=fixture-only`,
           subtitle_url: `${origin}/api/v1/mediaserver/stream-subtitle?itemid=fixture-only&subtitle_id=fixture.srt`,
-          lyrics_url: `${origin}/api/v1/mediaserver/stream-lyrics?itemid=fixture-only`,
         }),
       )
       return
@@ -78,7 +77,6 @@ export async function verifyMediaProxy(base, upstream) {
       manifestBody.subtitle_url,
       `https://${host}/api/v1/mediaserver/stream-subtitle?itemid=fixture-only&subtitle_id=fixture.srt`,
     )
-    assert.equal(manifestBody.lyrics_url, `https://${host}/api/v1/mediaserver/stream-lyrics?itemid=fixture-only`)
     const media = await new Promise((resolve, reject) => {
       http
         .get(

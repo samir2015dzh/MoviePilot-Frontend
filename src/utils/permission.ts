@@ -1,5 +1,5 @@
 // 权限类型定义
-export type UserPermissionCategoryKey = 'discovery' | 'search' | 'subscribe' | 'manage'
+export type UserPermissionCategoryKey = 'search' | 'subscribe' | 'manage'
 export type UserPermissionKey = UserPermissionCategoryKey | 'admin'
 export type UserPermissionFeatureKey = string
 export type UserPermissionFeatureMap = Record<UserPermissionFeatureKey, boolean>
@@ -14,7 +14,6 @@ export interface UserPermissionFeatureOption {
 }
 
 export interface UserPermissions {
-  discovery: boolean // 发现权限
   search: boolean // 搜索权限
   subscribe: boolean // 订阅权限
   manage: boolean // 管理权限
@@ -26,15 +25,10 @@ export type UserPermissionContext = UserPermissions & { is_superuser?: boolean; 
 export type PermissionProtectedItem = { permission?: UserPermissionKey; feature?: UserPermissionFeatureKey }
 
 export const PERMISSION_FEATURE = {
-  DISCOVERY_RECOMMEND: 'discovery.recommend',
-  DISCOVERY_EXPLORE: 'discovery.explore',
   SEARCH_RESOURCE: 'search.resource',
   SUBSCRIBE_MOVIE: 'subscribe.movie',
   SUBSCRIBE_TV: 'subscribe.tv',
-  SUBSCRIBE_MUSIC: 'subscribe.music',
   SUBSCRIBE_CALENDAR: 'subscribe.calendar',
-  SUBSCRIBE_SHARE: 'subscribe.share',
-  MANAGE_WORKFLOW: 'manage.workflow',
   MANAGE_DOWNLOADING: 'manage.downloading',
   MANAGE_HISTORY: 'manage.history',
   MANAGE_FILEMANAGER: 'manage.filemanager',
@@ -42,22 +36,6 @@ export const PERMISSION_FEATURE = {
 } as const
 
 export const USER_PERMISSION_FEATURES: UserPermissionFeatureOption[] = [
-  {
-    key: PERMISSION_FEATURE.DISCOVERY_RECOMMEND,
-    permission: 'discovery',
-    titleKey: 'dialog.userAddEdit.permissions.features.recommend',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.recommend',
-    icon: 'mdi-cards-outline',
-    path: '/recommend',
-  },
-  {
-    key: PERMISSION_FEATURE.DISCOVERY_EXPLORE,
-    permission: 'discovery',
-    titleKey: 'dialog.userAddEdit.permissions.features.explore',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.explore',
-    icon: 'mdi-apple-safari',
-    path: '/discover',
-  },
   {
     key: PERMISSION_FEATURE.SEARCH_RESOURCE,
     permission: 'search',
@@ -83,36 +61,12 @@ export const USER_PERMISSION_FEATURES: UserPermissionFeatureOption[] = [
     path: '/subscribe/tv',
   },
   {
-    key: PERMISSION_FEATURE.SUBSCRIBE_MUSIC,
-    permission: 'subscribe',
-    titleKey: 'dialog.userAddEdit.permissions.features.musicSubscribe',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.musicSubscribe',
-    icon: 'mdi-music-note',
-    path: '/subscribe/music',
-  },
-  {
     key: PERMISSION_FEATURE.SUBSCRIBE_CALENDAR,
     permission: 'subscribe',
     titleKey: 'dialog.userAddEdit.permissions.features.calendar',
     descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.calendar',
     icon: 'mdi-calendar',
     path: '/calendar',
-  },
-  {
-    key: PERMISSION_FEATURE.SUBSCRIBE_SHARE,
-    permission: 'subscribe',
-    titleKey: 'dialog.userAddEdit.permissions.features.subscribeShare',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.subscribeShare',
-    icon: 'mdi-share-variant',
-    path: '/subscribe-share',
-  },
-  {
-    key: PERMISSION_FEATURE.MANAGE_WORKFLOW,
-    permission: 'manage',
-    titleKey: 'dialog.userAddEdit.permissions.features.workflow',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.workflow',
-    icon: 'mdi-state-machine',
-    path: '/workflow',
   },
   {
     key: PERMISSION_FEATURE.MANAGE_DOWNLOADING,
@@ -174,7 +128,6 @@ export function normalizeUserPermissions(
   ) as UserPermissionFeatureMap
 
   return {
-    discovery: permissionData.discovery ?? DEFAULT_PERMISSIONS.discovery,
     search: permissionData.search ?? DEFAULT_PERMISSIONS.search,
     subscribe: permissionData.subscribe ?? DEFAULT_PERMISSIONS.subscribe,
     manage: permissionData.manage ?? DEFAULT_PERMISSIONS.manage,
@@ -196,7 +149,6 @@ export function buildUserPermissionContext(
 
 // 默认权限配置
 export const DEFAULT_PERMISSIONS: UserPermissions = {
-  discovery: true,
   search: true,
   subscribe: true,
   manage: false,
@@ -206,7 +158,6 @@ export const DEFAULT_PERMISSIONS: UserPermissions = {
 
 // 管理员权限配置
 export const ADMIN_PERMISSIONS: UserPermissions = {
-  discovery: true,
   search: true,
   subscribe: true,
   manage: true,
@@ -214,10 +165,15 @@ export const ADMIN_PERMISSIONS: UserPermissions = {
   features: buildDefaultFeaturePermissions(),
 }
 
+/** 读取权限上下文字段；调用方可能传入用户 store 状态、权限快照或尚未加载的空值。 */
+function readPermissionField(userPermissions: unknown, key: string): unknown {
+  return isRecord(userPermissions) ? userPermissions[key] : undefined
+}
+
 /** 检查用户是否拥有指定权限分类。 */
-export function hasPermission(userPermissions: any, permission: UserPermissionKey): boolean {
+export function hasPermission(userPermissions: unknown, permission: UserPermissionKey): boolean {
   // 如果用户是超级用户，拥有所有权限
-  if (userPermissions?.is_superuser === true) {
+  if (readPermissionField(userPermissions, 'is_superuser') === true) {
     return true
   }
 
@@ -227,13 +183,12 @@ export function hasPermission(userPermissions: any, permission: UserPermissionKe
   }
 
   // 检查具体权限
-  const permissions = userPermissions || {}
-  return permissions[permission] === true
+  return readPermissionField(userPermissions, permission) === true
 }
 
 /** 检查用户是否拥有指定功能权限，缺省功能项默认放行以兼容历史数据。 */
 export function hasFeaturePermission(
-  userPermissions: any,
+  userPermissions: unknown,
   feature?: UserPermissionFeatureKey,
   permission?: UserPermissionKey,
 ): boolean {
@@ -241,7 +196,7 @@ export function hasFeaturePermission(
     return true
   }
 
-  if (userPermissions?.is_superuser === true) {
+  if (readPermissionField(userPermissions, 'is_superuser') === true) {
     return true
   }
 
@@ -249,22 +204,22 @@ export function hasFeaturePermission(
     return false
   }
 
-  const features = isRecord(userPermissions?.features) ? userPermissions.features : {}
-  return features[feature] !== false
+  const features = readPermissionField(userPermissions, 'features')
+  return !isRecord(features) || features[feature] !== false
 }
 
 /** 批量检查是否拥有任一权限分类。 */
-export function hasAnyPermission(userPermissions: any, permissionList: UserPermissionKey[]): boolean {
+export function hasAnyPermission(userPermissions: unknown, permissionList: UserPermissionKey[]): boolean {
   return permissionList.some(permission => hasPermission(userPermissions, permission))
 }
 
 /** 批量检查是否拥有全部权限分类。 */
-export function hasAllPermissions(userPermissions: any, permissionList: UserPermissionKey[]): boolean {
+export function hasAllPermissions(userPermissions: unknown, permissionList: UserPermissionKey[]): boolean {
   return permissionList.every(permission => hasPermission(userPermissions, permission))
 }
 
 /** 统一检查带 permission / feature 字段的入口，避免菜单、按钮、快捷入口各自实现判断。 */
-export function hasItemPermission(item: PermissionProtectedItem, userPermissions: any): boolean {
+export function hasItemPermission(item: PermissionProtectedItem, userPermissions: unknown): boolean {
   if (item.permission && !hasPermission(userPermissions, item.permission)) {
     return false
   }
@@ -273,11 +228,11 @@ export function hasItemPermission(item: PermissionProtectedItem, userPermissions
 }
 
 /** 根据权限过滤带 permission / feature 字段的入口。 */
-export function filterItemsByPermission<T extends PermissionProtectedItem>(items: T[], userPermissions: any): T[] {
+export function filterItemsByPermission<T extends PermissionProtectedItem>(items: T[], userPermissions: unknown): T[] {
   return items.filter(item => hasItemPermission(item, userPermissions))
 }
 
-/** 根据权限过滤菜单项。 */
-export function filterMenusByPermission(menus: any[], userPermissions: any): any[] {
-  return filterItemsByPermission(menus, userPermissions)
+/** 根据权限过滤菜单项；菜单与插件入口的 permission 字段在类型上较宽，按受保护入口统一校验。 */
+export function filterMenusByPermission<T>(menus: T[], userPermissions: unknown): T[] {
+  return menus.filter(menu => hasItemPermission(menu as PermissionProtectedItem, userPermissions))
 }

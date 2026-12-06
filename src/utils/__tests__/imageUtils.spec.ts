@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGlobalSettingsStore } from '@/stores'
-import { getDisplayImageUrl, getLogoUrl, getProxyImageUrl, hasLogo } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getProxyImageUrl, hasLogo } from '@/utils/imageUtils'
 
 describe('image URL helpers', () => {
   beforeEach(() => {
@@ -9,7 +9,7 @@ describe('image URL helpers', () => {
   })
 
   it('keeps ordinary remote images direct until global caching is enabled', () => {
-    const image = 'https://images.example.com/album cover.jpg'
+    const image = 'https://images.example.com/poster cover.jpg'
 
     expect(getDisplayImageUrl(image, false)).toBe(image)
     expect(getDisplayImageUrl(image, true)).toContain(`system/cache/image?url=${encodeURIComponent(image)}`)
@@ -65,8 +65,15 @@ describe('image URL helpers', () => {
     expect(proxied.searchParams.get('quality')).toBe('80')
   })
 
-  it('exposes the official DingTalk logo for notification channels', () => {
-    expect(hasLogo('dingtalk')).toBe(true)
-    expect(getLogoUrl('dingtalk')).toContain('dingtalk')
+  it('only maps logos for the retained notification channels', () => {
+    for (const channel of ['wechat', 'wechatclawbot', 'telegram']) expect(hasLogo(channel)).toBe(true)
+    for (const channel of ['feishu', 'dingtalk', 'slack', 'discord', 'qq', 'apppush', 'chrome'])
+      expect(hasLogo(channel)).toBe(false)
+  })
+
+  it('only maps the Emby media server logo', () => {
+    expect(hasLogo('emby')).toBe(true)
+    for (const server of ['jellyfin', 'plex', 'trimemedia', 'ugreen', 'mediavault', 'zspace'])
+      expect(hasLogo(server)).toBe(false)
   })
 })

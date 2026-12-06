@@ -13,7 +13,6 @@ import { usePWA } from '@/composables/usePWA'
 import { useStorageOptions } from '@/composables/useStorageOptions'
 import { useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import { useNativePageHeader } from '@/native/page'
 import { storageReference } from '@/utils/storage'
 
 // LocalStorage keys
@@ -51,7 +50,6 @@ const props = defineProps({
 // 对外事件
 const emit = defineEmits(['pathchanged'])
 const route = useRoute()
-const { t } = useI18n()
 const { appMode } = usePWA()
 const userStore = useUserStore()
 const { catalog: storageCatalog, loadStorageCatalog } = useStorageOptions()
@@ -176,21 +174,10 @@ const loading = ref(0)
 // 刷新
 const refreshPending = ref(false)
 
-/** 页面与原生导航复用同一刷新入口，列表仍负责实际请求和完成状态。 */
+/** 刷新入口只标记待刷新，列表仍负责实际请求和完成状态。 */
 function refreshFiles() {
   refreshPending.value = true
 }
-
-useNativePageHeader({
-  actions: computed(() => [
-    {
-      title: t('common.refresh'),
-      icon: 'mdi-refresh',
-      disabled: loading.value > 0,
-      action: refreshFiles,
-    },
-  ]),
-})
 
 /** 读取持久化的排序列；未知值回退为名称。 */
 function readSortKey(): FileSortKey {
@@ -371,7 +358,7 @@ onUnmounted(cleanupDrag)
     }"
     :aria-busy="loading > 0"
   >
-    <header class="file-workspace__header d-flex justify-space-between align-center mb-1" data-native-page-heading>
+    <header class="file-workspace__header d-flex justify-space-between align-center mb-1">
       <PageContentTitle :title="$t('navItems.fileManager')" class="my-0" style="margin-block: 0" />
       <div class="d-flex align-center gap-1">
         <IconBtn variant="text" :aria-label="$t('common.refresh')" :disabled="loading > 0" @click="refreshFiles">
@@ -379,7 +366,7 @@ onUnmounted(cleanupDrag)
         </IconBtn>
       </div>
     </header>
-    <div v-if="item" class="file-workspace__inner file-browser-view app-surface-static" data-glass-optical-surface>
+    <div v-if="item" class="file-workspace__inner file-browser-view app-surface-static">
       <FileToolbar
         ref="toolbarRef"
         :item="item"

@@ -1,13 +1,10 @@
 import { clearSharedDialogs } from '@/composables/useSharedDialog'
-import { clearAgentPetCache } from '@/utils/agentPetCache'
 import { defineStore } from 'pinia'
 import type { authState } from '@/stores/types'
 import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { useUserStore } from '@/stores/user'
 import { clearCachedMediaSubscribeStatuses } from '@/utils/mediaStatusCache'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
-import { revokeNativeNotificationBinding } from '@/native/notifications'
-import { endNativeWidgetSession } from '@/native/widgets'
 
 export const useAuthStore = defineStore('auth', {
   state: (): authState => ({
@@ -47,22 +44,17 @@ export const useAuthStore = defineStore('auth', {
       this.setToken(payload.token)
       this.setRemember(payload.remember)
     },
-    /** 重启或认证失效时清理会话与账号缓存，保留独立于登录态的通知绑定。 */
+    /** 重启或认证失效时清理会话与账号缓存。 */
     resetSession() {
-      endNativeWidgetSession()
       this.clearToken()
       this.setOriginalPath(null)
       // 身份和权限属于登录会话；退出后不得被同一浏览器中的下一个账号继承。
-      const userStore = useUserStore()
-      clearAgentPetCache(userStore.userName)
-      userStore.reset()
+      useUserStore().reset()
       clearCachedMediaSubscribeStatuses()
       usePluginSidebarNavStore().reset()
     },
-    /** 用户主动退出时先撤销本机及配对网页通知，再清理当前登录会话。 */
+    /** 用户主动退出时清理当前登录会话。 */
     logout() {
-      // 撤销需要当前认证；重启和认证失效只调用 resetSession，不能借此解绑设备。
-      revokeNativeNotificationBinding(this.token)
       this.resetSession()
     },
   },

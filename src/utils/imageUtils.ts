@@ -10,34 +10,16 @@ import qbittorrentLogo from '@/assets/images/logos/qbittorrent.png'
 import transmissionLogo from '@/assets/images/logos/transmission.png'
 import rtorrentLogo from '@/assets/images/logos/rtorrent.png'
 import embyLogo from '@/assets/images/logos/emby.png'
-import zspaceLogo from '@/assets/images/logos/zspace.webp'
-import jellyfinLogo from '@/assets/images/logos/jellyfin.png'
-import plexLogo from '@/assets/images/logos/plex.png'
-import trimemediaLogo from '@/assets/images/logos/trimemedia.png'
-import vyoLogo from '@/assets/images/logos/vyo.png'
-import ugreenLogo from '@/assets/images/logos/ugreen.png'
 import wechatLogo from '@/assets/images/logos/wechat.png'
-import feishuLogo from '@/assets/images/logos/feishu.png'
 import clawbotLogo from '@/assets/images/logos/clawbot.png'
 import telegramLogo from '@/assets/images/logos/telegram.webp'
-import slackLogo from '@/assets/images/logos/slack.webp'
-import discordLogo from '@/assets/images/logos/discord.png'
-import dingtalkLogo from '@/assets/images/logos/dingtalk.jpg'
-import synologychatLogo from '@/assets/images/logos/synologychat.png'
-import vocechatLogo from '@/assets/images/logos/vocechat.png'
 import downloaderLogo from '@/assets/images/logos/downloader.png'
 import mediaserverLogo from '@/assets/images/logos/mediaserver.png'
 import notificationLogo from '@/assets/images/logos/notification.png'
-import appPushLogo from '@/assets/images/logo.png'
-import chromeLogo from '@/assets/images/logos/chrome.png'
 import doubanLogo from '@/assets/images/logos/douban.png'
 import githubLogo from '@/assets/images/logos/github.png'
-import acoustidLogo from '@/assets/images/logos/acoustid.png'
 import anilistLogo from '@/assets/images/logos/anilist.png'
 import imdbLogo from '@/assets/images/logos/imdb.png'
-import listenBrainzLogo from '@/assets/images/logos/listenbrainz.png'
-import musicBrainzLogo from '@/assets/images/logos/musicbrainz.png'
-import theAudioDbLogo from '@/assets/images/logos/theaudiodb.png'
 import traceMoeLogo from '@/assets/images/logos/tracemoe.png'
 import tmdbLogo from '@/assets/images/logos/tmdb.png'
 import fanartLogo from '@/assets/images/logos/fanart.webp'
@@ -46,7 +28,6 @@ import pluginLogo from '@/assets/images/logos/plugin.png'
 import siteLogo from '@/assets/images/logos/site.webp'
 import bangumiLogo from '@/assets/images/logos/bangumi.png'
 import doubanBlackLogo from '@/assets/images/logos/douban-black.png'
-import qqLogo from '@/assets/images/logos/qq.png'
 import { useGlobalSettingsStore } from '@/stores'
 
 // 图标映射表
@@ -55,34 +36,16 @@ const logoMap: Record<string, string> = {
   transmission: transmissionLogo,
   rtorrent: rtorrentLogo,
   emby: embyLogo,
-  zspace: zspaceLogo,
-  jellyfin: jellyfinLogo,
-  plex: plexLogo,
-  trimemedia: trimemediaLogo,
-  mediavault: vyoLogo,
-  ugreen: ugreenLogo,
   wechat: wechatLogo,
-  feishu: feishuLogo,
   wechatclawbot: clawbotLogo,
   telegram: telegramLogo,
-  slack: slackLogo,
-  discord: discordLogo,
-  dingtalk: dingtalkLogo,
-  synologychat: synologychatLogo,
-  vocechat: vocechatLogo,
   downloader: downloaderLogo,
   mediaserver: mediaserverLogo,
   notification: notificationLogo,
-  apppush: appPushLogo,
-  chrome: chromeLogo,
   douban: doubanLogo,
   github: githubLogo,
-  acoustid: acoustidLogo,
   anilist: anilistLogo,
   imdb: imdbLogo,
-  listenbrainz: listenBrainzLogo,
-  musicbrainz: musicBrainzLogo,
-  theaudiodb: theAudioDbLogo,
   tracemoe: traceMoeLogo,
   tmdb: tmdbLogo,
   fanart: fanartLogo,
@@ -91,7 +54,6 @@ const logoMap: Record<string, string> = {
   site: siteLogo,
   bangumi: bangumiLogo,
   'douban-black': doubanBlackLogo,
-  qq: qqLogo,
 }
 
 const BANGUMI_IMAGE_HOSTS = new Set(['bgm.tv', 'bangumi.tv', 'bangumi.lol'])

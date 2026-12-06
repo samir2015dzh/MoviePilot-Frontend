@@ -216,7 +216,6 @@ onMounted(async () => {
 .settings-section-card {
   overflow: hidden;
   border: var(--app-grouped-list-border);
-  backdrop-filter: var(--app-grouped-list-backdrop-filter);
   background-color: var(--app-grouped-list-background);
   box-shadow: var(--app-surface-shadow);
   transition:

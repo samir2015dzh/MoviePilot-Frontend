@@ -6,15 +6,14 @@
 
 ## 公开文件
 
-唯一契约源为 `src/sdk/plugin.ts`，Agent 类型沿用 `src/types/agentHost.ts`。`npm run build:plugin-sdk` 从上述源码生成公开产物，开发启动和生产构建前均自动执行。
+唯一契约源为 `src/sdk/plugin.ts`。`npm run build:plugin-sdk` 从该源码生成公开产物，开发启动和生产构建前均自动执行。
 
 | 相对前端部署根目录的地址   | 内容                                              |
 | -------------------------- | ------------------------------------------------- |
 | `plugin-sdk/v1/index.js`   | 无宿主实现依赖的 ESM 常量、版本识别和契约构造工具 |
 | `plugin-sdk/v1/index.d.ts` | API、界面、订阅、上下文、能力及 SDK 类型          |
-| `plugin-sdk/v1/agent.d.ts` | Agent 与形象类型                                  |
 
-插件可下载这三个文件至自身的 `sdk/moviepilot/v1/`，保留相对路径，从本地目录导入。SDK 运行时不导入另一份 Vue；类型中的 `Component` 使用插件已有的 Vue 类型，无需引用宿主的 `@/api`、组件、Store 或 composable。
+插件可下载这两个文件至自身的 `sdk/moviepilot/v1/`，保留相对路径，从本地目录导入。SDK 运行时不导入另一份 Vue；类型中的 `Component` 使用插件已有的 Vue 类型，无需引用宿主的 `@/api`、组件、Store 或 composable。
 
 `npm run check:plugin-sdk` 校验产物与源码一致。同一 SDK 主版本仅作向后兼容的增补；不兼容变更使用新主版本和新目录。未知主版本不能按 v1 强行调用。
 
@@ -46,19 +45,17 @@ async function editSubscription(subscriptionId: number) {
 
 ## 能力矩阵
 
-| 能力                                                                      | Page / Config / Dashboard / AppPage | AgentPet |
-| ------------------------------------------------------------------------- | ----------------------------------- | -------- |
-| `api`、`catalogs.*`、`environment`、`preferences`、`events`、`navigation` | 支持                                | 支持     |
-| `ui.toast`、`ui.dialog`、`ui.confirm`                                     | 支持                                | 不提供   |
-| `subscription.create`、`subscription.create.music`                        | 支持                                | 不提供   |
-| `subscription.manage` 及各动作                                            | 支持                                | 不提供   |
-| `media.*`、`resources.*`、`files.*`、`workflows`                          | 支持                                | 不提供   |
-| `shell.button`                                                            | 仅 AppPage                          | 不提供   |
-| `shell.tabs`                                                              | 仅具备原生页签注册桥的 AppPage      | 不提供   |
-| `agent`                                                                   | 支持                                | 支持     |
-| `agent.pet`                                                               | 不提供                              | 支持     |
+| 能力                                                                      | Page / Config / Dashboard / AppPage |
+| ------------------------------------------------------------------------- | ----------------------------------- |
+| `api`、`catalogs.*`、`environment`、`preferences`、`events`、`navigation` | 支持                                |
+| `ui.toast`、`ui.dialog`、`ui.confirm`                                     | 支持                                |
+| `subscription.create`                                                     | 支持                                |
+| `subscription.manage` 及各动作                                            | 支持                                |
+| `media.*`、`resources.*`、`files.*`                                       | 支持                                |
+| `shell.button`                                                            | 仅 AppPage                          |
+| `shell.tabs`                                                              | 仅具备页签注册桥的 AppPage          |
 
-`sdk.capabilities` 是只读列表，`sdk.supports(name)` 对未知能力返回 `false`。能力表示宿主已经实现接口，不代替当前用户权限或服务端授权。Agent 是否启用应读取 `sdk.agent.getState().available`。
+`sdk.capabilities` 是只读列表，`sdk.supports(name)` 对未知能力返回 `false`。能力表示宿主已经实现接口，不代替当前用户权限或服务端授权。
 
 `sdk.context` 包含当前 `pluginId`、可选 `sourcePluginId` 和 `surface`。身份与 `sdk.api` 使用动态 getter，切换实例后不会继续返回旧客户端；已取得的旧上下文快照保持旧值。实例标识不能用作授权证明。
 
@@ -70,7 +67,7 @@ async function editSubscription(subscriptionId: number) {
 
 ## 订阅交互
 
-`sdk.subscriptions.create(media)` 接受统一 `media_source + media_id`，复用电影订阅、电视剧选季及音乐订阅流程。音乐必须传 `type: '音乐'` 和 `music_type: 'album' | 'recording'`，专辑可附带 `total_tracks`；艺术家不能直接订阅。也可使用独立能力 `sdk.subscriptions.createMusic(media)`，会额外检查音乐订阅功能权限。`success=true` 仅表示接受交互；失败返回 `INVALID_MEDIA/PERMISSION_DENIED/HOST_DISPOSED/REQUEST_FAILED`。
+`sdk.subscriptions.create(media)` 接受统一 `media_source + media_id`，复用电影订阅及电视剧选季流程。`success=true` 仅表示接受交互；失败返回 `INVALID_MEDIA/PERMISSION_DENIED/HOST_DISPOSED/REQUEST_FAILED`。
 
 `sdk.subscriptions.manage(request)` 只接受管理动作和正整数 `subscriptionId`，宿主重新读取当前用户有权访问的订阅，不信任插件传入的媒体快照或归属。
 
@@ -78,7 +75,7 @@ async function editSubscription(subscriptionId: number) {
 | ------------------ | ---------------------------------------------------- |
 | `edit`             | 编辑弹窗，保存或移除后通知变更                       |
 | `activity`         | 订阅活动弹窗                                         |
-| `detail`           | 媒体详情路由，包含音乐                               |
+| `detail`           | 媒体详情路由                                         |
 | `search`           | 原生搜索接口，沿用已排队或运行中的反馈               |
 | `pause` / `resume` | 确认后修改状态                                       |
 | `reset`            | 确认后重置，保留清除下载记录的提示                   |
@@ -86,7 +83,6 @@ async function editSubscription(subscriptionId: number) {
 | `logs`             | 原生订阅日志                                         |
 | `files`            | 订阅下载与入库文件                                   |
 | `execution`        | 当前执行状态详情；无执行状态时返回 `INVALID_REQUEST` |
-| `share`            | 原生订阅分享弹窗                                     |
 
 成功结果为 `{success:true, status:'opened'|'completed'}`。`opened` 不等于已保存；`completed` 表示宿主调用完成，不代表异步搜索或下载完成。只有实际变更成功后才调用 `onChanged`；取消、权限不足或失败不触发刷新。
 
@@ -96,22 +92,19 @@ async function editSubscription(subscriptionId: number) {
 
 以下交互返回 `PluginOperationResult<T>`，沿用 `success/status/code`。选择器的 `completed` 结果在 `data` 中返回所选值；关闭为 `CANCELLED`，卸载或切换账号/实例为 `HOST_DISPOSED`。媒体选择和文件选择均会在取消或宿主失效时结算 Promise。
 
-| 入口                                                                  | 参数与行为                                                               |
-| --------------------------------------------------------------------- | ------------------------------------------------------------------------ |
-| `media.detail(media)`                                                 | 使用 `media_source + media_id` 进入影视或音乐原生详情，无需订阅 ID       |
-| `media.select({media_source, keyword?, musicTypes?})`                 | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
-| `media.recognize({path})`                                             | 原生文件名识别接口及识别结果弹窗                                         |
-| `resources.search({keyword?, media?, sites?})`                        | 进入原生资源搜索页，保留媒体来源、季、音乐实体类型及站点条件             |
-| `resources.download({title?, media?, torrent?})`                      | 原生添加下载弹窗，由用户完成确认；`torrent` 使用后端资源 payload         |
-| `files.browse()`                                                      | 进入原生文件管理页                                                       |
-| `files.select({instances?, storage?, initial?, kind?, multiple?})`    | 文件/目录选择，支持分页、单选及多选，保留云盘 `fileid/pickcode/drive_id` |
-| `files.reorganize({items, targetStorage?, targetPath?})`              | 原生手动整理流程，保留预览与确认                                         |
-| `files.scrape({items, onChanged?})`                                   | 原生刮削参数弹窗，用户确认后按各文件存储提交，显示进度                   |
-| `workflows.manage({action, workflowId?, fromBeginning?, onChanged?})` | `create/edit/design/run/execution/logs`；除 create/logs 外须传正整数 ID  |
+| 入口                                                               | 参数与行为                                                               |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| `media.detail(media)`                                              | 使用 `media_source + media_id` 进入影视原生详情，无需订阅 ID             |
+| `media.select({media_source, keyword?})`                           | 原生媒体选择器，返回统一来源、ID、标题及展示字段                         |
+| `media.recognize({path})`                                          | 原生文件名识别接口及识别结果弹窗                                         |
+| `resources.search({keyword?, media?, sites?})`                     | 进入原生资源搜索页，保留媒体来源、季及站点条件                           |
+| `resources.download({title?, media?, torrent?})`                   | 原生添加下载弹窗，由用户完成确认；`torrent` 使用后端资源 payload         |
+| `files.browse()`                                                   | 进入原生文件管理页                                                       |
+| `files.select({instances?, storage?, initial?, kind?, multiple?})` | 文件/目录选择，支持分页、单选及多选，保留云盘 `fileid/pickcode/drive_id` |
+| `files.reorganize({items, targetStorage?, targetPath?})`           | 原生手动整理流程，保留预览与确认                                         |
+| `files.scrape({items, onChanged?})`                                | 原生刮削参数弹窗，用户确认后按各文件存储提交，显示进度                   |
 
-工作流 `edit/design` 分别打开基础配置和流程画布；`run` 重新读取授权记录，确认后提交；`execution` 复用原生工作流卡片显示当前执行状态和结果，可手动刷新。主程序没有独立的工作流历史日志界面，`logs` 打开管理员系统日志，不声称返回某个工作流的独立历史。
-
-媒体浏览及选择沿用原生接口和路由授权；资源搜索要求搜索及资源搜索功能权限；下载要求资源搜索或下载管理功能权限；文件操作要求管理及文件管理功能权限；工作流要求管理及工作流功能权限，系统日志另要求管理员。所有交互仍由后端最终授权。打开弹窗只返回 `opened`，不表示下载、整理或刮削已成功。
+媒体浏览及选择沿用原生接口和路由授权；资源搜索要求搜索及资源搜索功能权限；下载要求资源搜索或下载管理功能权限；文件操作要求管理及文件管理功能权限。所有交互仍由后端最终授权。打开弹窗只返回 `opened`，不表示下载、整理或刮削已成功。
 
 ```ts
 if (sdk.supports('media.select')) {
@@ -144,9 +137,9 @@ if (selected?.success && selected.data) {
 }
 ```
 
-同类型首项由配置顺序决定；重排影响新调用，已开始的操作继续使用其固定 ID。以上是 Web 插件 SDK 的合同；原生 App 的音频和设备桥能力需要单独检测，不能据此假定原生桥实现了 `catalogs` 或 `files.select`。后端插件能力声明与事件兼容见 [存储多实例插件开发](https://github.com/jxxghp/MoviePilot-Plugins/blob/main/docs/storage-instances.md)。
+同类型首项由配置顺序决定；重排影响新调用，已开始的操作继续使用其固定 ID。后端插件能力声明与事件兼容见 [存储多实例插件开发](https://github.com/jxxghp/MoviePilot-Plugins/blob/main/docs/storage-instances.md)。
 
-`environment.getSnapshot()` 提供只读的语言、主题、移动端、浏览器网络状态、当前用户摘要、分类权限和功能权限快照。`subscribe(listener)` 立即回调一次并返回取消函数；`hasPermission(permission, feature?)` 按主程序现有权限规则检查。权限查询仅用于界面，不代替服务端授权。
+`environment.getSnapshot()` 提供只读的语言（固定为 `zh-CN`）、主题、移动端、浏览器网络状态、当前用户摘要、分类权限和功能权限快照。`subscribe(listener)` 立即回调一次并返回取消函数；`hasPermission(permission, feature?)` 按主程序现有权限规则检查。权限查询仅用于界面，不代替服务端授权。
 
 `preferences.get<T>(key)/set(key,value)/remove(key)` 使用当前用户配置 `PluginFrontend.<pluginId>.<key>`，不同用户和插件实例互不混用。key 限制为 1–64 位字母、数字、下划线或连字符，单个值按 JSON UTF-8 限制 16KB；remove 将值置为 null。此接口保存筛选与布局偏好，不应用于保存凭据。读取失败会 reject，不会伪装成没有偏好；切换账号或实例后，迟到结果以 `HOST_DISPOSED` 拒绝。
 
@@ -168,6 +161,5 @@ AppPage 可用 `shell.registerButton(command)` 注册底部附属按钮及菜单
 
 - `moviepilot:toast`、`moviepilot:dialog`、`moviepilot:confirm`
 - `moviepilot:nativeSubscribe`、`moviepilot:subscriptionManager`
-- `moviepilot:agent`
 
-没有统一 SDK 的旧宿主可按需检测旧键；缺失时提示“当前宿主未提供该能力”，不要笼统要求升级到某个版本。AgentPet 保留现有 `agent/pet/api` props，订阅和事件清理行为保持不变。
+没有统一 SDK 的旧宿主可按需检测旧键；缺失时提示“当前宿主未提供该能力”，不要笼统要求升级到某个版本。

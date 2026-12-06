@@ -87,14 +87,14 @@ html {
   --app-field-radius: 16px;
   --app-control-radius: 14px;
   --app-overlay-radius: 22px;
-  --app-surface-border-width: 0;
-  --app-surface-border-opacity: 0.06;
-  --app-surface-border: var(--app-surface-border-width) solid
-    rgba(var(--v-theme-on-surface, var(--mp-fg-rgb, 24, 24, 27)), var(--app-surface-border-opacity));
-  --app-card-light-border-width: var(--app-surface-border-width);
-  --app-card-light-border-opacity: 0.12;
+  // 一级卡片使用清晰细描边；浅色叠加轻量双层微投影，深色靠明度阶梯与细线分层。
+  --app-surface-border-width: 1px;
+  --app-surface-border-opacity: 0.08;
+  --app-surface-border: var(--app-surface-border-width) solid rgba(24, 24, 27, var(--app-surface-border-opacity));
+  --app-card-light-border-width: 1px;
+  --app-card-light-border-opacity: 0.09;
   --app-card-light-border: var(--app-card-light-border-width) solid
-    rgba(var(--v-theme-on-surface, var(--mp-fg-rgb, 24, 24, 27)), var(--app-card-light-border-opacity));
+    rgba(24, 24, 27, var(--app-card-light-border-opacity));
   --app-overlay-border: var(--app-surface-border);
   --app-card-rest-shadow: var(--app-elevation-0);
   --app-card-hover-shadow: var(--app-elevation-0);
@@ -111,7 +111,6 @@ html {
   --app-search-input-background: rgba(var(--v-theme-surface-variant), 0.04);
   --app-search-input-radius: var(--app-vuetify-rounded-pill);
   --app-grouped-list-background: rgb(var(--v-theme-surface));
-  --app-grouped-list-backdrop-filter: none;
   --app-grouped-list-border: var(--app-surface-border);
   --app-grouped-list-radius: var(--app-theme-surface-radius);
   --app-grouped-list-separator-color: rgba(var(--v-theme-on-surface), 0.14);
@@ -135,40 +134,58 @@ html {
   --mp-motion-ease-exit: cubic-bezier(0.4, 0, 1, 1);
 }
 
-// 平面与玻璃共用同一套五档几何尺度，切换玻璃开关不产生圆角跳变
-html[data-theme-radius='default'] {
-  --app-theme-surface-radius: 20px;
-  --app-field-radius: 16px;
-  --app-control-radius: 14px;
-  --app-overlay-radius: 22px;
+html[data-color-scheme='light'] {
+  --app-surface-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+  --app-surface-hover-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), 0 1px 3px rgba(15, 23, 42, 0.04);
+  --app-card-rest-shadow: var(--app-surface-shadow);
+  --app-card-hover-shadow: var(--app-surface-hover-shadow);
+  --app-overlay-shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --app-fab-shadow: 0 4px 12px rgba(15, 23, 42, 0.1);
+  --app-fab-shadow-strong: 0 6px 18px rgba(15, 23, 42, 0.14);
+  --app-fab-shadow-hover: 0 8px 20px rgba(15, 23, 42, 0.16);
+  --app-fab-shadow-strong-hover: 0 8px 22px rgba(15, 23, 42, 0.18);
 }
 
-html[data-theme-radius='none'] {
-  --app-theme-surface-radius: 8px;
-  --app-field-radius: 8px;
-  --app-control-radius: 8px;
-  --app-overlay-radius: 10px;
+html[data-color-scheme='dark'] {
+  --app-surface-border-opacity: 0.075;
+  --app-card-light-border-opacity: 0.075;
+  --app-surface-border: var(--app-surface-border-width) solid rgba(255, 255, 255, 0.075);
+  --app-card-light-border: var(--app-card-light-border-width) solid rgba(255, 255, 255, 0.075);
+  --app-overlay-border: 1px solid rgba(255, 255, 255, 0.09);
+  --app-surface-shadow: none;
+  --app-surface-hover-shadow: none;
+  --app-card-rest-shadow: none;
+  --app-card-hover-shadow: none;
+  --app-overlay-shadow: 0 16px 36px rgba(0, 0, 0, 0.42);
+  --app-fab-shadow: 0 8px 20px rgba(0, 0, 0, 0.36);
+  --app-fab-shadow-strong: 0 10px 24px rgba(0, 0, 0, 0.42);
+  --app-fab-shadow-hover: 0 12px 28px rgba(0, 0, 0, 0.46);
+  --app-fab-shadow-strong-hover: 0 12px 28px rgba(0, 0, 0, 0.48);
 }
 
-html[data-theme-radius='small'] {
-  --app-theme-surface-radius: 12px;
-  --app-field-radius: 12px;
-  --app-control-radius: 10px;
-  --app-overlay-radius: 14px;
+// 卡片内部嵌套子卡片与面板保持无外框扁平态，避免叠加双层细描边；设置项子卡自行维护精致内框。
+html
+  :where(.v-card, .v-sheet)
+  :where(.v-card, .v-sheet, .v-list, .v-expansion-panel):not(
+    [class*='border'],
+    .collapsible-setting-card,
+    .app-card-shell
+  ) {
+  --app-surface-border: 0 solid transparent;
+  --app-card-light-border: 0 solid transparent;
 }
 
-html[data-theme-radius='large'] {
-  --app-theme-surface-radius: 24px;
-  --app-field-radius: 20px;
-  --app-control-radius: 16px;
-  --app-overlay-radius: 26px;
+html .v-overlay__content :is(.v-card, .v-list):not(.bg-primary) {
+  background-color: rgb(var(--v-theme-surface));
 }
 
-html[data-theme-radius='extra'] {
-  --app-theme-surface-radius: 28px;
-  --app-field-radius: 24px;
-  --app-control-radius: 18px;
-  --app-overlay-radius: 30px;
+html body .layout-wrapper.layout-nav-type-vertical.layout-navbar-fixed .layout-navbar {
+  background: rgb(var(--v-theme-background)) !important;
+}
+
+html body .layout-wrapper.layout-nav-type-vertical.layout-navbar-fixed .navbar-content-container {
+  background: transparent !important;
+  box-shadow: none !important;
 }
 
 // 进度条样式
@@ -225,12 +242,11 @@ html[data-theme-radius='extra'] {
 }
 
 @media (width <= 768px) {
-  // iOS 式分组菜单的共享表面，主题只需覆盖 token 即可适配实色或玻璃背景。
+  // iOS 式分组菜单的共享表面，深浅配色只需覆盖 token。
   .app-grouped-list.v-card {
     --app-surface-radius: var(--app-grouped-list-radius);
 
     border: var(--app-grouped-list-border);
-    backdrop-filter: var(--app-grouped-list-backdrop-filter) !important;
     background-color: var(--app-grouped-list-background) !important;
   }
 }
@@ -541,7 +557,7 @@ html[data-theme-radius='extra'] {
   }
 }
 
-html:where([data-glass-color-scheme='dark'], [data-theme='plain'][data-glass-color-scheme='dark']) .app-card-colorful {
+html:where([data-color-scheme='dark']) .app-card-colorful {
   --app-card-accent-start-opacity: 0.125;
   --app-card-accent-end-opacity: 0.04;
   --app-card-bg: rgba(255, 255, 255, 0.036);
@@ -829,8 +845,7 @@ html:where([data-glass-color-scheme='dark'], [data-theme='plain'][data-glass-col
   color: color-mix(in srgb, rgb(var(--app-card-accent-rgb)) 74%, var(--mp-fg, #18181b));
 }
 
-html:where([data-glass-color-scheme='dark'], [data-theme='glass']:not([data-glass-color-scheme='light']))
-  :is(.mp-setting-card__icon--tinted, .mp-setting-card__badge--accent) {
+html:where([data-color-scheme='dark']) :is(.mp-setting-card__icon--tinted, .mp-setting-card__badge--accent) {
   color: color-mix(in srgb, rgb(var(--app-card-accent-rgb)) 88%, #fff);
 }
 
@@ -898,10 +913,10 @@ html:where([data-glass-color-scheme='dark'], [data-theme='glass']:not([data-glas
   min-inline-size: 0;
 }
 
-.mp-setting-card__stats--grid-3 {
+.mp-setting-card__stats--grid-2 {
   display: grid;
   gap: 0.5rem;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .mp-setting-card__stat {
@@ -1196,15 +1211,10 @@ html:where([data-glass-color-scheme='dark'], [data-theme='glass']:not([data-glas
 .plugin-card__banner {
   position: relative;
   border-block-end: 1px solid var(--mp-card-dock-border);
-  -webkit-backdrop-filter: var(--plugin-card-banner-backdrop-filter, none);
-  backdrop-filter: var(--plugin-card-banner-backdrop-filter, none);
   background-image: var(--plugin-card-banner-scrim), var(--plugin-card-banner-tint);
   transition: background-image 0.2s ease;
 
-  --plugin-card-effective-accent-rgb: var(
-    --plugin-card-accent-rgb,
-    var(--glass-material-accent-rgb, var(--v-theme-primary))
-  );
+  --plugin-card-effective-accent-rgb: var(--plugin-card-accent-rgb, var(--v-theme-primary));
   --plugin-card-banner-scrim: linear-gradient(180deg, rgba(24, 34, 53, 0.18) 0%, rgba(24, 34, 53, 0.44) 100%);
   --plugin-card-banner-tint: linear-gradient(
     135deg,
@@ -1213,7 +1223,7 @@ html:where([data-glass-color-scheme='dark'], [data-theme='glass']:not([data-glas
   );
 }
 
-html[data-theme='plain'][data-glass-color-scheme='light'] .plugin-card__banner {
+html[data-color-scheme='light'] .plugin-card__banner {
   --plugin-card-banner-scrim: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0) 100%);
   --plugin-card-banner-tint: radial-gradient(
     136px circle at calc(100% - 2.25rem) 2.75rem,
@@ -1263,43 +1273,6 @@ html[data-theme='plain'][data-glass-color-scheme='light'] .plugin-card__banner {
 
 .grid-app-card {
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-}
-
-.grid-workflow-card {
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-}
-
-.grid-workflow-share-card {
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-}
-
-// 工作流卡片与工作流分享卡片横幅染色层：平面深浅随主题切换柔和微光，玻璃主题仅在卡片根部替换透射色层变量
-.workflow-task-card,
-.workflow-share-card {
-  --workflow-banner-scrim: linear-gradient(180deg, rgba(24, 34, 53, 0.2) 0%, rgba(24, 34, 53, 0.54) 100%);
-  --workflow-banner-tint: linear-gradient(
-    135deg,
-    rgba(var(--workflow-banner-start-rgb, 10, 132, 255), 0.24) 0%,
-    rgba(var(--workflow-banner-end-rgb, 0, 102, 220), 0.08) 62%,
-    rgba(var(--workflow-banner-end-rgb, 0, 102, 220), 0.02) 100%
-  );
-}
-
-.workflow-task-card__banner,
-.workflow-share-card__banner {
-  position: relative;
-  background-image: var(--workflow-banner-scrim), var(--workflow-banner-tint);
-  transition: background-image 0.2s ease;
-}
-
-html[data-theme='plain'][data-glass-color-scheme='light'] :is(.workflow-task-card, .workflow-share-card) {
-  --workflow-banner-scrim: linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.82) 100%);
-  --workflow-banner-tint: linear-gradient(
-    135deg,
-    rgba(var(--workflow-banner-start-rgb, 10, 132, 255), 0.15) 0%,
-    rgba(var(--workflow-banner-end-rgb, 0, 102, 220), 0.05) 62%,
-    rgba(var(--workflow-banner-end-rgb, 0, 102, 220), 0.01) 100%
-  );
 }
 
 // 文本样式：融合明度自适应前景与当前主色，兼顾浅色琥珀等高亮主色与深色主题下的标题辨识度
@@ -1396,14 +1369,6 @@ html[data-theme='plain'][data-glass-color-scheme='light'] :is(.workflow-task-car
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity));
 }
 
-.backdrop-blur {
-  --tw-backdrop-blur: blur(8px) !important;
-
-  backdrop-filter: var(--tw-backdrop-blur) var(--tw-backdrop-brightness) var(--tw-backdrop-contrast)
-    var(--tw-backdrop-grayscale) var(--tw-backdrop-hue-rotate) var(--tw-backdrop-invert) var(--tw-backdrop-opacity)
-    var(--tw-backdrop-saturate) var(--tw-backdrop-sepia) !important;
-}
-
 .v-toolbar {
   background: rgb(var(--v-table-header-background));
 }
@@ -1424,11 +1389,6 @@ html .app-table-flush-top > .v-card > .v-table {
 .v-divider {
   border-color: rgba(var(--v-theme-on-background), var(--v-selected-opacity));
   opacity: 0.75;
-}
-
-:root {
-  --agent-assistant-fab-offset: 30rem;
-  --theme-customizer-fab-offset: 420px;
 }
 
 // 紧凑型悬浮操作按钮
@@ -1478,7 +1438,6 @@ html .app-table-flush-top > .v-card > .v-table {
 
 .compact-fab .v-btn {
   border: 1px solid rgba(var(--v-theme-on-surface), 0.08);
-  backdrop-filter: blur(14px);
   box-shadow: var(--app-fab-shadow);
   opacity: 0.98;
   transition:
@@ -1528,12 +1487,6 @@ html .app-table-flush-top > .v-card > .v-table {
 
   .compact-fab-stack:has(> :nth-child(2)):is(#{$expanded}) {
     pointer-events: auto;
-  }
-
-  // 展开后的页面操作栈应优先接收指针，避免被停靠的智能助手入口截走 hover。
-  html:not([data-agent-assistant-open='true']):not([data-theme-customizer-open='true'])
-    .compact-fab-stack:has(> :nth-child(2)):is(#{$expanded}) {
-    z-index: 2101;
   }
 
   @for $count from 2 through 8 {
@@ -1594,7 +1547,6 @@ html .app-table-flush-top > .v-card > .v-table {
 // 鼠标环境不限宽度：窄窗口与宽屏一致，悬停展开。
 @media (hover: hover) and (pointer: fine) {
   .compact-fab .v-btn {
-    backdrop-filter: blur(18px) saturate(1.12);
     opacity: 1;
   }
 
@@ -1648,38 +1600,6 @@ html .app-table-flush-top > .v-card > .v-table {
   }
 }
 
-@media (width >= 601px) {
-  html[data-theme-customizer-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(var(--theme-customizer-fab-offset) + max(1rem, calc(env(safe-area-inset-right) + 1rem)));
-  }
-
-  html[data-theme-customizer-open='true'] .global-action-buttons {
-    inset-inline-end: calc(var(--theme-customizer-fab-offset) + 2rem);
-  }
-
-  html[data-agent-assistant-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(var(--agent-assistant-fab-offset) + max(1rem, calc(env(safe-area-inset-right) + 1rem)));
-  }
-
-  html[data-agent-assistant-open='true'] .global-action-buttons {
-    inset-inline-end: calc(var(--agent-assistant-fab-offset) + 2rem);
-  }
-}
-
-@media (width >= 601px) and (width <= 768px) {
-  html[data-theme-customizer-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(
-      var(--theme-customizer-fab-offset) + max(0.875rem, calc(env(safe-area-inset-right) + 0.875rem))
-    );
-  }
-
-  html[data-agent-assistant-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(
-      var(--agent-assistant-fab-offset) + max(0.875rem, calc(env(safe-area-inset-right) + 0.875rem))
-    );
-  }
-}
-
 .apexcharts-title-text {
   color: rgba(var(--v-theme-on-surface), var(--v-high-emphasis-opacity)) !important;
 }
@@ -1694,7 +1614,6 @@ html .app-table-flush-top > .v-card > .v-table {
 
 .card-cover-blurred::before {
   position: absolute;
-  backdrop-filter: blur(2px);
   background: rgba(29, 39, 59, 48%);
   content: '';
   inset: 0;
@@ -1704,8 +1623,7 @@ html .app-table-flush-top > .v-card > .v-table {
 .v-overlay__content .v-list {
   border: var(--app-overlay-border);
   border-radius: var(--app-surface-radius);
-  backdrop-filter: blur(6px);
-  background-color: rgb(var(--v-theme-surface), 0.9);
+  background-color: rgb(var(--v-theme-surface));
   box-shadow: none;
   padding: 0.375rem !important;
 }
@@ -1713,13 +1631,11 @@ html .app-table-flush-top > .v-card > .v-table {
 .v-overlay__content .v-card:not(.bg-primary) {
   border: var(--app-overlay-border);
   border-radius: var(--app-surface-radius);
-  backdrop-filter: blur(8px);
-  background-color: rgb(var(--v-theme-surface), 0.95);
+  background-color: rgb(var(--v-theme-surface));
   box-shadow: none;
 
   .v-list,
   .v-table {
-    backdrop-filter: none;
     background-color: transparent;
     box-shadow: none;
   }
@@ -1874,8 +1790,7 @@ html .app-table-flush-top > .v-card > .v-table {
   padding: 0;
 }
 
-// 标准筛选栏采用无外框流式轨道，靠每颗胶囊与范围舱自带高对比微衬底在任意壁纸与平面下清晰可读；
-// 紧凑页签栏（--compact）与第三方插件动态表单（.extra-source-filters）保留整块阅读衬底。
+// 标准筛选栏采用无外框流式轨道；紧凑页签栏（--compact）保留整块阅读衬底。
 .app-filter-bar {
   margin-block-end: 0.5rem;
   margin-inline: 0.5rem;
@@ -1886,8 +1801,7 @@ html .app-table-flush-top > .v-card > .v-table {
   background: transparent;
 }
 
-.app-filter-bar--compact,
-.app-filter-bar.extra-source-filters {
+.app-filter-bar--compact {
   padding-block: 0.625rem;
   padding-inline: 0.875rem;
   border: 1px solid var(--mp-reading-border);
@@ -1904,302 +1818,7 @@ html .app-table-flush-top > .v-card > .v-table {
   padding-inline: 0.5rem;
 }
 
-.app-filter-bar__head {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-inline-size: 0;
-}
-
-.app-filter-bar__primary {
-  flex: 1 1 0%;
-  min-inline-size: 0;
-}
-
-.app-filter-toggle-pill {
-  display: none;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.25rem;
-  block-size: 2rem;
-  padding-inline: 0.75rem;
-  border: 1px solid var(--mp-filter-pill-border);
-  border-radius: 9999px;
-  background: var(--mp-filter-pill-bg);
-  box-shadow: var(--mp-filter-pill-shadow);
-  color: var(--mp-filter-pill-fg);
-  cursor: pointer;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  line-height: 1;
-  white-space: nowrap;
-  transition:
-    border-color 160ms var(--mp-motion-ease-standard),
-    background-color 160ms var(--mp-motion-ease-standard),
-    color 160ms var(--mp-motion-ease-standard);
-}
-
-.app-filter-toggle-pill.is-active {
-  border-color: var(--mp-primary-border);
-  color: var(--mp-primary-fg);
-  font-weight: 600;
-}
-
-.app-filter-toggle-pill:focus-visible {
-  outline: 2px solid var(--mp-ring);
-  outline-offset: 2px;
-}
-
-.app-filter-toggle-pill__count {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-inline-size: 1.125rem;
-  block-size: 1.125rem;
-  padding-inline: 0.25rem;
-  border-radius: 9999px;
-  background: rgb(var(--v-theme-primary));
-  color: rgb(var(--v-theme-on-primary));
-  font-size: 0.6875rem;
-  font-weight: 700;
-  line-height: 1;
-}
-
-.app-filter-collapsible {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition:
-    grid-template-rows 200ms var(--mp-motion-ease-standard),
-    opacity 160ms ease;
-}
-
-.app-filter-collapsible__inner {
-  min-inline-size: 0;
-  overflow: hidden;
-  padding-block-start: 0.375rem;
-}
-
-.app-filter-row {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  min-inline-size: 0;
-}
-
-.app-filter-row + .app-filter-row {
-  margin-block-start: 0.375rem;
-}
-
-.app-filter-label {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  block-size: 2.25rem;
-  min-inline-size: 2.5rem;
-  color: color-mix(in oklab, var(--mp-fg) 84%, transparent);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  opacity: 1;
-}
-
-// 浅色玻璃下分组标签采用无阴影 6px 轻量小标牌，既在深色/高反差壁纸上清晰可读，又与右侧 32px 可点圆胶囊拉开形状层级。
-html[data-theme='glass'][data-glass-color-scheme='light'] .app-filter-label {
-  justify-content: center;
-  block-size: 1.5rem;
-  margin-block-start: 0.375rem;
-  padding-inline: 0.4375rem;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.56);
-  box-shadow: none;
-  color: rgba(24, 24, 27, 0.78);
-  font-size: 0.75rem;
-  text-shadow: none;
-}
-
-html[data-theme='glass']:not([data-glass-color-scheme='light']) .app-filter-label {
-  color: rgba(242, 245, 250, 0.92);
-  text-shadow:
-    0 1px 3px rgba(6, 10, 19, 0.92),
-    0 0 10px rgba(6, 10, 19, 0.72);
-}
-
-.app-filter-chips {
-  flex: 1 1 0%;
-  min-inline-size: 0;
-}
-
-.app-filter-chips .v-slide-group__content {
-  gap: 0.4375rem;
-  padding-block: 0.125rem;
-}
-
-// 隐藏 VChipGroup 自动插入的左右占位箭头，保证桌面所有筛选行左边缘严格垂直对齐。
-.app-filter-chips :is(.v-slide-group__prev, .v-slide-group__next) {
-  display: none !important;
-}
-
-// 筛选胶囊采用高权重作用域覆盖，屏蔽 glass.scss 的镜面 sheen 与 34% 降透规则，不波及全站其他 Chip。
-html[data-theme] .app-filter-bar .app-filter-chips .v-chip {
-  margin: 0 !important;
-  block-size: 2rem;
-  padding-inline: 0.8125rem;
-  border: 1px solid var(--mp-filter-pill-border) !important;
-  border-radius: 9999px !important;
-  -webkit-backdrop-filter: none !important;
-  backdrop-filter: none !important;
-  background-color: var(--mp-filter-pill-bg) !important;
-  background-image: none !important;
-  box-shadow: var(--mp-filter-pill-shadow) !important;
-  color: var(--mp-filter-pill-fg) !important;
-  font-size: 0.8125rem;
-  font-weight: 500;
-  transition:
-    background-color 160ms var(--mp-motion-ease-standard),
-    border-color 160ms var(--mp-motion-ease-standard),
-    color 160ms var(--mp-motion-ease-standard),
-    box-shadow 160ms var(--mp-motion-ease-standard);
-}
-
-html[data-theme] .app-filter-bar .app-filter-chips .v-chip .v-chip__underlay {
-  opacity: 0 !important;
-}
-
-html[data-theme] .app-filter-bar .app-filter-chips .v-chip:focus-visible {
-  outline: 2px solid var(--mp-ring);
-  outline-offset: 2px;
-}
-
-// 选中筛选胶囊克制降饱和：平面与浅色玻璃用饱满柔染衬底配语义前景，深色玻璃用暗底叠半透主色配中性亮字，避免荧光色块抢海报主角。
-html[data-theme] .app-filter-bar .app-filter-chips .v-chip.v-chip--selected {
-  border-color: rgba(var(--v-theme-primary), 0.42) !important;
-  background-color: color-mix(in oklab, rgb(var(--v-theme-primary)) 16%, var(--mp-surface)) !important;
-  background-image: none !important;
-  box-shadow: 0 1px 3px rgba(var(--v-theme-primary), 0.14) !important;
-  color: var(--mp-primary-fg) !important;
-  font-weight: 600;
-}
-
-html[data-theme='glass'][data-glass-color-scheme='light'] .app-filter-bar .app-filter-chips .v-chip.v-chip--selected {
-  border-color: rgba(var(--v-theme-primary), 0.56) !important;
-  background-color: color-mix(in oklab, rgb(var(--v-theme-primary)) 26%, rgba(255, 255, 255, 0.92)) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.76),
-    0 1px 4px rgba(var(--v-theme-primary), 0.18) !important;
-  color: var(--mp-primary-fg) !important;
-}
-
-html[data-theme='glass']:not([data-glass-color-scheme='light'])
-  .app-filter-bar
-  .app-filter-chips
-  .v-chip.v-chip--selected {
-  border-color: rgba(var(--v-theme-primary), 0.62) !important;
-  background-color: rgba(var(--glass-material-rgb), 0.6) !important;
-  background-image: linear-gradient(
-    180deg,
-    rgba(var(--v-theme-primary), 0.46),
-    rgba(var(--v-theme-primary), 0.34)
-  ) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.16),
-    0 1px 4px rgba(0, 0, 0, 0.24) !important;
-  color: rgb(var(--v-theme-on-surface)) !important;
-}
-
-html[data-theme] .app-filter-bar .app-filter-chips .v-chip.v-chip--selected .v-chip__overlay {
-  opacity: 0 !important;
-}
-
-// 评分滑块与最少评价人数整合为紧凑 32px 自衬底胶囊舱，避免桌面横跨全宽长轨与无标签空框。
-.app-filter-range-capsule {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.625rem;
-  block-size: 2rem;
-  margin-block: 0.125rem;
-  inline-size: min(100%, 26rem);
-  padding-inline: 0.75rem;
-  border: 1px solid var(--mp-filter-pill-border);
-  border-radius: 9999px;
-  background: var(--mp-filter-pill-bg);
-  box-shadow: var(--mp-filter-pill-shadow);
-  color: var(--mp-filter-pill-fg);
-}
-
-.app-filter-range-capsule--compact {
-  inline-size: min(100%, 19rem);
-}
-
-.app-filter-range-readout {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.25rem;
-  min-inline-size: 3.25rem;
-  color: var(--mp-muted-fg);
-  font-size: 0.75rem;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.app-filter-range-readout.is-active {
-  color: var(--mp-primary-fg);
-}
-
-.app-filter-range-readout__star {
-  color: var(--mp-warning-fg);
-}
-
-.app-filter-slider {
-  flex: 1 1 0%;
-  min-inline-size: 5rem;
-}
-
-.app-filter-vote-count {
-  display: inline-flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 0.25rem;
-  padding-inline-start: 0.625rem;
-  border-inline-start: 1px solid var(--mp-filter-pill-border);
-}
-
-.app-filter-vote-prefix {
-  color: var(--mp-muted-fg);
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.app-filter-vote-input {
-  inline-size: 2.75rem;
-  flex: 0 0 auto;
-}
-
-.app-filter-vote-input .v-field {
-  min-block-size: 1.5rem !important;
-  padding: 0 !important;
-  border: 0 !important;
-  background: transparent !important;
-  box-shadow: none !important;
-}
-
-.app-filter-vote-input .v-field__input {
-  min-block-size: 1.5rem !important;
-  padding: 0 !important;
-  color: var(--mp-fg) !important;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  text-align: center;
-}
-
-// 仅当用户在主题定制器显式切换硬朗圆角档时同步收为 8px。
-html[data-theme-radius='none'] .app-filter-bar .app-filter-chips .v-chip,
-html[data-theme-radius='none'] .app-filter-range-capsule,
-html[data-theme-radius='none'] .app-filter-toggle-pill {
-  border-radius: 8px !important;
-}
-
-// 直接放置于壁纸画布上的紧凑读数与状态胶囊（零 backdrop-filter 开销），保证高反差壁纸下依然清晰可读。
+// 直接放置于页面画布上的紧凑读数与状态胶囊，自带实色衬底保证清晰可读。
 .mp-canvas-pill {
   display: inline-flex;
   align-items: center;
@@ -2216,39 +1835,6 @@ html[data-theme-radius='none'] .app-filter-toggle-pill {
   white-space: nowrap;
 }
 
-html[data-theme='glass'][data-glass-color-scheme='light'] .mp-canvas-pill {
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 1px 2px rgba(15, 23, 42, 0.05);
-}
-
-// 桌面宽屏自动换行呈现全部筛选项，零箭头遮挡；窄屏保持贴边横滑与右缘柔和渐隐。
-@media (width >= 960px) {
-  .app-filter-chips .v-slide-group__container {
-    overflow: visible;
-  }
-
-  .app-filter-chips .v-slide-group__content {
-    flex: 1 1 auto !important;
-    flex-wrap: wrap !important;
-    inline-size: 100%;
-    max-inline-size: 100%;
-    row-gap: 0.4375rem;
-    white-space: normal;
-  }
-}
-
-@media (width < 960px) {
-  .app-filter-chips {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 1.5rem), transparent);
-  }
-
-  .app-filter-chips .v-slide-group__content {
-    padding-inline-end: 1.5rem;
-  }
-}
-
 @media (width <= 600px) {
   .app-filter-bar {
     margin-block-end: 0.375rem;
@@ -2258,57 +1844,13 @@ html[data-theme='glass'][data-glass-color-scheme='light'] .mp-canvas-pill {
     padding-block: 0.2rem;
     padding-inline: 0.375rem;
   }
-
-  .app-filter-toggle-pill {
-    display: inline-flex;
-  }
-
-  .app-filter-collapsible:not(.is-expanded) {
-    grid-template-rows: 0fr;
-    opacity: 0;
-    pointer-events: none;
-  }
-
-  .app-filter-collapsible:not(.is-expanded) .app-filter-collapsible__inner {
-    padding-block-start: 0;
-  }
-
-  .app-filter-row {
-    gap: 0.5rem;
-  }
-
-  .app-filter-label {
-    min-inline-size: 2.25rem;
-  }
-
-  .app-filter-range-capsule,
-  .app-filter-range-capsule--compact {
-    inline-size: 100%;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-filter-collapsible {
-    transition: none;
-  }
-}
-
-@media (prefers-reduced-transparency: reduce) {
-  html[data-theme='glass'],
-  html[data-theme='glass'][data-glass-color-scheme='light'] {
-    --mp-filter-pill-bg: rgb(var(--mp-surface-rgb));
-  }
-
-  html[data-theme='glass'][data-glass-color-scheme='light'] .app-filter-label {
-    background: rgb(var(--mp-surface-rgb));
-  }
 }
 
 .v-menu .v-overlay__content {
   box-shadow: none;
 }
 
-// 种子促销条与资源属性标签共用语义柔和胶囊，避免高饱和纯色块在深浅平面与玻璃卡面上割裂抢眼。
+// 种子促销条与资源属性标签共用语义柔和胶囊，避免高饱和纯色块在深浅卡面上割裂抢眼。
 .torrent-promo {
   border-inline-start: 1px solid var(--mp-border);
   border-block-end: 1px solid var(--mp-border);

@@ -47,7 +47,6 @@ const emit = defineEmits<{
 const mediaTypes: ReadonlyArray<{ icon: string; label: ClassificationMediaType }> = [
   { label: '电影', icon: 'mdi-movie-open-outline' },
   { label: '电视剧', icon: 'mdi-television-classic' },
-  { label: '音乐', icon: 'mdi-music-note-outline' },
 ]
 
 const { t } = useI18n()
@@ -180,7 +179,6 @@ function nextGeneratedCategoryId(mediaType: ClassificationMediaType): string {
   const prefix: Record<ClassificationMediaType, string> = {
     电影: 'movie',
     电视剧: 'tv',
-    音乐: 'music',
   }
   const usedIds = new Set(props.categories.map(category => category.id))
   let sequence = 1
@@ -397,8 +395,8 @@ function updateFallback(mediaType: ClassificationMediaType, categoryId: string |
         aria-labelledby="classification-category-form-title"
         :aria-describedby="validationMessage ? validationErrorId : undefined"
       >
-        <div class="classification-category-form-header" data-native-dialog-header>
-          <h3 id="classification-category-form-title" data-native-dialog-title>
+        <div class="classification-category-form-header">
+          <h3 id="classification-category-form-title">
             {{
               draft.originalId
                 ? t('setting.classification.category.editTitle')
@@ -406,13 +404,7 @@ function updateFallback(mediaType: ClassificationMediaType, categoryId: string |
             }}
           </h3>
           <div class="classification-category-form-actions">
-            <VBtn
-              data-native-dialog-close
-              icon
-              variant="text"
-              :aria-label="t('setting.classification.category.cancelEdit')"
-              @click="cancelEdit"
-            >
+            <VBtn icon variant="text" :aria-label="t('setting.classification.category.cancelEdit')" @click="cancelEdit">
               <VIcon icon="mdi-close" />
               <VTooltip activator="parent" location="top">
                 {{ t('setting.classification.category.cancelEdit') }}
@@ -636,8 +628,6 @@ function updateFallback(mediaType: ClassificationMediaType, categoryId: string |
 
 <style scoped>
 .classification-category-editor {
-  --glass-button-surface-hover: rgba(var(--v-theme-primary), 0.12);
-
   display: grid;
   gap: 20px;
   inline-size: 100%;
@@ -846,49 +836,6 @@ function updateFallback(mediaType: ClassificationMediaType, categoryId: string |
 
 .classification-fallback-grid {
   grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog .classification-category-form) {
-  border-color: var(--glass-border-raised) !important;
-  -webkit-backdrop-filter: var(--glass-overlay-backdrop-filter) !important;
-  backdrop-filter: var(--glass-overlay-backdrop-filter) !important;
-  background-color: var(--glass-overlay-surface) !important;
-  background-image: var(--glass-sheen) !important;
-  box-shadow: var(--glass-shadow-raised) !important;
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog .v-overlay__content) {
-  max-block-size: calc(100dvh - 24px);
-  padding: 0;
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog .classification-category-form .v-field),
-:global(html[data-theme='glass'] .classification-category-dialog .classification-category-form .v-selection-control) {
-  --v-field-border-opacity: 0.72;
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog .classification-category-form .v-field__overlay) {
-  background-color: var(--glass-control) !important;
-}
-
-:global(
-  html[data-theme='glass']
-    .classification-category-dialog
-    .classification-category-form
-    .v-field--focused
-    .v-field__overlay
-) {
-  background-color: var(--glass-control-prominent) !important;
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog-content .v-card-actions) {
-  border-block-start: 1px solid var(--glass-border);
-}
-
-:global(html[data-theme='glass'] .classification-category-dialog > .v-overlay__scrim) {
-  -webkit-backdrop-filter: blur(8px);
-  backdrop-filter: blur(8px);
-  background: rgba(3, 7, 18, 72%);
 }
 
 .sr-only {

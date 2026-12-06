@@ -29,20 +29,9 @@ import ProgressDialog from './ProgressDialog.vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
 import { useGlobalSettingsStore } from '@/stores'
-import { isMusicMediaSource, isValidMediaSourceId } from '@/utils/mediaId'
+import { isValidMediaSourceId } from '@/utils/mediaId'
 import { useMediaSources } from '@/composables/useMediaSources'
 import { findStorage, resolveStorageReference, storageReference } from '@/utils/storage'
-import MusicTransferPreview from './music-transfer/Preview.vue'
-import MusicTransferCorrectionDialog from './music-transfer/CorrectionDialog.vue'
-import {
-  MusicTransferScopeChangedError,
-  useMusicTransferCorrection,
-  type MusicAlbumSelection,
-  type MusicPreviewGroup,
-} from './music-transfer/state'
-
-// 主整理弹窗继续接收调用方的 v-model，纠正弹窗不共享可见状态。
-defineOptions({ inheritAttrs: false })
 
 // 国际化
 const { t, te } = useI18n()
@@ -69,50 +58,6 @@ const mediaSourceItems = computed<{ title: string; value: MediaDataSource | null
   { title: t('dialog.reorganize.auto'), value: null },
   ...availableMediaSourceItems.value,
 ])
-
-const musicReleaseRegionItems = computed(() => [
-  { title: t('dialog.reorganize.musicRegionChina'), value: 'CN' },
-  { title: t('dialog.reorganize.musicRegionTaiwan'), value: 'TW' },
-  { title: t('dialog.reorganize.musicRegionHongKong'), value: 'HK' },
-  { title: t('dialog.reorganize.musicRegionWorldwide'), value: 'XW' },
-  { title: t('dialog.reorganize.musicRegionJapan'), value: 'JP' },
-  { title: t('dialog.reorganize.musicRegionUnitedStates'), value: 'US' },
-  { title: t('dialog.reorganize.musicRegionUnitedKingdom'), value: 'GB' },
-  { title: t('dialog.reorganize.musicRegionSouthKorea'), value: 'KR' },
-])
-
-const musicReleaseScriptItems = computed(() => [
-  { title: t('dialog.reorganize.musicScriptSimplified'), value: 'Hans' },
-  { title: t('dialog.reorganize.musicScriptTraditional'), value: 'Hant' },
-  { title: t('dialog.reorganize.musicScriptLatin'), value: 'Latn' },
-  { title: t('dialog.reorganize.musicScriptJapanese'), value: 'Jpan' },
-  { title: t('dialog.reorganize.musicScriptKorean'), value: 'Kore' },
-])
-
-/** 将后台音乐偏好解析为最多三个选项，空配置使用默认顺序。 */
-function parsePreferenceSetting(value: unknown, fallback: string[]) {
-  const parsed = String(value ?? '')
-    .split(',')
-    .map(item => item.trim())
-    .filter(Boolean)
-  return (parsed.length ? parsed : fallback).slice(0, 3)
-}
-
-const customMusicReleasePreference = ref(false)
-
-/** 将后台地区与文字偏好带入本次手动整理。 */
-function applyDefaultMusicReleasePreference() {
-  transferForm.music_release_regions = parsePreferenceSetting(globalSettings.MUSIC_RELEASE_REGION_PRIORITY, [
-    'CN',
-    'TW',
-    'HK',
-  ])
-  transferForm.music_release_scripts = parsePreferenceSetting(globalSettings.MUSIC_RELEASE_SCRIPT_PRIORITY, [
-    'Hans',
-    'Hant',
-    'Latn',
-  ])
-}
 
 /** 获取后台设置中的默认识别数据源，未知值兼容回退到 TheMovieDb。 */
 function getDefaultMediaSource(): MediaDataSource {
@@ -212,32 +157,7 @@ const previewLoaded = ref(false)
 
 // 预览数据
 const previewData = ref<ManualTransferPreviewData>()
-const musicCorrection = useMusicTransferCorrection(previewData)
-const musicPreviewInvalidated = ref(false)
-const musicCorrectionGroup = ref<MusicPreviewGroup>()
-const hasMusicPreview = computed(() => previewData.value?.items.some(item => item.music) ?? false)
-const musicTransferBlocked = computed(() =>
-  Boolean(
-    musicPreviewInvalidated.value ||
-    musicCorrection.busy.value ||
-    musicCorrectionGroup.value ||
-    previewLoading.value ||
-    getMusicBrainzReleaseIdError(transferForm.musicbrainz_release_id) ||
-    (musicCorrection.hasCorrections.value &&
-      (!musicCorrection.scopeComplete.value || previewHasFailures(previewData.value))),
-  ),
-)
 let previewGeneration = 0
-
-/** 艺术家合集拆分后的独立整理实体，保留目录分组说明。 */
-interface ArtistCollectionEntry {
-  item: FileItem
-  group: string
-  musicType: 'album' | 'recording'
-}
-
-// 艺术家合集只在前端负责拆分，后端仍接收稳定的 album / recording 实体。
-const artistCollectionEntries = ref<ArtistCollectionEntry[]>()
 
 // 手动整理历史查询状态
 const manualHistoryLoading = ref(false)
@@ -301,9 +221,6 @@ function resolveTransferMediaType(type?: string) {
   const tvTypes = ['电视剧', 'tv', 'series']
   if (tvTypes.includes(normalizedType)) return '电视剧'
 
-  const musicTypes = ['音乐', 'music']
-  if (musicTypes.includes(normalizedType)) return '音乐'
-
   return undefined
 }
 
@@ -362,109 +279,6 @@ const normalizedItems = computed(() =>
     })),
   ),
 )
-
-// 整理目录代表一个集合实体；音频文件仍按单曲处理，避免目录入口误入 Recording 搜索。
-const defaultMusicEntity = computed<'album' | 'recording'>(() =>
-  normalizedItems.value.length > 0 && normalizedItems.value.every(item => item.type === 'dir') ? 'album' : 'recording',
-)
-
-const isArtistCollectionMode = computed(
-  () => transferForm.type_name === '音乐' && transferForm.music_type === 'artist_collection',
-)
-
-const audioExtensions = new Set([
-  'aac',
-  'aiff',
-  'alac',
-  'ape',
-  'dff',
-  'dsf',
-  'flac',
-  'm4a',
-  'mp3',
-  'ogg',
-  'opus',
-  'wav',
-  'wma',
-])
-
-/** 按扩展名判断可作为单曲整理的文件。 */
-function isAudioFile(item: FileItem) {
-  if (item.type !== 'file') return false
-  const extension = (item.extension || item.name?.split('.').pop() || '').toLowerCase().replace(/^\./, '')
-  return audioExtensions.has(extension)
-}
-
-/** 识别艺术家合集下的单曲目录。 */
-function isSinglesDirectory(item: FileItem) {
-  const name = (item.name || getFileName(item.path)).trim().toLowerCase()
-  return /^(单曲|單曲|singles?|single[\s_-]*tracks?)$/.test(name)
-}
-
-const collectionScanController = new AbortController()
-
-/** 逐页扫描目录，保留完整整理输入且限制每次响应大小。 */
-async function listDirectoryItems(item: FileItem) {
-  const result: FileItem[] = []
-  for (let page = 1; ; page++) {
-    collectionScanController.signal.throwIfAborted()
-    const batch = await api.post<FileItem[]>('storage/list?sort=name', item, {
-      feedback: 'silent',
-      params: { page, count: 200 },
-      signal: collectionScanController.signal,
-    })
-    result.push(...batch)
-    if (batch.length < 200) return result
-  }
-}
-
-/** 顺序遍历单曲子目录，避免递归展开时产生无上限的并发请求。 */
-async function listSingleFiles(directory: FileItem, depth = 0): Promise<FileItem[]> {
-  if (depth > 4) return []
-  const children = await listDirectoryItems(directory)
-  const directFiles = children.filter(isAudioFile)
-  for (const child of children.filter(item => item.type === 'dir')) {
-    directFiles.push(...(await listSingleFiles(child, depth + 1)))
-  }
-  return directFiles
-}
-
-/** 将艺术家合集根目录拆为专辑目录和独立单曲，避免整棵目录被逐文件识别。 */
-async function loadArtistCollectionEntries() {
-  if (artistCollectionEntries.value) return artistCollectionEntries.value
-  const root = normalizedItems.value.length === 1 ? normalizedItems.value[0] : undefined
-  if (!root || root.type !== 'dir') throw new Error(t('dialog.reorganize.artistCollectionRequiresDirectory'))
-
-  const children = await listDirectoryItems(root)
-  const entries: ArtistCollectionEntry[] = []
-  for (const child of children) {
-    if (child.type === 'dir' && isSinglesDirectory(child)) {
-      const singles = await listSingleFiles(child)
-      entries.push(
-        ...singles.map(item => ({
-          item,
-          group: child.name || t('dialog.reorganize.artistCollectionSingles'),
-          musicType: 'recording' as const,
-        })),
-      )
-    } else if (child.type === 'dir') {
-      entries.push({ item: child, group: child.name || getFileName(child.path), musicType: 'album' })
-    } else if (isAudioFile(child)) {
-      entries.push({ item: child, group: t('dialog.reorganize.artistCollectionSingles'), musicType: 'recording' })
-    }
-  }
-  if (!entries.length) throw new Error(t('dialog.reorganize.artistCollectionEmpty'))
-  artistCollectionEntries.value = entries
-  return entries
-}
-
-// 使用当前目录或文件名预填媒体搜索，保留艺术家和年份线索以区分同名专辑。
-const mediaSearchHint = computed(() => {
-  if (normalizedItems.value.length !== 1) return ''
-  const path = normalizedItems.value[0]?.path || ''
-  const name = path.split(/[\\/]/).filter(Boolean).at(-1) || ''
-  return normalizedItems.value[0]?.type === 'dir' ? name : name.replace(/\.[^.]+$/, '')
-})
 
 // 分页
 const previewPage = ref(1)
@@ -617,13 +431,6 @@ const transferForm = reactive<TransferForm>({
   type_name: '',
   media_source: null,
   media_id: null,
-  music_type: null,
-  musicbrainz_release_id: null,
-  music_release_regions: null,
-  music_release_scripts: null,
-  music_cue_enable: globalSettings.MUSIC_CUE_ENABLE !== false,
-  music_track_match: 'strict',
-  music_target_path: null,
   transfer_type: null,
   min_filesize: 0,
   scrape: initialTargetPath ? false : null,
@@ -692,11 +499,8 @@ const matchedTargetStorageLabel = computed(() => {
   return findStorage(storages.value, storage)?.name || storage
 })
 
-// 当前手动识别与刮削数据源；自动模式按媒体类型解析实际来源。
-const mediaSource = computed(() => {
-  if (transferForm.media_source) return transferForm.media_source
-  return transferForm.type_name === '音乐' ? 'musicbrainz' : getDefaultMediaSource()
-})
+// 当前手动识别与刮削数据源；自动模式使用后台设置的默认识别数据源。
+const mediaSource = computed(() => transferForm.media_source || getDefaultMediaSource())
 
 // 当前数据源对应的原生ID标签。
 const mediaIdLabel = computed(() => {
@@ -705,26 +509,16 @@ const mediaIdLabel = computed(() => {
     douban: t('dialog.reorganize.doubanId'),
     bangumi: t('dialog.reorganize.bangumiId'),
     anilist: t('dialog.reorganize.anilistId'),
-    musicbrainz: 'MusicBrainz ID',
-    theaudiodb: 'TheAudioDB ID',
-    doubanmusic: t('dialog.reorganize.doubanId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
 
-const canSelectMusicBrainzRelease = computed(
-  () => transferForm.type_name === '音乐' && transferForm.music_type === 'album' && mediaSource.value === 'musicbrainz',
-)
-
 // 处理媒体搜索结果选择，同步搜索结果中已识别的媒体类型。
-function handleMediaSelected(item: Pick<MediaInfo, 'type' | 'music_type'>) {
+function handleMediaSelected(item: Pick<MediaInfo, 'type'>) {
   const typeName = resolveTransferMediaType(item.type)
   if (!typeName) return
 
   transferForm.type_name = typeName
-  if (item.music_type === 'recording' || item.music_type === 'album') {
-    transferForm.music_type = item.music_type
-  }
 }
 
 // 所有媒体库目录
@@ -918,77 +712,13 @@ watch(
   { flush: 'sync' },
 )
 
-// 切换媒体类型时，若当前数据源与新类型不兼容则回退到自动，
-// 避免音乐源在影视整理中残留；音乐类型未显式选择来源时由 mediaSource 兜底为 MusicBrainz。
-watch(
-  () => transferForm.type_name,
-  typeName => {
-    const isMusicType = typeName === '音乐'
-    const sourceIsMusic = isMusicMediaSource(transferForm.media_source ?? undefined)
-    if (isMusicType !== sourceIsMusic) {
-      transferForm.media_source = null
-    }
-    transferForm.music_type = isMusicType ? (transferForm.music_type ?? defaultMusicEntity.value) : null
-    if (!isMusicType) {
-      transferForm.musicbrainz_release_id = null
-      customMusicReleasePreference.value = false
-      transferForm.music_release_regions = null
-      transferForm.music_release_scripts = null
-      transferForm.music_track_match = 'strict'
-      transferForm.music_target_path = null
-    }
-  },
-)
-
-watch(
-  () => transferForm.music_type,
-  musicType => {
-    artistCollectionEntries.value = undefined
-    if (musicType !== 'album') transferForm.musicbrainz_release_id = null
-    if (musicType !== 'album') transferForm.music_track_match = 'strict'
-    if (musicType === 'artist_collection') {
-      transferForm.media_id = null
-      mediaSelectorDialog.value = false
-    }
-    resetPreviewState()
-  },
-)
-
-watch(
-  () => transferForm.media_id,
-  (mediaId, previousMediaId) => {
-    if (mediaId !== previousMediaId) transferForm.musicbrainz_release_id = null
-  },
-)
-
-watch(customMusicReleasePreference, enabled => {
-  if (enabled) {
-    applyDefaultMusicReleasePreference()
-    return
-  }
-  transferForm.music_release_regions = null
-  transferForm.music_release_scripts = null
-})
-
-// 切换 CUE 策略后收起旧预览，下一次展开会按新策略重新识别。
-watch(
-  () => transferForm.music_cue_enable,
-  () => {
-    previewVisible.value = false
-  },
-)
-
 // 切换数据源时清空上一来源的原生ID，避免把同一数字误传给新来源。
 watch(
   () => transferForm.media_source,
   (source, previousSource) => {
     if (source !== previousSource) {
       transferForm.media_id = null
-      transferForm.musicbrainz_release_id = null
       mediaSelectorDialog.value = false
-    }
-    if (isMusicMediaSource(source ?? undefined) && transferForm.type_name !== '音乐') {
-      transferForm.type_name = '音乐'
     }
   },
 )
@@ -996,30 +726,6 @@ watch(
 /** 按当前来源校验手动整理使用的原生媒体 ID。 */
 function validateMediaId(value?: string | number | null) {
   return isValidMediaSourceId(value, mediaSource.value) || t('dialog.reorganize.mediaIdInvalid')
-}
-
-/** 校验直接指定的 MusicBrainz 发行 ID，保留 media_id 作为发行组身份。 */
-function getMusicBrainzReleaseIdError(value?: string | number | null) {
-  const releaseId = normalizeOptionalText(value == null ? undefined : String(value))
-  if (!releaseId) return undefined
-  if (!/^[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$/.test(releaseId)) {
-    return t('dialog.reorganize.musicReleaseIdInvalid')
-  }
-  if (!normalizeOptionalText(transferForm.media_id)) return t('dialog.reorganize.musicReleaseIdNeedsGroup')
-  return undefined
-}
-
-/** 表单与请求边界共用发行 ID 校验，避免无效 UUID 进入后端整理流程。 */
-function validateMusicBrainzReleaseId(value?: string | number | null) {
-  return getMusicBrainzReleaseIdError(value) || true
-}
-
-/** 拦截缺少所属专辑组或格式无效的发行 ID，提示修正后再请求。 */
-function validateMusicBrainzReleaseSelection() {
-  const error = getMusicBrainzReleaseIdError(transferForm.musicbrainz_release_id)
-  if (!error) return true
-  $toast.error(error)
-  return false
 }
 
 watch(
@@ -1080,29 +786,6 @@ const pagedPreviewRows = computed(() => {
       sameName: sourceName === targetName,
     }
   })
-})
-
-const artistCollectionPreviewGroups = computed(() => {
-  const groups = new Map<
-    string,
-    {
-      name: string
-      entity: 'album' | 'recording'
-      items: Array<ManualTransferPreviewItem & { sourceName: string; targetName: string }>
-    }
-  >()
-  filteredPreviewItems.value.forEach(item => {
-    const name = item.collection_group || t('dialog.reorganize.artistCollectionSingles')
-    const entity = item.collection_entity || 'album'
-    const group = groups.get(name) || { name, entity, items: [] }
-    group.items.push({
-      ...item,
-      sourceName: getFileName(item.source),
-      targetName: getFileName(item.target),
-    })
-    groups.set(name, group)
-  })
-  return [...groups.values()]
 })
 
 // 预览统计
@@ -1201,13 +884,6 @@ function getPreviewSeasonNumber(item: ManualTransferPreviewItem) {
 
 // 顶部媒体信息
 const previewMediaInfo = computed(() => {
-  if (isArtistCollectionMode.value) {
-    const root = normalizedItems.value[0]
-    return {
-      title: root?.name || getFileName(root?.path) || '-',
-      type: t('dialog.reorganize.artistCollection'),
-    }
-  }
   const titles = getUniqueValues(filteredPreviewItems.value.map(item => item.title))
   const types = getUniqueValues(filteredPreviewItems.value.map(item => item.type))
 
@@ -1466,7 +1142,7 @@ watch(
 
 // 判断文件集合是否可以按批量文件请求提交。
 // 整理历史中的旧 FileItem 可能没有 type，但仍会保留文件扩展名或完整路径；
-// 这类记录必须继续作为一个批次提交，否则专辑会被拆成逐曲请求而丢失专辑上下文。
+// 这类记录必须继续作为一个批次提交，否则会被拆成逐文件请求而丢失同批媒体上下文。
 function isFileLikeItem(item: FileItem) {
   if (item.type === 'file') return true
   if (item.type === 'dir') return false
@@ -1488,14 +1164,13 @@ function getBatchItemsLabel(items: FileItem[]) {
   return t('dialog.reorganize.multipleItemsTitle', { count: items.length })
 }
 
-/** 预览、立即整理和队列共用参数，固定本次 CUE 策略及成功记录处理范围。 */
+/** 预览、立即整理和队列共用参数，固定本次成功记录处理范围。 */
 function createTransferPayload(options: {
   item?: FileItem
   items?: FileItem[]
   logid?: number
   logids?: number[]
   preview?: boolean
-  musicType?: 'album' | 'recording'
 }) {
   const sourceItem = options.item ?? (options.items?.length ? options.items[0] : ({} as FileItem))
   const normalizedMediaId = normalizeOptionalText(transferForm.media_id)
@@ -1511,21 +1186,7 @@ function createTransferPayload(options: {
     media_source: undefined,
     media_id: undefined,
     episode_group: normalizeEpisodeGroup(transferForm.episode_group),
-    music_type:
-      options.musicType ?? (transferForm.music_type === 'artist_collection' ? 'album' : transferForm.music_type),
   }
-  if (transferForm.type_name === '音乐') {
-    payload.music_target_path = normalizeOptionalText(transferForm.music_target_path)
-  } else {
-    delete payload.music_target_path
-    delete payload.music_track_match
-  }
-
-  const selectedMusicBrainzReleaseId = canSelectMusicBrainzRelease.value
-    ? normalizeOptionalText(transferForm.musicbrainz_release_id)?.toLowerCase()
-    : undefined
-  if (selectedMusicBrainzReleaseId) payload.musicbrainz_release_id = selectedMusicBrainzReleaseId
-  else delete payload.musicbrainz_release_id
 
   if (normalizedMediaId) {
     payload.media_source = mediaSource.value
@@ -1541,27 +1202,12 @@ function createTransferPayload(options: {
   }
   if (options.logids?.length) {
     payload.logids = options.logids
-    // 历史集合请求以 logids 为准，必须保留完整专辑上下文。
+    // 历史集合请求以 logids 为准，必须保留完整媒体上下文。
     delete payload.fileitem
     delete payload.logid
   }
   if (options.preview) payload.preview = true
   return payload
-}
-
-/** 给合集预览的每一项补充分组和实体类型，不修改原始响应。 */
-function annotateCollectionPreview(
-  data: ManualTransferPreviewData,
-  entry: ArtistCollectionEntry,
-): ManualTransferPreviewData {
-  return {
-    ...data,
-    items: (data.items ?? []).map(item => ({
-      ...item,
-      collection_group: entry.group,
-      collection_entity: entry.musicType,
-    })),
-  }
 }
 
 // 请求整理接口
@@ -1689,8 +1335,6 @@ function getDefaultPreviewData(): ManualTransferPreviewData {
 // 重置预览数据和分页状态。
 function resetPreviewState() {
   previewGeneration += 1
-  musicCorrection.reset()
-  musicCorrectionGroup.value = undefined
   previewLoading.value = false
   previewData.value = undefined
   previewLoaded.value = false
@@ -1766,7 +1410,6 @@ function mergePreviewData(target: ManualTransferPreviewData, incoming?: ManualTr
 async function previewTransfer() {
   if (!validateTargetStorageSelection()) return
   if (!props.logids?.length && !normalizedItems.value.length) return
-  if (!validateMusicBrainzReleaseSelection()) return
 
   resetPreviewState()
   const generation = previewGeneration
@@ -1775,43 +1418,6 @@ async function previewTransfer() {
   const mergedPreviewData = getDefaultPreviewData()
 
   try {
-    if (isArtistCollectionMode.value) {
-      const entries = await loadArtistCollectionEntries()
-      for (const [index, entry] of entries.entries()) {
-        progressText.value = t('dialog.reorganize.artistCollectionProgress', {
-          current: index + 1,
-          total: entries.length,
-          name: entry.group,
-        })
-        try {
-          const result = await requestManualTransfer<ManualTransferPreviewData>(
-            createTransferPayload({ item: entry.item, preview: true, musicType: entry.musicType }),
-          )
-          mergePreviewData(mergedPreviewData, annotateCollectionPreview(result, entry))
-        } catch (err: unknown) {
-          const errorMessage = getManualTransferErrorMessage(err, t('dialog.reorganize.previewRequestFailed'))
-          mergePreviewData(
-            mergedPreviewData,
-            annotateCollectionPreview(
-              createFailedPreviewData({
-                source: entry.item.path || entry.item.name,
-                type: entry.item.type,
-                title: entry.group,
-                message: errorMessage,
-              }),
-              entry,
-            ),
-          )
-        }
-      }
-      if (generation !== previewGeneration) return
-      previewData.value = mergedPreviewData
-      musicPreviewInvalidated.value = false
-      previewLoaded.value = true
-      if (previewHasFailures(mergedPreviewData)) $toast.warning(getPreviewResultSummaryMessage(mergedPreviewData))
-      return
-    }
-
     const tasks: Promise<void>[] = []
 
     if (normalizedItems.value.length) {
@@ -1886,7 +1492,6 @@ async function previewTransfer() {
     if (generation !== previewGeneration) return
 
     previewData.value = mergedPreviewData
-    musicPreviewInvalidated.value = false
     previewLoaded.value = true
 
     if (previewHasFailures(mergedPreviewData)) {
@@ -1902,57 +1507,12 @@ async function previewTransfer() {
   }
 }
 
-/** 全局选项变化后要求重新预览，不能继续使用旧范围或旧发行。 */
+/** 全局选项变化后要求重新预览，不能继续使用旧范围。 */
 watch(
   () => JSON.stringify([transferForm, mediaSource.value, props.items, props.logids, skipSuccessfulRecords.value]),
-  () => {
-    if (musicCorrection.hasCorrections.value || musicCorrection.busy.value) musicPreviewInvalidated.value = true
-    resetPreviewState()
-  },
+  () => resetPreviewState(),
   { flush: 'sync' },
 )
-
-/** 仅用本组已经预览的实际源文件核验用户选择，不展开父目录。 */
-async function correctMusicAlbum(selection: MusicAlbumSelection) {
-  const group = musicCorrectionGroup.value
-  if (!group) return
-  try {
-    const accepted = await musicCorrection.correct(group, selection, (items, selected) =>
-      requestManualTransfer<ManualTransferPreviewData>({
-        ...createTransferPayload({ items, preview: true, musicType: 'album' }),
-        ...selected,
-        type_name: '音乐',
-        from_history: false,
-      }),
-    )
-    if (accepted) musicCorrectionGroup.value = undefined
-  } catch (error) {
-    const correctionMessage = error instanceof MusicTransferScopeChangedError ? error.businessMessage : undefined
-    $toast.error(
-      getApiBusinessErrorMessage(error) || correctionMessage || t('dialog.reorganize.musicPreview.correctionFailed'),
-    )
-  }
-}
-
-/** 纠正过的预览按冻结范围逐组提交，保留正常执行回执及后台队列语义。 */
-async function transferCorrectedMusic(background: boolean) {
-  const payloads = musicCorrection.executionPayloads(items => createTransferPayload({ items }))
-  if (!payloads) return false
-  let succeeded = true
-  if (!background) startLoadingProgress('filetransfer')
-  for (const payload of payloads) {
-    try {
-      const result = await requestManualTransfer<ManualTransferSubmissionData>(payload, background)
-      collectSubmissionResults(result)
-    } catch (error) {
-      succeeded = false
-      collectSubmissionFailure(error)
-      $toast.error(getManualTransferErrorMessage(error, t('dialog.reorganize.transferRequestFailed')))
-    }
-  }
-  if (succeeded && !submissionResults.value.length) finishTransfer()
-  return true
-}
 
 // 切换预览面板，首次展开时拉取最新预览结果。
 async function togglePreview() {
@@ -1964,15 +1524,14 @@ async function togglePreview() {
   }
 
   previewVisible.value = true
-  if (musicCorrection.hasCorrections.value && previewLoaded.value) return
   await previewTransfer()
 }
 
 // 整理文件
-async function handleTransfer(item: FileItem, background: boolean = false, musicType?: 'album' | 'recording') {
+async function handleTransfer(item: FileItem, background: boolean = false) {
   try {
     const result = await requestManualTransfer<ManualTransferSubmissionData>(
-      createTransferPayload({ item, musicType }),
+      createTransferPayload({ item }),
       background,
     )
     collectSubmissionResults(result)
@@ -2074,11 +1633,9 @@ function finishTransfer() {
 // 整理文件
 async function transfer(background: boolean = false) {
   if (!validateTargetStorageSelection()) return
-  if (!validateMusicBrainzReleaseSelection()) return
   if (
     (!props.logids?.length && !normalizedItems.value.length) ||
     transferSubmitting.value ||
-    musicTransferBlocked.value ||
     hasAcceptedSubmission.value
   )
     return
@@ -2089,30 +1646,6 @@ async function transfer(background: boolean = false) {
   let allSucceeded = true
 
   try {
-    if (await transferCorrectedMusic(background)) return
-    if (isArtistCollectionMode.value) {
-      try {
-        const entries = await loadArtistCollectionEntries()
-        for (const [index, entry] of entries.entries()) {
-          if (!background)
-            startLoadingProgress(
-              entry.musicType === 'album' ? 'filetransfer' : CryptoJS.MD5(entry.item.path).toString(),
-            )
-          progressText.value = t('dialog.reorganize.artistCollectionProgress', {
-            current: index + 1,
-            total: entries.length,
-            name: entry.group,
-          })
-          allSucceeded = (await handleTransfer(entry.item, background, entry.musicType)) && allSucceeded
-        }
-        if (allSucceeded && !submissionResults.value.length) finishTransfer()
-      } catch (error: unknown) {
-        allSucceeded = false
-        $toast.error(getManualTransferErrorMessage(error, t('dialog.reorganize.artistCollectionScanFailed')))
-      }
-      return
-    }
-
     // 文件整理
     if (normalizedItems.value.length) {
       if (shouldUseBatchFileItems(normalizedItems.value)) {
@@ -2168,26 +1701,15 @@ onBeforeUnmount(() => {
 })
 
 onUnmounted(() => {
-  collectionScanController.abort()
   targetPathMatchRequestId += 1
   previewGeneration += 1
-  musicCorrection.reset()
   stopLoadingProgress()
   if (episodeGroupQueryTimer) clearTimeout(episodeGroupQueryTimer)
 })
 </script>
 
 <template>
-  <MusicTransferCorrectionDialog
-    v-if="musicCorrectionGroup"
-    :key="musicCorrectionGroup.id"
-    :group="musicCorrectionGroup"
-    :busy="musicCorrection.busy.value"
-    @close="musicCorrectionGroup = undefined"
-    @apply="correctMusicAlbum"
-  />
   <VDialog
-    v-bind="$attrs"
     :scrollable="!previewVisible || !display.mdAndUp.value"
     :max-width="dialogMaxWidth"
     :fullscreen="!display.mdAndUp.value"
@@ -2208,9 +1730,6 @@ onUnmounted(() => {
           <div class="reorganize-form-pane">
             <div class="reorganize-form-pane__content pa-6">
               <VForm @submit.prevent="() => {}">
-                <VAlert v-if="musicPreviewInvalidated" type="warning" variant="tonal" density="compact" class="mb-4">
-                  {{ t('dialog.reorganize.musicPreview.invalidated') }}
-                </VAlert>
                 <VAlert
                   v-if="manualHistoryCount > 0"
                   :type="skipSuccessfulRecords ? 'info' : 'warning'"
@@ -2332,7 +1851,6 @@ onUnmounted(() => {
                         { title: t('dialog.reorganize.auto'), value: '' },
                         { title: t('dialog.reorganize.movie'), value: '电影' },
                         { title: t('dialog.reorganize.tv'), value: '电视剧' },
-                        { title: t('mediaType.music'), value: '音乐' },
                       ]"
                       :hint="t('dialog.reorganize.mediaTypeHint')"
                       persistent-hint
@@ -2349,24 +1867,7 @@ onUnmounted(() => {
                       prepend-inner-icon="mdi-database-search"
                     />
                   </VCol>
-                  <VCol v-if="transferForm.type_name === '音乐'" cols="12" md="6">
-                    <VSelect
-                      v-model="transferForm.music_type"
-                      :label="t('dialog.reorganize.musicEntity')"
-                      :items="[
-                        { title: t('music.entityRecording'), value: 'recording' },
-                        { title: t('music.entityAlbum'), value: 'album' },
-                        { title: t('dialog.reorganize.artistCollection'), value: 'artist_collection' },
-                      ]"
-                      :hint="t('dialog.reorganize.musicEntityHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-music-box-multiple"
-                    />
-                  </VCol>
-                  <VCol
-                    v-if="transferForm.type_name !== '' && !isArtistCollectionMode"
-                    :cols="transferForm.type_name === '音乐' ? 6 : 12"
-                  >
+                  <VCol v-if="transferForm.type_name !== ''" cols="12">
                     <VTextField
                       v-model="transferForm.media_id"
                       :label="mediaIdLabel"
@@ -2377,119 +1878,6 @@ onUnmounted(() => {
                       persistent-hint
                       prepend-inner-icon="mdi-identifier"
                       @click:append-inner="mediaSelectorDialog = true"
-                    />
-                  </VCol>
-                  <VCol v-if="canSelectMusicBrainzRelease" cols="12">
-                    <VTextField
-                      v-model="transferForm.musicbrainz_release_id"
-                      :label="t('dialog.reorganize.musicReleaseId')"
-                      :hint="t('dialog.reorganize.musicReleaseIdHint')"
-                      :error-messages="getMusicBrainzReleaseIdError(transferForm.musicbrainz_release_id)"
-                      :rules="[validateMusicBrainzReleaseId]"
-                      autocomplete="off"
-                      clearable
-                      persistent-hint
-                      prepend-inner-icon="mdi-album"
-                    />
-                  </VCol>
-                </VRow>
-                <VAlert
-                  v-if="isArtistCollectionMode"
-                  type="info"
-                  variant="tonal"
-                  density="compact"
-                  icon="mdi-account-music"
-                  class="mb-4"
-                >
-                  {{ t('dialog.reorganize.artistCollectionHint') }}
-                </VAlert>
-                <!-- 自动类型尚未确定媒体分类，不展示音乐专属设置。 -->
-                <VRow v-if="transferForm.type_name === '音乐'">
-                  <VCol cols="12">
-                    <VSwitch
-                      v-model="transferForm.music_cue_enable"
-                      :label="t('dialog.reorganize.musicCueEnable')"
-                      :hint="t('dialog.reorganize.musicCueEnableHint')"
-                      persistent-hint
-                      :disabled="transferSubmitting || hasAcceptedSubmission"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow v-if="transferForm.type_name === '音乐'">
-                  <VCol v-if="transferForm.music_type === 'album'" cols="12">
-                    <VSelect
-                      v-model="transferForm.music_track_match"
-                      :label="t('dialog.reorganize.musicTrackMatch')"
-                      :items="[
-                        { title: t('dialog.reorganize.musicTrackMatchStrict'), value: 'strict' },
-                        { title: t('dialog.reorganize.musicTrackMatchIgnoreDuration'), value: 'ignore_duration' },
-                        { title: t('dialog.reorganize.musicTrackMatchSequential'), value: 'sequential' },
-                      ]"
-                      :hint="t('dialog.reorganize.musicTrackMatchHint')"
-                      persistent-hint
-                      prepend-inner-icon="mdi-playlist-check"
-                    />
-                    <VAlert
-                      v-if="transferForm.music_track_match === 'sequential'"
-                      type="warning"
-                      variant="tonal"
-                      class="mt-3"
-                    >
-                      {{ t('dialog.reorganize.musicTrackMatchWarning') }}
-                    </VAlert>
-                  </VCol>
-                  <VCol cols="12">
-                    <VTextField
-                      v-model="transferForm.music_target_path"
-                      :label="t('dialog.reorganize.musicTargetPath')"
-                      :hint="t('dialog.reorganize.musicTargetPathHint')"
-                      clearable
-                      persistent-hint
-                      prepend-inner-icon="mdi-folder-edit-outline"
-                    />
-                  </VCol>
-                </VRow>
-                <VRow v-if="transferForm.type_name === '音乐'">
-                  <VCol cols="12">
-                    <VSwitch
-                      v-model="customMusicReleasePreference"
-                      :label="t('dialog.reorganize.musicReleasePreferenceOverride')"
-                      :hint="t('dialog.reorganize.musicReleasePreferenceOverrideHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSelect
-                      v-model="transferForm.music_release_regions"
-                      :disabled="!customMusicReleasePreference"
-                      :items="musicReleaseRegionItems"
-                      :label="t('dialog.reorganize.musicReleaseRegions')"
-                      :hint="t('dialog.reorganize.musicReleaseRegionsHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-earth"
-                      @update:model-value="
-                        (value: string[]) => (transferForm.music_release_regions = value.slice(0, 3))
-                      "
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSelect
-                      v-model="transferForm.music_release_scripts"
-                      :disabled="!customMusicReleasePreference"
-                      :items="musicReleaseScriptItems"
-                      :label="t('dialog.reorganize.musicReleaseScripts')"
-                      :hint="t('dialog.reorganize.musicReleaseScriptsHint')"
-                      multiple
-                      chips
-                      closable-chips
-                      persistent-hint
-                      prepend-inner-icon="mdi-translate"
-                      @update:model-value="
-                        (value: string[]) => (transferForm.music_release_scripts = value.slice(0, 3))
-                      "
                     />
                   </VCol>
                 </VRow>
@@ -2687,7 +2075,7 @@ onUnmounted(() => {
                 prepend-icon="mdi-plus"
                 class="reorganize-action-btn reorganize-action-btn--queue"
                 :loading="transferSubmitting"
-                :disabled="transferSubmitting || hasAcceptedSubmission || musicTransferBlocked"
+                :disabled="transferSubmitting || hasAcceptedSubmission"
               >
                 {{ t('dialog.reorganize.addToQueue') }}
               </VBtn>
@@ -2699,7 +2087,7 @@ onUnmounted(() => {
                 :prepend-icon="isReorganize ? 'mdi-refresh' : 'mdi-arrow-right-bold'"
                 class="reorganize-action-btn reorganize-action-btn--primary"
                 :loading="manualHistoryLoading || transferSubmitting"
-                :disabled="transferSubmitting || hasAcceptedSubmission || musicTransferBlocked"
+                :disabled="transferSubmitting || hasAcceptedSubmission"
               >
                 {{ isReorganize ? t('dialog.reorganize.reorganizeAgain') : t('dialog.reorganize.reorganizeNow') }}
               </VBtn>
@@ -2747,29 +2135,17 @@ onUnmounted(() => {
                         <span class="preview-overview-card__label">{{ t('dialog.reorganize.previewMediaType') }}</span>
                         <span class="preview-overview-card__value">{{ previewMediaInfo.type }}</span>
                       </div>
-                      <div
-                        v-if="!previewIsMovie && !isArtistCollectionMode && !hasMusicPreview"
-                        class="preview-overview-card"
-                      >
+                      <div v-if="!previewIsMovie" class="preview-overview-card">
                         <span class="preview-overview-card__label">{{
                           t('dialog.reorganize.previewSeasonLabel')
                         }}</span>
                         <span class="preview-overview-card__value num">{{ previewSeasonText }}</span>
                       </div>
-                      <div
-                        v-if="!previewIsMovie && !isArtistCollectionMode && !hasMusicPreview"
-                        class="preview-overview-card"
-                      >
+                      <div v-if="!previewIsMovie" class="preview-overview-card">
                         <span class="preview-overview-card__label">{{
                           t('dialog.reorganize.previewEpisodeCount')
                         }}</span>
                         <span class="preview-overview-card__value num">{{ previewEpisodeCountText }}</span>
-                      </div>
-                      <div v-if="isArtistCollectionMode" class="preview-overview-card">
-                        <span class="preview-overview-card__label">{{
-                          t('dialog.reorganize.artistCollectionGroupCount')
-                        }}</span>
-                        <span class="preview-overview-card__value num">{{ artistCollectionPreviewGroups.length }}</span>
                       </div>
                     </div>
                     <div v-if="previewRecognitionDetails.length" class="preview-custom-words">
@@ -2804,73 +2180,7 @@ onUnmounted(() => {
                     </div>
                   </div>
                   <div class="reorganize-preview-list">
-                    <MusicTransferPreview
-                      v-if="hasMusicPreview"
-                      :groups="musicCorrection.groups.value"
-                      :disabled="transferSubmitting || hasAcceptedSubmission || musicCorrection.busy.value"
-                      :scope-complete="musicCorrection.scopeComplete.value"
-                      :corrected="musicCorrection.hasCorrections.value"
-                      @correct="musicCorrectionGroup = $event"
-                    />
-                    <VExpansionPanels
-                      v-else-if="isArtistCollectionMode && artistCollectionPreviewGroups.length"
-                      multiple
-                      variant="accordion"
-                      class="artist-collection-groups"
-                    >
-                      <VExpansionPanel
-                        v-for="group in artistCollectionPreviewGroups"
-                        :key="group.name"
-                        class="artist-collection-group"
-                      >
-                        <VExpansionPanelTitle>
-                          <div class="artist-collection-group__title">
-                            <VIcon :icon="group.entity === 'album' ? 'mdi-album' : 'mdi-music-note'" size="20" />
-                            <span>{{ group.name }}</span>
-                            <VChip size="x-small" variant="tonal" class="num">
-                              {{ t('dialog.reorganize.artistCollectionTrackCount', { count: group.items.length }) }}
-                            </VChip>
-                          </div>
-                        </VExpansionPanelTitle>
-                        <VExpansionPanelText>
-                          <div class="preview-file-body">
-                            <div
-                              v-for="(item, index) in group.items"
-                              :key="`${item.source}-${item.target}-${index}`"
-                              class="preview-file-row"
-                              :class="{ 'preview-file-row--failed': item.success === false }"
-                            >
-                              <div class="preview-file-row__card preview-file-row__card--source">
-                                <span class="preview-file-row__label">{{
-                                  t('dialog.reorganize.previewBeforeColumn')
-                                }}</span>
-                                <span class="preview-file-row__name">{{ item.sourceName }}</span>
-                                <span class="preview-file-row__path">{{ item.source || '-' }}</span>
-                              </div>
-                              <div class="preview-file-row__arrow">
-                                <VIcon icon="mdi-arrow-right" size="18" />
-                              </div>
-                              <div class="preview-file-row__card preview-file-row__card--target">
-                                <span class="preview-file-row__label">{{
-                                  t('dialog.reorganize.previewAfterColumn')
-                                }}</span>
-                                <span class="preview-file-row__name">{{ item.targetName }}</span>
-                                <span class="preview-file-row__path">{{ item.target || '-' }}</span>
-                                <span
-                                  v-if="
-                                    (item.success === false || item.overwrite_skipped) && getPreviewFailureHint(item)
-                                  "
-                                  class="preview-file-row__message"
-                                >
-                                  {{ getPreviewFailureHint(item) }}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                        </VExpansionPanelText>
-                      </VExpansionPanel>
-                    </VExpansionPanels>
-                    <div v-else-if="pagedPreviewRows.length" class="preview-file-body">
+                    <div v-if="pagedPreviewRows.length" class="preview-file-body">
                       <div
                         v-for="(item, index) in pagedPreviewRows"
                         :key="`${item.source}-${item.target}-${index}`"
@@ -2902,10 +2212,7 @@ onUnmounted(() => {
                       {{ t('dialog.reorganize.noPreviewData') }}
                     </div>
                   </div>
-                  <div
-                    v-if="!hasMusicPreview && !isArtistCollectionMode && previewTotalPages > 1"
-                    class="reorganize-preview-pane__pagination"
-                  >
+                  <div v-if="previewTotalPages > 1" class="reorganize-preview-pane__pagination">
                     <VBtn
                       size="x-small"
                       icon="mdi-chevron-left"
@@ -2950,7 +2257,7 @@ onUnmounted(() => {
             prepend-icon="mdi-plus"
             class="reorganize-action-btn reorganize-action-btn--queue"
             :loading="transferSubmitting"
-            :disabled="transferSubmitting || hasAcceptedSubmission || musicTransferBlocked"
+            :disabled="transferSubmitting || hasAcceptedSubmission"
           >
             {{ t('dialog.reorganize.addToQueue') }}
           </VBtn>
@@ -2962,7 +2269,7 @@ onUnmounted(() => {
             :prepend-icon="isReorganize ? 'mdi-refresh' : 'mdi-arrow-right-bold'"
             class="reorganize-action-btn reorganize-action-btn--primary"
             :loading="manualHistoryLoading || transferSubmitting"
-            :disabled="transferSubmitting || hasAcceptedSubmission || musicTransferBlocked"
+            :disabled="transferSubmitting || hasAcceptedSubmission"
           >
             {{ isReorganize ? t('dialog.reorganize.reorganizeAgain') : t('dialog.reorganize.reorganizeNow') }}
           </VBtn>
@@ -2978,16 +2285,6 @@ onUnmounted(() => {
         @close="mediaSelectorDialog = false"
         @select="handleMediaSelected"
         :type="mediaSource"
-        :music-types="
-          transferForm.type_name === '音乐'
-            ? [
-                transferForm.music_type === 'artist_collection'
-                  ? 'album'
-                  : transferForm.music_type || defaultMusicEntity,
-              ]
-            : undefined
-        "
-        :initial-keyword="transferForm.type_name === '音乐' ? mediaSearchHint : undefined"
       />
     </VDialog>
   </VDialog>
@@ -3004,22 +2301,6 @@ onUnmounted(() => {
 
 .reorganize-dialog-card__body {
   min-block-size: 0;
-}
-
-.artist-collection-groups {
-  gap: 0.65rem;
-}
-
-.artist-collection-group {
-  border: 1px solid var(--mp-border);
-  border-radius: var(--app-control-radius) !important;
-}
-
-.artist-collection-group__title {
-  display: flex;
-  min-inline-size: 0;
-  align-items: center;
-  gap: 0.6rem;
 }
 
 .reorganize-dialog-card--split {

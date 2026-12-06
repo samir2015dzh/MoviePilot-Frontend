@@ -81,8 +81,8 @@ function closeDialog() {
     :fullscreen="!display.mdAndUp.value"
   >
     <VCard class="plugin-search-dialog">
-      <VCardItem class="plugin-search-header" data-native-dialog-header>
-        <VCardTitle data-native-dialog-title>{{ t('plugin.searchPlugins') }}</VCardTitle>
+      <VCardItem class="plugin-search-header">
+        <VCardTitle>{{ t('plugin.searchPlugins') }}</VCardTitle>
       </VCardItem>
       <VDialogCloseBtn @click="closeDialog" />
       <VDivider />

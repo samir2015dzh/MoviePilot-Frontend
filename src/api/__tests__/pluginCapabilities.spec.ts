@@ -18,26 +18,13 @@ describe('plugin runtime capability API adapter', () => {
 
   it('queries one plugin and keeps only safe display fields', async () => {
     mocks.apiGet.mockResolvedValueOnce({
-      actions: [
-        {
-          plugin_id: ' DemoPlugin ',
-          plugin_name: ' 演示插件 ',
-          actions: [{ id: ' refresh ', name: ' 刷新 ', kwargs: { token: 'secret' } }],
-          private: 'ignored',
-        },
-      ],
+      actions: [{ plugin_id: 'Legacy', actions: [{ id: 'refresh' }] }],
+      private: 'ignored',
       commands: [{ cmd: ' /demo ', desc: ' 演示命令 ', data: { token: 'secret' } }],
       services: [{ id: ' daily ', name: ' 每日任务 ', trigger: ' cron ', kwargs: { token: 'secret' } }],
     })
 
     await expect(getPluginRuntimeCapabilities('DemoPlugin')).resolves.toEqual({
-      actions: [
-        {
-          plugin_id: 'DemoPlugin',
-          plugin_name: '演示插件',
-          actions: [{ id: 'refresh', name: '刷新' }],
-        },
-      ],
       commands: [{ cmd: '/demo', desc: '演示命令' }],
       services: [{ id: 'daily', name: '每日任务', trigger: 'cron' }],
     })
@@ -46,15 +33,13 @@ describe('plugin runtime capability API adapter', () => {
     })
   })
 
-  it('drops malformed entries and empty action groups', async () => {
+  it('drops malformed entries', async () => {
     mocks.apiGet.mockResolvedValueOnce({
-      actions: [{ actions: [{ name: 'missing id' }] }, null],
       commands: [{ desc: 'missing cmd' }, null],
       services: [{ name: 'missing id' }, null],
     })
 
     await expect(getPluginRuntimeCapabilities('DemoPlugin')).resolves.toEqual({
-      actions: [],
       commands: [],
       services: [],
     })
@@ -64,7 +49,6 @@ describe('plugin runtime capability API adapter', () => {
     mocks.apiGet.mockResolvedValueOnce(null)
 
     await expect(getPluginRuntimeCapabilities('DemoPlugin')).resolves.toEqual({
-      actions: [],
       commands: [],
       services: [],
     })

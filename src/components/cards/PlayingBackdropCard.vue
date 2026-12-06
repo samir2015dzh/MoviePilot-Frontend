@@ -1,12 +1,8 @@
 <script lang="ts" setup>
 import type { MediaServerPlayItem } from '@/api/types'
 import { openMediaServerItem } from '@/utils/appDeepLink'
-import { vNativeCardMenu } from '@/native/card'
-import { nativeChromeActive } from '@/native/layout'
-import { createNativeDashboardMediaCardMenu } from '@/utils/nativeDashboardMediaCard'
 import { useGlobalSettingsStore } from '@/stores'
 import { getProxyImageUrl } from '@/utils/imageUtils'
-import { useI18n } from 'vue-i18n'
 
 // 输入参数
 const props = defineProps({
@@ -16,7 +12,6 @@ const props = defineProps({
   height: String,
 })
 const globalSettingsStore = useGlobalSettingsStore()
-const { t } = useI18n()
 
 // 图片是否加载完成
 const imageLoaded = ref(false)
@@ -105,39 +100,23 @@ async function goPlay() {
     await openMediaServerItem(props.media)
   }
 }
-
-/** App 长按继续观看卡片时提供本地播放与外部媒体服务器打开操作。 */
-const nativeCardMenu = computed(() =>
-  createNativeDashboardMediaCardMenu(
-    () => props.media,
-    () => props.server,
-    {
-      play: t('file.play'),
-      mediaServer: t('notificationSwitch.mediaServer'),
-      openInServer: server => t('dashboard.openInServer', { server }),
-    },
-  ),
-)
 </script>
 
 <template>
   <VHover>
     <template #default="hover">
-      <!-- Web 的 Hover 命中区域保持静止；App 不上浮卡片，避免位置变化撤销原生长按菜单。 -->
+      <!-- Hover 命中区域保持静止，只让卡片本身上浮。 -->
       <div v-bind="hover.props" class="playing-card-hover-area">
         <VCard
-          v-native-card-menu="nativeCardMenu"
           :style="cardStyle"
-          :data-glass-optical-mode="hasRealImage ? 'excluded' : undefined"
           class="playing-card app-hover-lift-card"
           :class="{
-            'app-hover-lift-card--hovering': hover.isHovering && !nativeChromeActive,
+            'app-hover-lift-card--hovering': hover.isHovering,
             'playing-card--hovering': hover.isHovering,
             'playing-card--loaded': imageLoaded,
             'playing-card--has-image': hasRealImage,
           }"
-          :role="nativeChromeActive ? 'group' : 'button'"
-          :aria-label="nativeChromeActive ? props.media?.title : undefined"
+          role="button"
           tabindex="0"
           @click="goPlay"
           @keyup.enter="goPlay"
@@ -231,19 +210,6 @@ const nativeCardMenu = computed(() =>
   isolation: isolate;
 }
 
-/* 浅色玻璃下补强无图卡面静态托底，防止底层高对比壁纸干扰卡片标题、图标与进度文字。 */
-:global(html[data-theme='glass'][data-glass-color-scheme='light'] .playing-card) {
-  --playing-card-fallback-bg: linear-gradient(
-    145deg,
-    color-mix(in srgb, rgb(var(--v-theme-primary)) 8%, rgba(255, 255, 255, 0.92)) 0%,
-    rgba(248, 250, 252, 0.88) 100%
-  );
-  --playing-card-fallback-border: rgba(15, 23, 42, 0.14);
-  --playing-card-fallback-icon-opacity: 0.48;
-  --playing-card-percent-bg: rgba(255, 255, 255, 0.92);
-  --playing-card-percent-border: rgba(15, 23, 42, 0.14);
-}
-
 .playing-card--has-image {
   color: var(--mp-on-media);
 }
@@ -320,7 +286,7 @@ const nativeCardMenu = computed(() =>
   z-index: 2;
 }
 
-/* 无剧照态采用静态语义胶囊，不在父级玻璃卡内叠第二层 backdrop-filter。 */
+/* 无剧照态采用静态语义胶囊。 */
 .playing-card__percent {
   display: inline-flex;
   align-items: center;
@@ -339,8 +305,6 @@ const nativeCardMenu = computed(() =>
 
 .playing-card--has-image .playing-card__percent {
   border-color: rgba(248, 250, 252, 0.22);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   background: rgba(15, 23, 42, 0.56);
   color: var(--mp-on-media);
 }

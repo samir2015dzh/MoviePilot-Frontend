@@ -13,7 +13,7 @@ import { openSharedDialog } from '@/composables/useSharedDialog'
 import { usePluginRuntimeStore, useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
-import { useDisplay, useTheme } from 'vuetify'
+import { useDisplay } from 'vuetify'
 import { onBeforeRouteLeave } from 'vue-router'
 
 const ContentToggleSettingsDialog = defineAsyncComponent(
@@ -26,12 +26,10 @@ const { t } = useI18n()
 // PWA模式检测
 const { appMode } = usePWA()
 const display = useDisplay()
-const vuetifyTheme = useTheme()
 const userStore = useUserStore()
 const pluginRuntimeStore = usePluginRuntimeStore()
 const userPermissionContext = computed(() => buildUserPermissionContext(userStore.superUser, userStore.permissions))
 const canAdmin = computed(() => hasPermission(userPermissionContext.value, 'admin'))
-const canDiscovery = computed(() => hasPermission(userPermissionContext.value, 'discovery'))
 
 // 路由
 const route = useRoute()
@@ -86,7 +84,6 @@ const DASHBOARD_DESKTOP_DEFAULT_LAYOUT: DashboardGridLayoutConfig = {
   cpu: { x: 4, y: 22, w: 4, h: DASHBOARD_RESOURCE_CHART_ROWS },
   quickActions: { x: 8, y: 22, w: 4, h: 5 },
   systemInfo: { x: 8, y: 27, w: 4, h: 6 },
-  mediaRecommend: { x: 0, y: 33, w: 8, h: 17 },
 }
 
 // 单个设备档位的仪表盘配置，将布局与显示项绑定到同一份持久化数据。
@@ -214,15 +211,6 @@ const dashboardConfigs = ref<DashboardItem[]>([
     elements: [],
   },
   {
-    id: 'mediaRecommend',
-    name: t('dashboard.recommendedMedia'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12, md: 8 },
-    rows: 17,
-    elements: [],
-  },
-  {
     id: 'weeklyOverview',
     name: t('dashboard.weeklyOverview'),
     key: '',
@@ -342,12 +330,7 @@ let acceptedPluginDashboardMetaGeneration = 0
 // 当前启用且可渲染的仪表板 Grid 项。
 const dashboardGridItems = computed<DashboardGridItem[]>(() =>
   dashboardConfigs.value
-    .filter(
-      item =>
-        enableConfig.value[buildPluginDashboardId(item.id, item.key)] &&
-        item.cols &&
-        (item.id !== 'mediaRecommend' || canDiscovery.value),
-    )
+    .filter(item => enableConfig.value[buildPluginDashboardId(item.id, item.key)] && item.cols)
     .map(item => {
       const id = buildPluginDashboardId(item.id, item.key)
 
@@ -432,11 +415,9 @@ function scheduleDashboardReveal() {
   })
 }
 
-// 玻璃浏览态直接提交自动布局，普通主题和显式编辑交互保留 GridStack 过渡。
-function shouldAnimateDashboardGrid(editable = isLayoutEditing.value) {
-  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-
-  return !reduceMotion && (editable || vuetifyTheme.global.name.value !== 'glass')
+// 系统要求减少动态效果时直接提交布局，其余情况保留 GridStack 过渡。
+function shouldAnimateDashboardGrid() {
+  return !(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 }
 
 // 动画状态只由此函数写入，避免结构同步、主题和编辑状态各自提前恢复过渡。
@@ -548,7 +529,6 @@ function clampGridNumber(value: unknown, min: number, max: number, fallback: num
 function getDefaultDashboardEnableConfig(): DashboardEnableConfig {
   return {
     mediaStatistic: true,
-    mediaRecommend: true,
     scheduler: true,
     speed: true,
     storage: true,
@@ -1807,11 +1787,6 @@ watch(isLayoutEditing, value => {
   updateDashboardGridEditableState(value)
   refreshDashboardGridAnimationPolicy()
 })
-
-watch(
-  () => vuetifyTheme.global.name.value,
-  () => refreshDashboardGridAnimationPolicy(),
-)
 
 watch(
   dashboardGridItems,

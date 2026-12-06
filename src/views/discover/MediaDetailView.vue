@@ -3,8 +3,6 @@ import { getSharedConfiguration } from '@/api/configuration'
 import { getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
 import { getSharedData, invalidateSharedData, invalidateSharedDataKey } from '@/utils/sharedDataCache'
 import { useToast } from 'vue-toastification'
-import { nativeChromeActive } from '@/native/layout'
-import { useNativePageHeader } from '@/native/page'
 import PersonCardSlideView from './PersonCardSlideView.vue'
 import MediaCardSlideView from './MediaCardSlideView.vue'
 import MediaCommentView from './MediaCommentView.vue'
@@ -24,11 +22,10 @@ import type {
 } from '@/api/types'
 import NoDataFound from '@/components/states/NoDataFound.vue'
 import { formatSeasonLabel } from '@/@core/utils/season'
-import { formatSeasonEpisode } from '@/@core/utils/formatters'
+import { formatRating, formatSeasonEpisode } from '@/@core/utils/formatters'
 import router from '@/router'
 import { isNullOrEmptyObject } from '@/@core/utils'
 import { useUserStore } from '@/stores'
-import { useTheme } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { useGlobalSettingsStore } from '@/stores'
@@ -71,7 +68,6 @@ const canSearch = computed(() => hasPermission(userPermissions.value, 'search'))
 const canSubscribe = computed(() => hasPermission(userPermissions.value, 'subscribe'))
 
 // 获取主题信息
-const theme = useTheme()
 
 // 媒体详情
 const mediaDetail = ref<MediaInfo>({} as MediaInfo)
@@ -334,11 +330,6 @@ let episodeGroupSeasonRequestId = 0
 let seasonNotExistsRequestId = 0
 let episodeExistsRequestId = 0
 let seasonEpisodesRequestGeneration = 0
-
-// 计算主题是否为玻璃
-const isGlassTheme = computed(() => {
-  return theme.name.value === 'glass'
-})
 
 // 打开站点选择弹窗，并把站点选择结果交回详情页执行搜索。
 function openSearchSiteDialog() {
@@ -945,27 +936,8 @@ function handleSearch(resultType: 'torrent' | 'subtitle' = 'torrent', options: M
   })
 }
 
-// 将已解析的媒体服务器条目交给原生 App，网页继续使用兼容的媒体服务器入口。
-function requestNativePlayback(itemId: string, title: string, season?: number, episode?: number, server?: string) {
-  const transport = window.MoviePilotNative
-  if (!nativeChromeActive.value || transport?.playbackVersion !== 1) return false
-  window.dispatchEvent(
-    new CustomEvent('moviepilot:playback-open', {
-      detail: {
-        itemId,
-        title,
-        ...(server ? { server } : {}),
-        ...(season !== undefined ? { season } : {}),
-        ...(episode !== undefined ? { episode } : {}),
-      },
-    }),
-  )
-  return true
-}
-
-// 打开电影或单集；只有普通网页回退到媒体服务器自身的播放页面。
-async function playMediaServerItem(itemId: string, title: string, season?: number, episode?: number, server?: string) {
-  if (requestNativePlayback(itemId, title, season, episode, server)) return
+// 打开电影或单集对应的媒体服务器播放页面。
+async function playMediaServerItem(itemId: string) {
   try {
     const result = await api.get<{ item_id: string; server_id: string; server_type: string; url: string }>(
       `mediaserver/play/${encodeURIComponent(itemId)}`,
@@ -1033,19 +1005,11 @@ function changePlayEpisodeSeason(season: number | null) {
   void loadSeasonEpisodes(season)
 }
 
-// 按所选条目标识开始播放，电视剧播放器标题带上季号和集号。
+// 按所选单集的条目标识开始播放。
 async function playSelectedEpisode(item: PlayableEpisode) {
-  const season = playEpisodeSeason.value
-  if (season === null) return
+  if (playEpisodeSeason.value === null) return
   playEpisodeDialog.value = false
-  const label = `S${String(season).padStart(2, '0')}E${String(item.episode).padStart(2, '0')}`
-  await playMediaServerItem(
-    item.itemId,
-    `${mediaDetail.value.title} · ${label}${item.name ? ` · ${item.name}` : ''}`,
-    season,
-    item.episode,
-    existsServer.value,
-  )
+  await playMediaServerItem(item.itemId)
 }
 
 // 电影直接播放；电视剧必须先明确选择已入库的单集。
@@ -1054,13 +1018,7 @@ async function handlePlay() {
     await openPlayEpisodePicker()
     return
   }
-  await playMediaServerItem(
-    existsItemId.value,
-    mediaDetail.value.title || mediaProps.title || '',
-    undefined,
-    undefined,
-    existsServer.value,
-  )
+  await playMediaServerItem(existsItemId.value)
 }
 
 // 删除订阅处理
@@ -1123,20 +1081,11 @@ onUnmounted(() => {
   mappingRequestId++
   window.removeEventListener('resize', updateEpisodeGroupScrollState)
 })
-useNativePageHeader({
-  title: () => mediaDetail.value.title || mediaProps.title,
-})
 </script>
 
 <template>
   <LoadingBanner v-if="!isRefreshed" class="mt-12" />
-  <div
-    v-if="hasMediaIdentity()"
-    class="media-detail-root max-w-8xl mx-auto px-4"
-    :class="{
-      'media-detail-glass': isGlassTheme,
-    }"
-  >
+  <div v-if="hasMediaIdentity()" class="media-detail-root max-w-8xl mx-auto px-4">
     <template v-if="getBackdropUrl || getPosterUrl">
       <div class="vue-media-back vue-media-back-image absolute left-0 top-0 w-full h-96">
         <VImg class="h-96" position="top" :src="getBackdropUrl || getPosterUrl" cover />
@@ -1164,10 +1113,7 @@ useNativePageHeader({
               <span>{{ t('media.status.inLibrary') }}</span>
             </span>
           </div>
-          <h1
-            class="d-flex flex-column flex-lg-row align-baseline justify-center justify-lg-start"
-            data-native-page-title
-          >
+          <h1 class="d-flex flex-column flex-lg-row align-baseline justify-center justify-lg-start">
             <div class="align-self-center align-self-lg-end">
               {{ mediaDetail.title }}
             </div>
@@ -1452,6 +1398,10 @@ useNativePageHeader({
                       <VChip size="small" class="num ms-1">
                         {{ t('media.episodeCount', { count: season.episode_count }) }}
                       </VChip>
+                      <VChip v-if="season.vote_average" size="small" color="primary" class="num ms-1">
+                        <VIcon icon="mdi-star" size="14" start />
+                        {{ formatRating(season.vote_average) }}
+                      </VChip>
                       <div class="absolute right-12">
                         <VChip
                           v-if="seasonsNotExisted && (season.episode_count ?? 0) > 0"
@@ -1497,11 +1447,19 @@ useNativePageHeader({
                           />
                           <div class="flex flex-col space-y-2 lg:flex-row lg:items-center lg:space-y-0 lg:space-x-2">
                             <h3 class="num text-lg">{{ episode.episode_number }} - {{ episode.name }}</h3>
-                            <div v-if="episode.air_date" class="flex items-center space-x-2">
+                            <div v-if="episode.air_date || episode.vote_average" class="flex items-center space-x-2">
                               <span
+                                v-if="episode.air_date"
                                 class="media-episode-date num px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default"
                               >
                                 {{ episode.air_date }}
+                              </span>
+                              <span
+                                v-if="episode.vote_average"
+                                class="media-episode-rating num px-2 inline-flex items-center text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default"
+                              >
+                                <VIcon icon="mdi-star" size="12" class="me-1" />
+                                {{ formatRating(episode.vote_average) }}
                               </span>
                             </div>
                           </div>
@@ -1819,25 +1777,6 @@ useNativePageHeader({
   background-image: none;
 }
 
-.media-detail-glass .vue-media-back-overlay {
-  display: none;
-}
-
-.media-detail-glass .vue-media-back-image {
-  mask-image:
-    linear-gradient(to bottom, transparent 0%, #000 16%, #000 58%, transparent 100%),
-    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  mask-composite: intersect;
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0%, #000 16%, #000 58%, transparent 100%),
-    linear-gradient(to right, transparent 0%, #000 10%, #000 90%, transparent 100%);
-  -webkit-mask-composite: source-in;
-}
-
-.media-detail-glass .vue-media-back-image {
-  opacity: 0.88;
-}
-
 .media-page {
   position: relative;
   z-index: 1;
@@ -1955,35 +1894,6 @@ useNativePageHeader({
   }
 }
 
-// 浅色玻璃下媒体标题与次操作按钮可能压在深色壁纸或剧照上，补充贴合字形柔光与亮托底确保对比度。
-:global(html[data-theme='glass'][data-glass-color-scheme='light'] .media-detail-glass .media-title) {
-  text-shadow:
-    0 1px 10px rgba(255, 255, 255, 0.8),
-    0 0 22px rgba(255, 255, 255, 0.56);
-}
-
-:global(
-  html[data-theme='glass'][data-glass-color-scheme='light']
-    .media-detail-glass
-    .media-action-secondary
-    .v-btn.v-btn--variant-tonal:is(.text-primary, .text-info, .text-success)
-) {
-  border: 1px solid rgba(255, 255, 255, 0.86) !important;
-  background-color: rgba(255, 255, 255, 0.82) !important;
-}
-
-// 玻璃模式下简介与演职员块与右侧 media-facts 共享同等玻璃材质，避免直接透底导致文字压在深色壁纸上发糊。
-.media-detail-glass .media-overview-card {
-  padding: 1.25rem 1.5rem;
-  border: 1px solid var(--glass-border);
-  border-radius: var(--app-surface-radius);
-  -webkit-backdrop-filter: var(--glass-surface-backdrop-filter);
-  backdrop-filter: var(--glass-surface-backdrop-filter);
-  background-color: var(--glass-surface);
-  background-image: var(--glass-sheen);
-  box-shadow: var(--glass-shadow);
-}
-
 ul.media-crew {
   display: grid;
   gap: 1.5rem;
@@ -2008,22 +1918,6 @@ a.crew-name {
   font-weight: 400;
 }
 
-.media-detail-glass .media-source-link-chip {
-  border: 1px solid var(--glass-border);
-  -webkit-backdrop-filter: var(--glass-chip-backdrop-filter);
-  backdrop-filter: var(--glass-chip-backdrop-filter);
-  background-color: var(--glass-button-surface);
-  background-image: var(--glass-chip-sheen);
-  box-shadow: var(--glass-control-shadow);
-  color: rgb(var(--v-theme-on-surface));
-}
-
-.media-detail-glass .media-source-link-chip:hover {
-  border-color: var(--glass-border-hover);
-  background-color: var(--glass-button-surface-hover);
-  box-shadow: var(--glass-control-shadow-hover);
-}
-
 .media-episode-row + .media-episode-row {
   border-block-start: 1px solid var(--mp-list-row-divider);
 }
@@ -2032,6 +1926,12 @@ a.crew-name {
   border: 1px solid var(--mp-border);
   background-color: var(--mp-muted);
   color: var(--mp-muted-fg);
+}
+
+.media-episode-rating {
+  border: 1px solid rgba(var(--v-theme-primary), 0.32);
+  background-color: rgba(var(--v-theme-primary), 0.1);
+  color: var(--mp-primary-fg);
 }
 
 .media-status {
@@ -2158,7 +2058,6 @@ a.crew-name {
   display: inline-flex;
   flex: 0 0 12rem;
   align-items: center;
-  backdrop-filter: var(--app-grouped-list-backdrop-filter, blur(6px));
   border: 1px solid var(--mp-border);
   border-radius: var(--app-control-radius);
   background: var(--mp-surface);
@@ -2235,7 +2134,6 @@ a.crew-name {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: var(--app-grouped-list-backdrop-filter, blur(6px));
   border: 1px solid var(--mp-border);
   border-radius: 9999px;
   background: var(--mp-surface);
@@ -2269,30 +2167,6 @@ a.crew-name {
   color: var(--mp-muted-fg);
   font-size: 0.8125rem;
   line-height: 1.25rem;
-}
-
-.media-detail-glass .episode-group-option {
-  -webkit-backdrop-filter: var(--glass-surface-backdrop-filter);
-  backdrop-filter: var(--glass-surface-backdrop-filter);
-  border-color: var(--glass-border);
-  background-color: var(--glass-surface);
-  background-image: var(--glass-sheen);
-  box-shadow: var(--glass-control-shadow);
-}
-
-.media-detail-glass .episode-group-option:hover {
-  border-color: var(--glass-border-hover);
-  background-color: var(--glass-surface-soft);
-  box-shadow: var(--glass-control-shadow-hover);
-}
-
-.media-detail-glass .episode-group-option--active {
-  border-color: var(--mp-primary-border);
-  background-color: var(--mp-primary-soft);
-}
-
-.media-detail-glass .episode-group-option--active:hover {
-  background-color: var(--mp-primary-soft);
 }
 
 @media (width <= 640px) {
@@ -2336,15 +2210,6 @@ a.crew-name {
   font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.25rem;
-}
-
-.media-detail-glass .media-facts {
-  border-color: var(--glass-border);
-  -webkit-backdrop-filter: var(--glass-surface-backdrop-filter);
-  backdrop-filter: var(--glass-surface-backdrop-filter);
-  background-color: var(--glass-surface);
-  background-image: var(--glass-sheen);
-  box-shadow: var(--glass-shadow);
 }
 
 .media-ratings {

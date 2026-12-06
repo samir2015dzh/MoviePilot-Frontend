@@ -145,46 +145,6 @@ export const effectOptions = ref([
   },
 ])
 
-// 音乐音质等级选择框数据
-export const audioQualityOptions = ref([
-  { title: i18n.global.t('audioQualityOptions.all'), value: '' },
-  { title: i18n.global.t('audioQualityOptions.hires'), value: 'hires' },
-  { title: i18n.global.t('audioQualityOptions.lossless'), value: 'hires|lossless' },
-  { title: i18n.global.t('audioQualityOptions.lossy'), value: 'lossy' },
-])
-
-// 音频格式选择框数据
-export const audioFormatOptions = ref([
-  { title: i18n.global.t('audioFormatOptions.all'), value: '' },
-  { title: i18n.global.t('audioFormatOptions.lossless'), value: 'DSD|FLAC|ALAC|APE|WAV|AIFF|PCM' },
-  ...['DSD', 'FLAC', 'ALAC', 'APE', 'WAV', 'AIFF', 'PCM', 'MP3', 'AAC', 'OGG', 'OPUS', 'WMA'].map(value => ({
-    title: value,
-    value,
-  })),
-])
-
-export const audioBitrateOptions = [
-  { title: '128 kbps', value: 128000 },
-  { title: '192 kbps', value: 192000 },
-  { title: '256 kbps', value: 256000 },
-  { title: '320 kbps', value: 320000 },
-]
-
-export const audioBitDepthOptions = [
-  { title: '16-bit', value: 16 },
-  { title: '24-bit', value: 24 },
-  { title: '32-bit', value: 32 },
-]
-
-export const audioSampleRateOptions = [
-  { title: '44.1 kHz', value: 44100 },
-  { title: '48 kHz', value: 48000 },
-  { title: '88.2 kHz', value: 88200 },
-  { title: '96 kHz', value: 96000 },
-  { title: '176.4 kHz', value: 176400 },
-  { title: '192 kHz', value: 192000 },
-]
-
 // 媒体类型选项
 export const mediaTypeOptions = [
   {
@@ -194,10 +154,6 @@ export const mediaTypeOptions = [
   {
     title: i18n.global.t('mediaType.tv'),
     value: '电视剧',
-  },
-  {
-    title: i18n.global.t('mediaType.music'),
-    value: '音乐',
   },
   {
     title: i18n.global.t('mediaType.anime'),
@@ -264,79 +220,6 @@ export const notificationSwitchOptions = [
 
 // 通知开关字典
 export const notificationSwitchDict = notificationSwitchOptions.reduce(
-  (dict, item) => {
-    dict[item.value] = item.title
-    return dict
-  },
-  {} as Record<string, string>,
-)
-
-// 操作步骤选项
-export const actionStepOptions = [
-  {
-    title: i18n.global.t('actionStep.addDownload'),
-    value: '添加下载',
-  },
-  {
-    title: i18n.global.t('actionStep.addSubscribe'),
-    value: '添加订阅',
-  },
-  {
-    title: i18n.global.t('actionStep.fetchDownloads'),
-    value: '获取下载任务',
-  },
-  {
-    title: i18n.global.t('actionStep.fetchMedias'),
-    value: '获取媒体数据',
-  },
-  {
-    title: i18n.global.t('actionStep.fetchRss'),
-    value: '获取RSS资源',
-  },
-  {
-    title: i18n.global.t('actionStep.fetchTorrents'),
-    value: '搜索站点资源',
-  },
-  {
-    title: i18n.global.t('actionStep.filterMedias'),
-    value: '过滤媒体数据',
-  },
-  {
-    title: i18n.global.t('actionStep.filterTorrents'),
-    value: '过滤资源',
-  },
-  {
-    title: i18n.global.t('actionStep.scanFile'),
-    value: '扫描目录',
-  },
-  {
-    title: i18n.global.t('actionStep.scrapeFile'),
-    value: '刮削文件',
-  },
-  {
-    title: i18n.global.t('actionStep.sendEvent'),
-    value: '发送事件',
-  },
-  {
-    title: i18n.global.t('actionStep.sendMessage'),
-    value: '发送消息',
-  },
-  {
-    title: i18n.global.t('actionStep.transferFile'),
-    value: '整理文件',
-  },
-  {
-    title: i18n.global.t('actionStep.invokePlugin'),
-    value: '调用插件',
-  },
-  {
-    title: i18n.global.t('actionStep.note'),
-    value: '备注',
-  },
-]
-
-// 操作步骤字典
-export const actionStepDict = actionStepOptions.reduce(
   (dict, item) => {
     dict[item.value] = item.title
     return dict

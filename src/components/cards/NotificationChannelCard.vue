@@ -32,17 +32,8 @@ const emit = defineEmits(['close', 'change', 'done'])
 // 各通知类型的名称字典
 const notificationTypeNames: { [key: string]: string } = {
   wechat: t('notification.wechat.name'),
-  feishu: t('notification.feishu.name'),
   wechatclawbot: t('notification.wechatclawbot.name'),
   telegram: t('notification.telegram.name'),
-  qqbot: t('notification.qqbot.name'),
-  vocechat: t('notification.vocechat.name'),
-  synologychat: t('notification.synologychat.name'),
-  slack: t('notification.slack.name'),
-  discord: t('notification.discord.name'),
-  dingtalk: t('notification.dingtalk.name'),
-  webpush: t('notification.webpush.name'),
-  apppush: t('notification.apppush.name'),
   custom: t('setting.notification.custom'),
 }
 
@@ -62,33 +53,15 @@ function openNotificationInfoDialog() {
   )
 }
 
-// 根据通知渠道类型选择图标，App 私有推送使用 MoviePilot 品牌标志。
+// 根据通知渠道类型选择图标，插件自定义渠道使用通用通知图标。
 const getIcon = computed(() => {
   switch (props.notification.type) {
     case 'wechat':
       return getLogoUrl('wechat')
     case 'wechatclawbot':
       return getLogoUrl('wechatclawbot')
-    case 'feishu':
-      return getLogoUrl('feishu')
     case 'telegram':
       return getLogoUrl('telegram')
-    case 'qqbot':
-      return getLogoUrl('qq')
-    case 'vocechat':
-      return getLogoUrl('vocechat')
-    case 'synologychat':
-      return getLogoUrl('synologychat')
-    case 'slack':
-      return getLogoUrl('slack')
-    case 'discord':
-      return getLogoUrl('discord')
-    case 'dingtalk':
-      return getLogoUrl('dingtalk')
-    case 'webpush':
-      return getLogoUrl('chrome')
-    case 'apppush':
-      return getLogoUrl('apppush')
     default:
       return getLogoUrl('notification')
   }

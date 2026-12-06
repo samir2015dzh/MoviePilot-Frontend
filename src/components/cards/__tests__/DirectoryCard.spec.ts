@@ -33,7 +33,6 @@ const categories: ClassificationCategory[] = [
   { id: 'movie.animation', media_type: '电影', name: '动画', path: ['电影', '动画'], enabled: true, labels: [] },
   { id: 'movie.disabled', media_type: '电影', name: '停用', path: ['电影', '停用'], enabled: false, labels: [] },
   { id: 'tv.animation', media_type: '电视剧', name: '动画', path: ['电视剧', '动画'], enabled: true, labels: [] },
-  { id: 'music.live', media_type: '音乐', name: '现场', path: ['音乐', '现场'], enabled: true, labels: [] },
 ]
 
 const storages: StorageConf[] = [
@@ -216,7 +215,6 @@ describe('DirectoryCard classification reference', () => {
     expect(await screen.findByRole('option', { name: '动画 · 路径：电影/动画' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /停用/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: /电视动画|tv.animation/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: /现场|music.live/ })).not.toBeInTheDocument()
   })
 
   it('clears both the stable id and path snapshot when the media type changes', async () => {
@@ -227,10 +225,10 @@ describe('DirectoryCard classification reference', () => {
     })
 
     await user.click(screen.getByRole('textbox', { name: '媒体类型' }))
-    await user.click(await screen.findByRole('option', { name: '音乐' }))
+    await user.click(await screen.findByRole('option', { name: '电视剧' }))
 
     await waitFor(() => {
-      expect(directory.media_type).toBe('音乐')
+      expect(directory.media_type).toBe('电视剧')
       expect(directory.media_category_id).toBeNull()
       expect(directory.media_category).toBe('')
     })

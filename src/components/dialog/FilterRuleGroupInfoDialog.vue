@@ -72,7 +72,6 @@ const mediaTypeItems = [
   { title: t('common.all'), value: '' },
   { title: t('mediaType.movie'), value: '电影' },
   { title: t('mediaType.tv'), value: '电视剧' },
-  { title: t('mediaType.music'), value: '音乐' },
 ]
 
 // 根据选中的媒体类型，获取对应的媒体类别

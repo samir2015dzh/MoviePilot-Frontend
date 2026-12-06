@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import api from '@/api'
-import { nativeReadonlyCache } from '@/native/cache'
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
 import VirtualSlideView from '@/components/slide/VirtualSlideView.vue'
@@ -35,14 +34,14 @@ const dataList = shallowRef<MediaInfo[]>([])
 // 容器引用
 const containerRef = ref<HTMLElement | null>(null)
 
-/** 首次进入或空榜单重试沿用原请求生命周期，只有已协商 App 复用短时榜单快照。 */
+/** 首次进入或空列表重试沿用原请求生命周期。 */
 async function fetchData() {
   if (loadingStarted.value) return
 
   loadingStarted.value = true
   try {
     if (!props.apipath) return
-    dataList.value = await nativeReadonlyCache.get<MediaInfo[]>(api, props.apipath)
+    dataList.value = await api.get<MediaInfo[]>(props.apipath)
     if (dataList.value.length > 0) {
       // 数据获取后，等待 ready 信号再渲染，避免阻塞动画
       await until(() => props.ready).toBe(true)

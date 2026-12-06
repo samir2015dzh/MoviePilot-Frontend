@@ -48,7 +48,6 @@ const mocks = vi.hoisted(() => {
     gridInit: vi.fn<(options: unknown, element: unknown) => unknown>(() => grid),
     openSharedDialog: vi.fn(),
     routeLeaveGuard: undefined as undefined | (() => Promise<void>),
-    themeName: undefined as unknown as { value: string },
     useDynamicButton: vi.fn(),
   }
 })
@@ -133,12 +132,10 @@ vi.mock('vue-router', async importOriginal => ({
 vi.mock('vuetify', async importOriginal => {
   const { ref } = await import('vue')
   mocks.displayWidth = ref(1512)
-  mocks.themeName = ref('light')
 
   return {
     ...(await importOriginal<typeof import('vuetify')>()),
     useDisplay: () => ({ width: mocks.displayWidth }),
-    useTheme: () => ({ global: { name: mocks.themeName } }),
   }
 })
 
@@ -213,7 +210,6 @@ const enabledOnlySystemInfo = {
   cpu: false,
   latest: false,
   library: false,
-  mediaRecommend: false,
   mediaStatistic: false,
   memory: false,
   network: false,
@@ -257,7 +253,7 @@ async function renderDashboard(
     initialRoute: '/dashboard',
     initialState: {
       user: {
-        permissions: { ...DEFAULT_PERMISSIONS, discovery: true, ...user.permissions },
+        permissions: { ...DEFAULT_PERMISSIONS, ...user.permissions },
         superUser: user.superUser ?? true,
       },
     },
@@ -284,7 +280,7 @@ async function renderKeptAliveDashboard() {
     initialRoute: '/dashboard',
     initialState: {
       user: {
-        permissions: { ...DEFAULT_PERMISSIONS, discovery: true },
+        permissions: { ...DEFAULT_PERMISSIONS },
         superUser: true,
       },
     },
@@ -302,7 +298,6 @@ describe('dashboard page initial layout', () => {
     mocks.apiPost.mockReset()
     mocks.routeLeaveGuard = undefined
     mocks.displayWidth.value = 1512
-    mocks.themeName.value = 'light'
     vi.stubGlobal('ResizeObserver', ResizeObserverMock)
   })
 
@@ -640,7 +635,46 @@ describe('dashboard page initial layout', () => {
     await waitFor(() => expect(pluginTimerCallbacks()).toHaveLength(3))
   })
 
-  it('hides discovery content and dashboard controls without their permissions', async () => {
+  it('ignores retired widget ids left in saved dashboard config', async () => {
+    mocks.apiGet.mockImplementation((url: string) => {
+      if (url === '/user/config/DashboardOrder') {
+        return {
+          data: {
+            value: [
+              { id: 'mediaRecommend', key: '' },
+              { id: 'systemInfo', key: '' },
+            ],
+          },
+        }
+      }
+      if (url === '/user/config/DashboardGridLayout') {
+        return {
+          data: {
+            value: {
+              enabled: { ...enabledOnlySystemInfo, mediaRecommend: true },
+              items: {
+                mediaRecommend: { x: 0, y: 0, w: 8, h: 17 },
+                systemInfo: { x: 8, y: 0, w: 4, h: 6 },
+              },
+              updatedAt: 20,
+            },
+          },
+        }
+      }
+      if (url === '/plugin/dashboard/meta') return []
+      throw new Error('Unexpected GET ' + url)
+    })
+
+    await renderDashboard()
+
+    await waitFor(() =>
+      expect(screen.getAllByTestId('dashboard-item').map(item => item.getAttribute('data-dashboard-id'))).toEqual([
+        'systemInfo',
+      ]),
+    )
+  })
+
+  it('hides dashboard controls without admin permission', async () => {
     mocks.apiGet.mockImplementation((url: string) => {
       if (
         url === '/user/config/DashboardOrder' ||
@@ -653,33 +687,12 @@ describe('dashboard page initial layout', () => {
       throw new Error('Unexpected GET ' + url)
     })
 
-    const { container } = await renderDashboard({
-      permissions: { admin: false, discovery: false },
+    await renderDashboard({
+      permissions: { admin: false },
       superUser: false,
     })
 
-    expect(container.querySelector('[data-dashboard-id="mediaRecommend"]')).not.toBeInTheDocument()
     expect(document.querySelector('.compact-fab-stack')).not.toBeInTheDocument()
-  })
-
-  it('disables automatic grid transitions only while browsing with the glass theme', async () => {
-    mocks.themeName.value = 'glass'
-    mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder' || url === '/user/config/DashboardGridLayout') {
-        return { data: {} }
-      }
-      if (url === '/user/config/Dashboard') return { data: {} }
-      if (url === '/plugin/dashboard/meta') return []
-      throw new Error('Unexpected GET ' + url)
-    })
-
-    await renderDashboard()
-
-    expect(mocks.gridInit).toHaveBeenCalledWith(expect.objectContaining({ animate: false }), expect.any(HTMLElement))
-    await waitFor(() => expect(mocks.grid.setAnimation).toHaveBeenCalledWith(false))
-
-    await fireEvent.click(document.querySelector('.compact-fab--primary') as HTMLElement)
-    await waitFor(() => expect(mocks.grid.setAnimation).toHaveBeenCalledWith(true))
   })
 
   it('keeps the upstream progressive default while an uncached remote profile is loading', async () => {
@@ -694,7 +707,7 @@ describe('dashboard page initial layout', () => {
 
     await renderDashboard()
 
-    expect(screen.getAllByTestId('dashboard-item')).toHaveLength(10)
+    expect(screen.getAllByTestId('dashboard-item')).toHaveLength(9)
     expect(mocks.gridInit).toHaveBeenCalledWith(expect.objectContaining({ animate: false }), expect.any(HTMLElement))
 
     remoteOrder.resolve({ data: { value: [{ id: 'systemInfo', key: '' }] } })
@@ -1215,7 +1228,7 @@ describe('dashboard page initial layout', () => {
 
     await renderDashboard()
 
-    await waitFor(() => expect(screen.getAllByTestId('dashboard-item')).toHaveLength(10))
+    await waitFor(() => expect(screen.getAllByTestId('dashboard-item')).toHaveLength(9))
   })
 
   it('registers the default desktop widgets in target position order', async () => {
@@ -1229,7 +1242,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(10))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
 
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
@@ -1241,13 +1254,9 @@ describe('dashboard page initial layout', () => {
       'cpu',
       'quickActions',
       'systemInfo',
-      'mediaRecommend',
     ])
     const desktopReturnWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
-    expect(desktopReturnWidgets).toHaveLength(10)
-    expect(desktopReturnWidgets.find(widget => widget.id === 'mediaRecommend')).toEqual(
-      expect.objectContaining({ x: 0, y: 33, w: 8 }),
-    )
+    expect(desktopReturnWidgets).toHaveLength(9)
   })
 
   it('registers cached automatic heights without forcing independent columns to share a baseline', async () => {
@@ -1255,7 +1264,6 @@ describe('dashboard page initial layout', () => {
       'MP_DASHBOARD_GRID_AUTO_HEIGHTS',
       JSON.stringify({
         cpu: 18,
-        mediaRecommend: 27,
         mediaStatistic: 11,
         memory: 18,
         quickActions: 9,
@@ -1276,7 +1284,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(10))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
     await waitFor(() => expect(mocks.grid.load).toHaveBeenCalled())
 
     const loadedWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
@@ -1293,7 +1301,6 @@ describe('dashboard page initial layout', () => {
     expect(widgets.cpu).toEqual(expect.objectContaining({ x: 4, y: 22, w: 4, h: 18 }))
     expect(widgets.quickActions).toEqual(expect.objectContaining({ x: 8, y: 22, w: 4, h: 9 }))
     expect(widgets.systemInfo).toEqual(expect.objectContaining({ x: 8, y: 27, w: 4, h: 10 }))
-    expect(widgets.mediaRecommend).toEqual(expect.objectContaining({ x: 0, y: 33, w: 8, h: 27 }))
     await waitFor(() => {
       const autoHeights = JSON.parse(localStorage.getItem('MP_DASHBOARD_GRID_AUTO_HEIGHTS') || '{}')
       expect(autoHeights.speed).toBe(19)
@@ -1493,7 +1500,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(10))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
     mocks.grid.column.mockClear()
     mocks.grid.makeWidget.mockClear()
     mocks.grid.removeAll.mockClear()
@@ -1503,12 +1510,11 @@ describe('dashboard page initial layout', () => {
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('/user/config/DashboardGridLayoutMobile'))
     await waitFor(() => expect(mocks.grid.column).toHaveBeenCalledWith(1, 'list'))
     await waitFor(() => expect(mocks.grid.removeAll).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(10))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
     await waitFor(() => expect(mocks.grid.setAnimation).toHaveBeenCalledWith(true))
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'mediaRecommend',
       'speed',
       'scheduler',
       'cpu',
@@ -1524,7 +1530,6 @@ describe('dashboard page initial layout', () => {
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'mediaRecommend',
       'speed',
       'scheduler',
       'cpu',
@@ -1543,7 +1548,7 @@ describe('dashboard page initial layout', () => {
     await waitFor(() => expect(desktopProfileReads).toBe(2))
     await waitFor(() => expect(mocks.grid.column).toHaveBeenCalledWith(12, 'moveScale'))
     await waitFor(() => expect(mocks.grid.removeAll).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(10))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
@@ -1554,7 +1559,6 @@ describe('dashboard page initial layout', () => {
       'cpu',
       'quickActions',
       'systemInfo',
-      'mediaRecommend',
     ])
     mocks.grid.makeWidget.mockClear()
 
@@ -1570,7 +1574,6 @@ describe('dashboard page initial layout', () => {
       'cpu',
       'quickActions',
       'systemInfo',
-      'mediaRecommend',
     ])
   })
 

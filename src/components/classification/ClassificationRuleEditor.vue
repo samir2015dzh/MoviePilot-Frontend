@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import type {
   ClassificationCategory,
   ClassificationConditionNode,
@@ -16,7 +15,7 @@ import {
 } from '@/utils/mediaClassification'
 import ClassificationConditionBuilder from './ClassificationConditionBuilder.vue'
 
-const MEDIA_TYPES: ClassificationMediaType[] = ['电影', '电视剧', '音乐']
+const MEDIA_TYPES: ClassificationMediaType[] = ['电影', '电视剧']
 const DEFAULT_MAX_RULES = 200
 const DEFAULT_MAX_CONDITION_DEPTH = 8
 const classificationRuleMenuProps = {
@@ -426,45 +425,6 @@ watch(
       ?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
   },
 )
-/** 按规则 ID 重新查找当前索引；过滤或重排后不会移动、复制或删除另一条规则。 */
-function nativeRuleMenu(rule: ClassificationRule): NativeCardMenuBinding {
-  return {
-    key: rule.id,
-    title: rule.name || rule.id,
-    available: () => visibleRuleIds.value.has(rule.id),
-    items: () => {
-      const index = draftRules.value.findIndex(item => item.id === rule.id)
-      if (index < 0) return []
-      const name = { name: rule.name || rule.id }
-      return [
-        nativeCardAction('up', {
-          title: t('setting.classification.rule.moveUp', name),
-          icon: 'mdi-arrow-up',
-          enabled: !isFiltering.value && index > 0,
-          invoke: () => moveRule(index, index - 1),
-        }),
-        nativeCardAction('down', {
-          title: t('setting.classification.rule.moveDown', name),
-          icon: 'mdi-arrow-down',
-          enabled: !isFiltering.value && index < draftRules.value.length - 1,
-          invoke: () => moveRule(index, index + 1),
-        }),
-        nativeCardAction('copy', {
-          title: t('setting.classification.rule.copy', name),
-          icon: 'mdi-content-copy',
-          enabled: !hasReachedLimit.value,
-          invoke: () => copyRule(index),
-        }),
-        nativeCardAction('delete', {
-          title: t('setting.classification.rule.delete', name),
-          icon: 'mdi-delete-outline',
-          color: 'error',
-          invoke: () => deleteRule(index),
-        }),
-      ]
-    },
-  }
-}
 </script>
 
 <template>
@@ -535,7 +495,6 @@ function nativeRuleMenu(rule: ClassificationRule): NativeCardMenuBinding {
     >
       <template #item="{ element: rule, index }">
         <VCard
-          v-native-card-menu="nativeRuleMenu(rule)"
           v-show="visibleRuleIds.has(rule.id)"
           class="classification-rule"
           :class="{ 'classification-rule--expanded': expandedRuleId === rule.id }"
@@ -591,7 +550,6 @@ function nativeRuleMenu(rule: ClassificationRule): NativeCardMenuBinding {
               <template #activator="{ props: menuProps }">
                 <IconBtn
                   v-bind="menuProps"
-                  data-native-card-menu-trigger
                   icon="mdi-dots-vertical"
                   variant="text"
                   :aria-label="t('setting.classification.rule.actionsAria', { name: rule.name || rule.id })"
@@ -806,8 +764,6 @@ function nativeRuleMenu(rule: ClassificationRule): NativeCardMenuBinding {
 }
 
 .classification-rule-editor {
-  --glass-button-surface-hover: rgba(var(--v-theme-primary), 0.12);
-
   display: grid;
   gap: 12px;
   min-width: 0;
@@ -855,15 +811,6 @@ function nativeRuleMenu(rule: ClassificationRule): NativeCardMenuBinding {
   border: 1px solid var(--classification-border, rgba(var(--v-border-color), var(--v-border-opacity)));
   border-radius: 8px;
   background-color: var(--classification-panel-raised, rgb(var(--v-theme-surface)));
-}
-
-:global(html[data-theme='glass'] .classification-rule) {
-  border-color: var(--glass-border-raised) !important;
-  -webkit-backdrop-filter: var(--glass-raised-backdrop-filter) !important;
-  backdrop-filter: var(--glass-raised-backdrop-filter) !important;
-  background-color: var(--glass-surface-raised) !important;
-  background-image: var(--glass-sheen) !important;
-  box-shadow: var(--glass-shadow-raised) !important;
 }
 
 .classification-rule-head {

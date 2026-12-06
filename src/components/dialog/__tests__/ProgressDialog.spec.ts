@@ -11,7 +11,7 @@ afterEach(() => {
 })
 
 describe('进度弹窗的表面对比度', () => {
-  it.each(['glass', 'plain'])('%s 材质使用表面文字与主色进度条', async theme => {
+  it.each(['light', 'dark'])('%s 配色使用表面文字与主色进度条', async theme => {
     vuetify.theme.global.name.value = theme
     await renderWithProviders(ProgressDialog, {
       props: { modelValue: true, text: '正在整理演示电影（1/3）', value: 35 },

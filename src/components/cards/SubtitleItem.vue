@@ -123,7 +123,7 @@ watch(
       class="pa-3 subtitle-item overflow-hidden"
       :class="{
         'app-hover-lift-card mb-2 rounded': !isDesktopLayout,
-        'subtitle-item--desktop no-blur': isDesktopLayout,
+        'subtitle-item--desktop': isDesktopLayout,
         'border-start border-success border-3 opacity-85': isDownloaded,
       }"
       @click="handleAddDownload"
@@ -250,7 +250,6 @@ watch(
 
 .subtitle-item--desktop {
   border-radius: 0 !important;
-  backdrop-filter: none !important;
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;

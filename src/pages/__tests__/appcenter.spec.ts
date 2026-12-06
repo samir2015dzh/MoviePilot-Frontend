@@ -77,7 +77,6 @@ async function renderAppCenter(items: PluginSidebarNavItem[], permissions: Recor
       user: {
         permissions: {
           admin: false,
-          discovery: true,
           features: {},
           manage: false,
           search: true,
@@ -158,25 +157,18 @@ describe('app center plugin navigation', () => {
     expect(screen.getByText('插件入口')).toBeInTheDocument()
   })
 
-  it('keeps resource search and omits the standalone music search menu', async () => {
-    await renderAppCenter([])
-
-    expect(await screen.findByText('搜索结果')).toBeInTheDocument()
-    expect(screen.queryByText('音乐搜索')).not.toBeInTheDocument()
-  })
-
   it('uses the shared category, admin and feature permission semantics', async () => {
     await renderAppCenter(
       [
         createNavItem({ permission: null, plugin_id: 'open', title: 'Open plugin' }),
         createNavItem({ permission: 'manage', plugin_id: 'category-denied', title: 'Category denied plugin' }),
         createNavItem({ permission: 'admin', plugin_id: 'admin-denied', title: 'Admin denied plugin' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'feature-denied', title: 'Feature denied plugin' }),
-        createNavItem({ permission: 'discovery', plugin_id: 'allowed', title: 'Allowed plugin' }),
+        createNavItem({ permission: 'search', plugin_id: 'feature-denied', title: 'Feature denied plugin' }),
+        createNavItem({ permission: 'search', plugin_id: 'allowed', title: 'Allowed plugin' }),
       ],
       {
         admin: true,
-        discovery: true,
+        search: true,
         features: {
           'plugin.allowed.main': true,
           'plugin.feature-denied.main': false,
@@ -194,7 +186,6 @@ describe('app center plugin navigation', () => {
     const userStore = useUserStore()
     userStore.setPermissions({
       admin: true,
-      discovery: true,
       features: {
         'plugin.allowed.main': true,
         'plugin.feature-denied.main': true,

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { manageNotificationChannel, rotateAppPushInstance } from '@/api/manage'
+import { manageNotificationChannel } from '@/api/manage'
 import { stripLegacyChannelAuthorization } from '@/api/authorization'
 import { NotificationConf } from '@/api/types'
 import { useToast } from 'vue-toastification'
@@ -7,26 +7,11 @@ import { cloneDeep } from 'lodash-es'
 import QRCode from 'qrcode'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
-import { WEB_PUSH_PERMISSION_REQUEST_KEY, type WebPushPermissionRequester } from '@/composables/useWebPushNotifications'
 
 // 显示器宽度
 const display = useDisplay()
 
 const { t } = useI18n()
-
-const requestWebPushPermission = inject<WebPushPermissionRequester | null>(WEB_PUSH_PERMISSION_REQUEST_KEY, null)
-const webPushPermission = ref<NotificationPermission | null>(
-  typeof Notification === 'undefined' ? null : Notification.permission,
-)
-const webPushPermissionLoading = ref(false)
-const webPushSupported = computed(
-  () =>
-    typeof window !== 'undefined' &&
-    typeof navigator !== 'undefined' &&
-    'serviceWorker' in navigator &&
-    'PushManager' in window &&
-    typeof Notification !== 'undefined',
-)
 
 // 定义输入
 const props = defineProps({
@@ -69,35 +54,6 @@ const notificationInfo = ref<NotificationConf>({
   enabled: false,
   config: {},
 })
-
-const appPushManualPanel = ref<string>()
-const appPushRotating = ref(false)
-const appPushCanRotate = computed(() => {
-  const saved = props.notifications.find(item => item.id === notificationInfo.value.id)
-  return Boolean(
-    saved?.enabled &&
-    saved.type === 'apppush' &&
-    saved.name === notificationInfo.value.name &&
-    !saved.config?.PUSH_RELAY_KEY &&
-    !notificationInfo.value.config?.PUSH_RELAY_KEY &&
-    String(saved.config?.PUSH_SERVER_URL || '').trim() ===
-      String(notificationInfo.value.config?.PUSH_SERVER_URL || '').trim(),
-  )
-})
-
-/** 仅为已保存的渠道发起轮换，草稿地址和手工密钥不会进入此请求。 */
-async function rotateAppPush() {
-  if (!appPushCanRotate.value) return
-  appPushRotating.value = true
-  try {
-    await rotateAppPushInstance(notificationInfo.value.name)
-    $toast.success(t('notification.apppush.rotated'))
-  } catch (error) {
-    $toast.error(error instanceof Error ? error.message : t('notification.apppush.rotateFailed'))
-  } finally {
-    appPushRotating.value = false
-  }
-}
 
 // 消息类型下拉字典
 const notificationTypes = [
@@ -280,7 +236,6 @@ function openNotificationInfoDialog() {
   // 替换成深复制，避免修改时影响原数据
   notificationInfo.value = cloneDeep(props.notification)
   notificationInfo.value.config = stripLegacyChannelAuthorization(notificationInfo.value.config || {})
-  appPushManualPanel.value = notificationInfo.value.config?.PUSH_RELAY_KEY ? 'manual' : undefined
   ensureWechatConfigDefaults(notificationInfo.value)
   ensureWechatClawBotConfigDefaults(notificationInfo.value)
   notificationInfoDialog.value = true
@@ -289,30 +244,6 @@ function openNotificationInfoDialog() {
       autoGenerateQrcode: true,
       autoRefreshExpired: true,
     })
-  }
-}
-
-/** 通过设置页按钮发起订阅，满足 iOS 对用户激活上下文的要求。 */
-async function enableWebPushNotifications() {
-  if (webPushPermissionLoading.value || !webPushSupported.value || !requestWebPushPermission) return
-
-  webPushPermissionLoading.value = true
-  try {
-    const permission = await requestWebPushPermission()
-    if (permission) webPushPermission.value = permission
-
-    if (permission === 'granted') {
-      $toast.success(t('notification.webpush.permissionGranted'))
-    } else if (permission === 'denied') {
-      $toast.error(t('notification.webpush.permissionDenied'))
-    } else {
-      $toast.error(t('notification.webpush.permissionRequestFailed'))
-    }
-  } catch (error) {
-    console.error(error)
-    $toast.error(t('notification.webpush.permissionRequestFailed'))
-  } finally {
-    webPushPermissionLoading.value = false
   }
 }
 
@@ -560,19 +491,7 @@ onMounted(() => {
       <VDivider />
       <VCardText>
         <p
-          v-if="
-            [
-              'telegram',
-              'wechat',
-              'wechatclawbot',
-              'feishu',
-              'qqbot',
-              'discord',
-              'slack',
-              'vocechat',
-              'synologychat',
-            ].includes(notificationInfo.type)
-          "
+          v-if="['telegram', 'wechat', 'wechatclawbot'].includes(notificationInfo.type)"
           class="text-caption text-medium-emphasis mb-4"
         >
           {{ t('channelAuthorization.configHint') }}
@@ -835,74 +754,6 @@ onMounted(() => {
               </VCard>
             </VCol>
           </VRow>
-          <VRow v-else-if="notificationInfo.type == 'feishu'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_APP_ID"
-                :label="t('notification.feishu.appId')"
-                :hint="t('notification.feishu.appIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-application"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_APP_SECRET"
-                :label="t('notification.feishu.appSecret')"
-                :hint="t('notification.feishu.appSecretHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_OPEN_ID"
-                :label="t('notification.feishu.openId')"
-                :placeholder="t('notification.feishu.openIdPlaceholder')"
-                :hint="t('notification.feishu.openIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-account"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_CHAT_ID"
-                :label="t('notification.feishu.chatId')"
-                :placeholder="t('notification.feishu.chatIdPlaceholder')"
-                :hint="t('notification.feishu.chatIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-chat-processing"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_VERIFICATION_TOKEN"
-                :label="t('notification.feishu.verificationToken')"
-                :hint="t('notification.feishu.verificationTokenHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-shield-key"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.FEISHU_ENCRYPT_KEY"
-                :label="t('notification.feishu.encryptKey')"
-                :hint="t('notification.feishu.encryptKeyHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-lock"
-              />
-            </VCol>
-          </VRow>
           <VRow v-else-if="notificationInfo.type == 'telegram'">
             <VCol cols="12" md="6">
               <VTextField
@@ -950,335 +801,6 @@ onMounted(() => {
                 persistent-hint
                 prepend-inner-icon="mdi-web"
               />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'slack'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.SLACK_OAUTH_TOKEN"
-                :label="t('notification.slack.oauthToken')"
-                :placeholder="t('notification.slack.oauthTokenPlaceholder')"
-                :hint="t('notification.slack.oauthTokenHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.SLACK_APP_TOKEN"
-                :label="t('notification.slack.appToken')"
-                :placeholder="t('notification.slack.appTokenPlaceholder')"
-                :hint="t('notification.slack.appTokenHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-application"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.SLACK_CHANNEL"
-                :label="t('notification.slack.channel')"
-                :placeholder="t('notification.slack.channelPlaceholder')"
-                :hint="t('notification.slack.channelHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-pound"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'discord'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.DISCORD_BOT_TOKEN"
-                :label="t('notification.discord.botToken')"
-                :hint="t('notification.discord.botTokenHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key-variant"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.DISCORD_GUILD_ID"
-                :label="t('notification.discord.guildId')"
-                :placeholder="t('notification.discord.guildIdPlaceholder')"
-                :hint="t('notification.discord.guildIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-pound"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.DISCORD_CHANNEL_ID"
-                :label="t('notification.discord.channelId')"
-                :placeholder="t('notification.discord.channelIdPlaceholder')"
-                :hint="t('notification.discord.channelIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-pound-box"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'synologychat'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.SYNOLOGYCHAT_WEBHOOK"
-                :label="t('notification.synologychat.webhook')"
-                :hint="t('notification.synologychat.webhookHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-webhook"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.SYNOLOGYCHAT_TOKEN"
-                :label="t('notification.synologychat.token')"
-                :hint="t('notification.synologychat.tokenHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'dingtalk'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12">
-              <VTextField
-                v-model="notificationInfo.config.DINGTALK_WEBHOOK"
-                :label="t('notification.dingtalk.webhook')"
-                :hint="t('notification.dingtalk.webhookHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-webhook"
-              />
-            </VCol>
-            <VCol cols="12">
-              <VTextField
-                v-model="notificationInfo.config.DINGTALK_SECRET"
-                :label="t('notification.dingtalk.secret')"
-                :hint="t('notification.dingtalk.secretHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-shield-key"
-                type="password"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'vocechat'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.VOCECHAT_HOST"
-                :label="t('notification.vocechat.host')"
-                :hint="t('notification.vocechat.hostHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-server"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.VOCECHAT_API_KEY"
-                :label="t('notification.vocechat.apiKey')"
-                :hint="t('notification.vocechat.apiKeyHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.VOCECHAT_CHANNEL_ID"
-                :label="t('notification.vocechat.channelId')"
-                :placeholder="t('notification.vocechat.channelIdPlaceholder')"
-                :hint="t('notification.vocechat.channelIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-pound"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'qqbot'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.QQ_APP_ID"
-                :label="t('notification.qqbot.appId')"
-                :hint="t('notification.qqbot.appIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-application"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.QQ_APP_SECRET"
-                :label="t('notification.qqbot.appSecret')"
-                :hint="t('notification.qqbot.appSecretHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-key"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.QQ_OPENID"
-                :label="t('notification.qqbot.openId')"
-                :placeholder="t('notification.qqbot.openIdPlaceholder')"
-                :hint="t('notification.qqbot.openIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-account"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.QQ_GROUP_OPENID"
-                :label="t('notification.qqbot.groupOpenId')"
-                :placeholder="t('notification.qqbot.groupOpenIdPlaceholder')"
-                :hint="t('notification.qqbot.groupOpenIdHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-account-group"
-              />
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'apppush'">
-            <VCol cols="12">
-              <VTextField v-model="notificationInfo.name" :label="t('notification.name')" />
-            </VCol>
-            <VCol cols="12">
-              <VTextField
-                v-model="notificationInfo.config.PUSH_SERVER_URL"
-                :label="t('notification.apppush.server')"
-                placeholder="https://push.example.com"
-                :hint="t('notification.apppush.serverHint')"
-                persistent-hint
-              />
-            </VCol>
-            <VCol cols="12">
-              <VExpansionPanels v-model="appPushManualPanel" variant="accordion">
-                <VExpansionPanel value="manual" :title="t('notification.apppush.manual')">
-                  <VExpansionPanelText>
-                    <VTextField
-                      v-model="notificationInfo.config.PUSH_RELAY_KEY"
-                      type="password"
-                      autocomplete="new-password"
-                      :label="t('notification.apppush.key')"
-                      :hint="t('notification.apppush.keyHint')"
-                      persistent-hint
-                    />
-                  </VExpansionPanelText>
-                </VExpansionPanel>
-              </VExpansionPanels>
-            </VCol>
-            <VCol cols="12"
-              ><VAlert type="info" variant="tonal">{{ t('notification.apppush.hint') }}</VAlert></VCol
-            >
-            <VCol v-if="appPushCanRotate" cols="12">
-              <VBtn variant="tonal" :loading="appPushRotating" prepend-icon="mdi-key-change" @click="rotateAppPush">
-                {{ t('notification.apppush.rotate') }}
-              </VBtn>
-            </VCol>
-          </VRow>
-          <VRow v-else-if="notificationInfo.type == 'webpush'">
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.name"
-                :label="t('notification.name')"
-                :placeholder="t('notification.name')"
-                :hint="t('notification.nameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-label"
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VTextField
-                v-model="notificationInfo.config.WEBPUSH_USERNAME"
-                :label="t('notification.webpush.username')"
-                :hint="t('notification.webpush.usernameHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-account"
-              />
-            </VCol>
-            <VCol cols="12">
-              <VAlert v-if="!webPushSupported" type="warning" variant="tonal">
-                {{ t('notification.webpush.unsupported') }}
-              </VAlert>
-              <div v-else-if="webPushPermission === 'granted'" class="d-flex flex-column align-start gap-3">
-                <VAlert type="success" variant="tonal" class="w-100">
-                  {{ t('notification.webpush.permissionAllowed') }}
-                </VAlert>
-                <VBtn
-                  color="primary"
-                  variant="tonal"
-                  prepend-icon="mdi-bell-ring-outline"
-                  :loading="webPushPermissionLoading"
-                  @click.stop="enableWebPushNotifications"
-                >
-                  {{ t('notification.webpush.retry') }}
-                </VBtn>
-              </div>
-              <VAlert v-else-if="webPushPermission === 'denied'" type="warning" variant="tonal">
-                {{ t('notification.webpush.permissionDeniedHint') }}
-              </VAlert>
-              <div v-else class="d-flex flex-wrap align-center gap-3">
-                <VBtn
-                  color="primary"
-                  variant="tonal"
-                  prepend-icon="mdi-bell-ring-outline"
-                  :loading="webPushPermissionLoading"
-                  @click.stop="enableWebPushNotifications"
-                >
-                  {{ t('notification.webpush.enable') }}
-                </VBtn>
-                <span class="text-body-2 text-medium-emphasis">
-                  {{ t('notification.webpush.enableHint') }}
-                </span>
-              </div>
             </VCol>
           </VRow>
           <VRow v-else>

@@ -375,7 +375,7 @@ describe('dashboard media server cards', () => {
       if (url === 'mediaserver/clients') {
         return [
           { name: 'home-a', type: 'emby' },
-          { name: 'home-b', type: 'plex' },
+          { name: 'home-b', type: 'emby' },
         ]
       }
       if (url === 'mediaserver/library') {
@@ -402,7 +402,7 @@ describe('dashboard media server cards', () => {
       if (url === 'mediaserver/clients') {
         return [
           { name: 'home-a', type: 'emby' },
-          { name: 'home-b', type: 'plex' },
+          { name: 'home-b', type: 'emby' },
         ]
       }
       if (url === 'mediaserver/playing') {

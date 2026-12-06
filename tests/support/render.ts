@@ -45,7 +45,6 @@ export async function renderWithProviders(component: Component, options: RenderW
     routes: routes ?? [{ path: '/:pathMatch(.*)*', component: EmptyRoute, meta: initialRouteMeta }],
   })
   await router.push(initialRoute)
-  i18n.global.locale.value = 'zh-CN'
 
   const pinia = createTestingPinia({
     createSpy: vi.fn,

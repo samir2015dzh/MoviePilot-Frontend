@@ -1,5 +1,4 @@
 import type { MediaDataSource, MediaInfo, NotExistMediaInfo, Site, Subscribe, TmdbEpisode } from '@/api/types'
-import vuetify from '@/plugins/vuetify'
 import MediaDetailView from '@/views/discover/MediaDetailView.vue'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
@@ -37,19 +36,13 @@ import api from '@/api'
 import { ApiRequestError } from '@/api/client'
 import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
 import { getSharedData, invalidateSharedData } from '@/utils/sharedDataCache'
-import { NativeLayoutAdapter } from '@/native/layout'
 import { defineComponent, h, type PropType } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeEach(() => {
   invalidateSharedData()
   server.use(http.post('http://localhost/api/v1/media/status', () => new HttpResponse(null, { status: 404 })))
   server.use(http.get('http://localhost/api/v1/media/mapping', () => apiJson(null)))
-})
-
-afterEach(() => {
-  new NativeLayoutAdapter(document, window).setActive(false)
-  delete window.MoviePilotNative
 })
 
 const mocks = vi.hoisted(() => ({
@@ -204,7 +197,6 @@ async function renderDetail(options: RenderDetailOptions = {}) {
       },
       user: {
         permissions: options.permissions ?? {
-          discovery: true,
           manage: false,
           search: true,
           subscribe: true,
@@ -316,21 +308,6 @@ describe('MediaDetailView detail and actions', () => {
       media_source: media.media_source,
       type_name: media.type,
     })
-  })
-
-  it('applies the glass backdrop fade treatment in the glass theme', async () => {
-    const previousTheme = vuetify.theme.global.name.value
-
-    try {
-      vuetify.theme.global.name.value = 'glass'
-      const { container } = await renderDetail()
-
-      expect(await screen.findByRole('heading', { name: /详情测试电影/ })).toBeInTheDocument()
-      expect(container.querySelector('.media-detail-glass')).toBeInTheDocument()
-      expect(container.querySelector('.media-detail-transparent')).not.toBeInTheDocument()
-    } finally {
-      vuetify.theme.global.name.value = previousTheme
-    }
   })
 
   it('renders legal empty media separately from loading', async () => {
@@ -526,7 +503,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('hides search and subscribe actions without permissions', async () => {
     const { container } = await renderDetail({
-      permissions: { discovery: true, manage: false, search: false, subscribe: false },
+      permissions: { manage: false, search: false, subscribe: false },
     })
 
     expect(await screen.findByRole('heading', { name: /详情测试电影/ })).toBeInTheDocument()
@@ -556,7 +533,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('keeps two available auxiliary actions in a compact group without a subscribe permission', async () => {
     const { container } = await renderDetail({
-      permissions: { discovery: true, manage: false, search: true, subscribe: false },
+      permissions: { manage: false, search: true, subscribe: false },
     })
     const actions = container.querySelector('.media-actions')
     const secondary = actions?.querySelector('.media-action-secondary')
@@ -571,7 +548,7 @@ describe('MediaDetailView detail and actions', () => {
   it('renders one auxiliary action when search and subscription are unavailable', async () => {
     const { container } = await renderDetail({
       existsResponse: { data: { item: { id: 'library-playback' } }, success: true },
-      permissions: { discovery: true, manage: false, search: false, subscribe: false },
+      permissions: { manage: false, search: false, subscribe: false },
     })
     const actions = container.querySelector('.media-actions')
     const secondary = actions?.querySelector('.media-action-secondary')
@@ -708,88 +685,6 @@ describe('MediaDetailView detail and actions', () => {
       }),
     )
     expect(mocks.toastError).not.toHaveBeenCalled()
-  })
-
-  it('keeps media detail actions in the page when native chrome is active', async () => {
-    new NativeLayoutAdapter(document, window).setActive(true)
-    await renderDetail({ existsResponse: { data: { item: { id: 'library-movie' } }, success: true } })
-
-    expect(await screen.findByRole('button', { name: /搜索字幕/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /订阅/ })).toBeVisible()
-    expect(screen.getByRole('button', { name: /在线播放/ })).toBeVisible()
-    expect(document.querySelector('[data-native-page-actions]')).toBeNull()
-  })
-
-  it('selects an available TV episode and sends its media server item to native playback', async () => {
-    const media = createSubscribeTv({ media_id: '9301', tmdb_id: 9301, title: '多集电视剧' })
-    const episodeOverview = '阿隆迪尔发现加拉德瑞尔留下的线索，踏上穿越中土世界的旅程。'
-    const playbackOpen = vi.fn()
-    const adapter = new NativeLayoutAdapter(document, window)
-    adapter.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: vi.fn(),
-    }
-    window.addEventListener('moviepilot:playback-open', playbackOpen)
-    server.use(
-      mediaRemoteExistsHandler({ 1: [1, 2] }),
-      http.get('http://localhost/api/v1/mediaserver/episodes', ({ request }) => {
-        expect(new URL(request.url).searchParams.get('itemid')).toBe('library-tv')
-        expect(new URL(request.url).searchParams.get('server')).toBe('Emby-客厅')
-        return apiJson({ 1: { 1: 'episode-1', 3: 'episode-3' }, 2: { 1: 'season-2-episode-1' } })
-      }),
-      tmdbSeasonEpisodesHandler(9301, 1, [
-        createTmdbEpisode({
-          air_date: '2022-09-01',
-          episode_number: 1,
-          name: '第一集',
-          overview: episodeOverview,
-          runtime: 68,
-          season_number: 1,
-          still_path: '/episode-1.jpg',
-        }),
-        createTmdbEpisode({ episode_number: 3, name: '第三集', season_number: 1, still_path: '/episode-3.jpg' }),
-      ]),
-    )
-    await renderDetail({
-      media,
-      existsResponse: { data: { item: { id: 'library-tv', server: 'Emby-客厅' } }, success: true },
-      type: '电视剧',
-    })
-
-    await userEvent.setup().click(await screen.findByRole('button', { name: /在线播放/ }))
-    expect(await screen.findByText('第一集')).toBeVisible()
-    expect(screen.getByText('第三集')).toBeVisible()
-    const picker = screen.getByRole('dialog')
-    expect(picker.querySelector('[data-native-dialog-close]')).not.toBeNull()
-    expect(picker.querySelector('img[src="https://image.tmdb.example.com/t/p/w500/episode-1.jpg"]')).not.toBeNull()
-    const firstEpisode = picker.querySelector<HTMLElement>('.episode-picker__episode')
-    expect(firstEpisode).not.toBeNull()
-    expect(firstEpisode?.querySelector('.episode-picker__date')).toHaveTextContent('2022-09-01')
-    expect(firstEpisode?.querySelector('.episode-picker__runtime')).toHaveTextContent('68 min')
-    expect(firstEpisode?.querySelector('.episode-picker__overview')).toHaveTextContent(episodeOverview)
-    const episodeWithoutOverview = picker.querySelectorAll<HTMLElement>('.episode-picker__episode')[1]
-    expect(episodeWithoutOverview.querySelector('.episode-picker__overview')).toBeNull()
-    expect(screen.queryByText(/S01E02/)).toBeNull()
-    await fireEvent.click(screen.getByText('第三集'))
-
-    await waitFor(() =>
-      expect(playbackOpen).toHaveBeenCalledWith(
-        expect.objectContaining({
-          detail: {
-            episode: 3,
-            itemId: 'episode-3',
-            season: 1,
-            server: 'Emby-客厅',
-            title: '多集电视剧 · S01E03 · 第三集',
-          },
-        }),
-      ),
-    )
-    expect(mocks.openMediaServerItem).not.toHaveBeenCalled()
-    window.removeEventListener('moviepilot:playback-open', playbackOpen)
-    adapter.setActive(false)
   })
 
   it('shows the backend message for a rejected play response', async () => {
@@ -1051,6 +946,51 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     await flushPromises()
     expect(episodeRequest).toHaveBeenCalledOnce()
     expect(existsRequest).toHaveBeenCalledOnce()
+  })
+
+  it('shows season ratings in the panel title and episode ratings beside the air date', async () => {
+    const media = createSubscribeTv({
+      season_info: [
+        createMediaSeason({ episode_count: 2, season_number: 1, vote_average: 8.25 }),
+        createMediaSeason({ episode_count: 2, season_number: 2, vote_average: 0 }),
+      ],
+      title: '评分展示剧',
+      tmdb_id: 8712,
+    })
+    const { container } = await renderDetail({ media, type: '电视剧' })
+    server.use(
+      tmdbSeasonEpisodesHandler(8712, 1, [
+        createTmdbEpisode({
+          air_date: '2024-01-01',
+          episode_number: 1,
+          name: '有评分',
+          season_number: 1,
+          vote_average: 7.6,
+        }),
+        createTmdbEpisode({
+          air_date: '2024-01-08',
+          episode_number: 2,
+          name: '无评分',
+          season_number: 1,
+          vote_average: 0,
+        }),
+      ]),
+      mediaRemoteExistsHandler({}),
+    )
+
+    const panelTitles = await waitFor(() => {
+      const titles = [...container.querySelectorAll<HTMLElement>('.v-expansion-panel-title')]
+      expect(titles).toHaveLength(2)
+      return titles
+    })
+    // 有评分的季在标题直接显示一位小数评分，评分为 0 的季不显示。
+    expect(panelTitles[0]).toHaveTextContent('8.3')
+    expect(panelTitles[1]).not.toHaveTextContent(/\d\.\d/)
+
+    await fireEvent.click(panelTitles[0])
+    await screen.findByRole('heading', { name: '1 - 有评分' })
+    const ratings = [...container.querySelectorAll<HTMLElement>('.media-episode-rating')]
+    expect(ratings.map(rating => rating.textContent?.trim())).toEqual(['7.6'])
   })
 
   it('opens the season subscription dialog with the selected season and episode group', async () => {

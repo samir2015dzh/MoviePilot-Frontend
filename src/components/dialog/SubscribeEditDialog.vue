@@ -8,16 +8,7 @@ import type { DownloadDirectory, DownloaderConf, FilterRuleGroup, Site, Subscrib
 import { useDisplay } from 'vuetify'
 import { useConfirm } from '@/composables/useConfirm'
 import { useI18n } from 'vue-i18n'
-import {
-  qualityOptions,
-  resolutionOptions,
-  effectOptions,
-  audioQualityOptions,
-  audioFormatOptions,
-  audioBitrateOptions,
-  audioBitDepthOptions,
-  audioSampleRateOptions,
-} from '@/api/constants'
+import { qualityOptions, resolutionOptions, effectOptions } from '@/api/constants'
 import { useUserStore } from '@/stores'
 import {
   buildDownloadDirectoryOptions,
@@ -157,7 +148,6 @@ function getSubscribeDisplayName() {
 function getDefaultSubscribeTypeName() {
   if (props.type === '电影') return t('mediaType.movie')
   if (props.type === '电视剧') return t('mediaType.tv')
-  if (props.type === '音乐') return t('mediaType.music')
   return props.type ?? ''
 }
 
@@ -243,8 +233,7 @@ async function saveDefaultSubscribeConfig() {
   try {
     let subscribe_config_url = ''
     if (props.type === '电影') subscribe_config_url = 'system/setting/DefaultMovieSubscribeConfig'
-    else if (props.type === '电视剧') subscribe_config_url = 'system/setting/DefaultTvSubscribeConfig'
-    else subscribe_config_url = 'system/setting/DefaultMusicSubscribeConfig'
+    else subscribe_config_url = 'system/setting/DefaultTvSubscribeConfig'
 
     await api.post<null>(subscribe_config_url, subscribeForm.value, { feedback: 'silent' })
     $toast.success(t('dialog.subscribeEdit.defaultSaveSuccess', { type: typeName }))
@@ -266,8 +255,7 @@ async function queryDefaultSubscribeConfig() {
   try {
     let subscribe_config_url = ''
     if (props.type === '电影') subscribe_config_url = 'system/setting/public/DefaultMovieSubscribeConfig'
-    else if (props.type === '电视剧') subscribe_config_url = 'system/setting/public/DefaultTvSubscribeConfig'
-    else subscribe_config_url = 'system/setting/public/DefaultMusicSubscribeConfig'
+    else subscribe_config_url = 'system/setting/public/DefaultTvSubscribeConfig'
 
     const result = await api.get<{ value?: Record<string, unknown> }>(subscribe_config_url)
 
@@ -365,7 +353,6 @@ const savePathModel = computed({
 
 // 仅电视剧订阅支持全集洗版，电影保持原有洗版逻辑
 const isTvSubscribe = computed(() => props.type === '电视剧' || subscribeForm.value.type === '电视剧')
-const isMusicSubscribe = computed(() => props.type === '音乐' || subscribeForm.value.type === '音乐')
 
 watch(
   () => subscribeForm.value.best_version,
@@ -449,7 +436,7 @@ onMounted(() => {
                     />
                   </VCol>
                 </VRow>
-                <VRow v-if="!isMusicSubscribe">
+                <VRow>
                   <VCol cols="12" md="4">
                     <VAutocomplete
                       v-model="subscribeForm.quality"
@@ -481,67 +468,6 @@ onMounted(() => {
                     />
                   </VCol>
                 </VRow>
-                <template v-else>
-                  <VRow>
-                    <VCol cols="12" md="4">
-                      <VAutocomplete
-                        v-model="subscribeForm.audio_quality"
-                        :label="t('dialog.subscribeEdit.audioQuality')"
-                        :items="audioQualityOptions"
-                        :hint="t('dialog.subscribeEdit.audioQualityHint')"
-                        clearable
-                        persistent-hint
-                        prepend-inner-icon="mdi-waveform"
-                      />
-                    </VCol>
-                    <VCol cols="12" md="4">
-                      <VAutocomplete
-                        v-model="subscribeForm.audio_format"
-                        :label="t('dialog.subscribeEdit.audioFormat')"
-                        :items="audioFormatOptions"
-                        :hint="t('dialog.subscribeEdit.audioFormatHint')"
-                        clearable
-                        persistent-hint
-                        prepend-inner-icon="mdi-file-music-outline"
-                      />
-                    </VCol>
-                    <VCol cols="12" md="4">
-                      <VAutocomplete
-                        v-model="subscribeForm.min_bitrate"
-                        :label="t('dialog.subscribeEdit.minBitrate')"
-                        :items="audioBitrateOptions"
-                        :hint="t('dialog.subscribeEdit.minBitrateHint')"
-                        clearable
-                        persistent-hint
-                        prepend-inner-icon="mdi-speedometer"
-                      />
-                    </VCol>
-                  </VRow>
-                  <VRow>
-                    <VCol cols="12" md="6">
-                      <VAutocomplete
-                        v-model="subscribeForm.min_bit_depth"
-                        :label="t('dialog.subscribeEdit.minBitDepth')"
-                        :items="audioBitDepthOptions"
-                        :hint="t('dialog.subscribeEdit.minBitDepthHint')"
-                        clearable
-                        persistent-hint
-                        prepend-inner-icon="mdi-numeric"
-                      />
-                    </VCol>
-                    <VCol cols="12" md="6">
-                      <VAutocomplete
-                        v-model="subscribeForm.min_sample_rate"
-                        :label="t('dialog.subscribeEdit.minSampleRate')"
-                        :items="audioSampleRateOptions"
-                        :hint="t('dialog.subscribeEdit.minSampleRateHint')"
-                        clearable
-                        persistent-hint
-                        prepend-inner-icon="mdi-sine-wave"
-                      />
-                    </VCol>
-                  </VRow>
-                </template>
                 <VRow>
                   <VCol cols="12">
                     <VAutocomplete
@@ -617,11 +543,7 @@ onMounted(() => {
                     <VSwitch
                       v-model="subscribeForm.best_version"
                       :label="t('dialog.subscribeEdit.bestVersion')"
-                      :hint="
-                        isMusicSubscribe
-                          ? t('dialog.subscribeEdit.musicBestVersionHint')
-                          : t('dialog.subscribeEdit.bestVersionHint')
-                      "
+                      :hint="t('dialog.subscribeEdit.bestVersionHint')"
                       persistent-hint
                     />
                   </VCol>
@@ -633,7 +555,7 @@ onMounted(() => {
                       persistent-hint
                     />
                   </VCol>
-                  <VCol v-if="!isMusicSubscribe" cols="12" md="4">
+                  <VCol cols="12" md="4">
                     <VSwitch
                       v-model="subscribeForm.search_imdbid"
                       :label="t('dialog.subscribeEdit.searchImdbid')"
@@ -719,7 +641,7 @@ onMounted(() => {
                     />
                   </VCol>
                 </VRow>
-                <VRow v-if="!props.default && !isMusicSubscribe">
+                <VRow v-if="!props.default">
                   <VCol cols="12">
                     <VTextarea
                       v-model="subscribeForm.custom_words"

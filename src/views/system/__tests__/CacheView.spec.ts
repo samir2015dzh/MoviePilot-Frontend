@@ -459,7 +459,7 @@ describe('CacheView cache data and filtering', () => {
         site_name: 'Alpha Tracker',
         title: 'Beta.Show.S01',
       }),
-      createCacheItem({ domain: 'gamma.example', hash: 'gamma-hash', site_name: 'Zulu Tracker', title: 'Gamma.Album' }),
+      createCacheItem({ domain: 'gamma.example', hash: 'gamma-hash', site_name: 'Zulu Tracker', title: 'Gamma.Movie' }),
     ]
     mocks.apiGet.mockResolvedValue(success(createCacheData(items)))
 
@@ -468,7 +468,7 @@ describe('CacheView cache data and filtering', () => {
 
     expect(screen.getByText('Alpha.Movie.2026')).toBeInTheDocument()
     expect(screen.getByText('Beta.Show.S01')).toBeInTheDocument()
-    expect(screen.getByText('Gamma.Album')).toBeInTheDocument()
+    expect(screen.getByText('Gamma.Movie')).toBeInTheDocument()
 
     await fireEvent.update(screen.getByLabelText('按标题筛选'), 'bETA')
     expect(screen.getByText('Beta.Show.S01')).toBeInTheDocument()
@@ -479,7 +479,7 @@ describe('CacheView cache data and filtering', () => {
     expect(Array.from(siteFilter.options).map(option => option.value)).toEqual(['', 'Alpha Tracker', 'Zulu Tracker'])
     await fireEvent.update(siteFilter, 'Zulu Tracker')
     expect(screen.getByText('Alpha.Movie.2026')).toBeInTheDocument()
-    expect(screen.getByText('Gamma.Album')).toBeInTheDocument()
+    expect(screen.getByText('Gamma.Movie')).toBeInTheDocument()
     expect(screen.queryByText('Beta.Show.S01')).not.toBeInTheDocument()
   })
 
@@ -829,8 +829,7 @@ describe('CacheView cache operations', () => {
 
 describe('CacheView reidentification', () => {
   const item = createCacheItem({
-    media_source: 'doubanmusic',
-    music_type: 'album',
+    media_source: 'douban',
     site_name: 'Alpha Tracker',
   })
 
@@ -847,7 +846,7 @@ describe('CacheView reidentification', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
-  it('opens with the item source/type and forwards explicit identity while exposing dialog loading', async () => {
+  it('opens with the item source and forwards explicit identity while exposing dialog loading', async () => {
     const controller = createDialogController()
     const reidentifyRequest = deferred<ReturnType<typeof success<null>>>()
     mocks.openSharedDialog.mockReturnValue(controller)
@@ -867,11 +866,10 @@ describe('CacheView reidentification', () => {
     expect(dialogProps).toMatchObject({
       itemTitle: 'Alpha.Movie.2026',
       loading: false,
-      musicType: 'album',
-      recognizeSource: 'doubanmusic',
+      recognizeSource: 'douban',
     })
 
-    const action = dialogEvents.confirm({ mediaId: 'music-42', mediaSource: 'musicbrainz', musicType: 'album' })
+    const action = dialogEvents.confirm({ mediaId: '42', mediaSource: 'themoviedb' })
     await waitFor(() => expect(controller.updateProps).toHaveBeenCalledWith({ loading: true }))
     expect(screen.getByLabelText('缓存加载状态')).toHaveTextContent('true')
 
@@ -879,7 +877,7 @@ describe('CacheView reidentification', () => {
     await action
 
     expect(mocks.apiPost).toHaveBeenCalledWith('torrent/cache/reidentify/alpha.example/alpha-hash', null, {
-      params: { media_id: 'music-42', media_source: 'musicbrainz', music_type: 'album' },
+      params: { media_id: '42', media_source: 'themoviedb' },
     })
     expect(mocks.toastSuccess).toHaveBeenCalledWith('重新识别完成')
     expect(mocks.apiGet).toHaveBeenCalledTimes(2)
@@ -887,8 +885,8 @@ describe('CacheView reidentification', () => {
     expect(screen.getByLabelText('缓存加载状态')).toHaveTextContent('false')
   })
 
-  it('falls back to the global source and omits an unpaired source while preserving music type', async () => {
-    const itemWithoutIdentity = createCacheItem({ media_source: undefined, music_type: undefined })
+  it('falls back to the global source and omits an unpaired source', async () => {
+    const itemWithoutIdentity = createCacheItem({ media_source: undefined })
     mocks.apiGet.mockResolvedValue(success(createCacheData([itemWithoutIdentity])))
     await renderCache()
     await waitForInitialLoad()
@@ -899,12 +897,12 @@ describe('CacheView reidentification', () => {
       Record<string, unknown>,
       Record<string, (payload?: unknown) => Promise<void> | void>,
     ]
-    expect(dialogProps).toMatchObject({ musicType: 'recording', recognizeSource: 'themoviedb' })
+    expect(dialogProps).toMatchObject({ recognizeSource: 'themoviedb' })
 
-    await dialogEvents.confirm({ mediaSource: 'douban', musicType: 'recording' })
+    await dialogEvents.confirm({ mediaSource: 'douban' })
 
     expect(mocks.apiPost).toHaveBeenCalledWith('torrent/cache/reidentify/alpha.example/alpha-hash', null, {
-      params: { music_type: 'recording' },
+      params: {},
     })
   })
 

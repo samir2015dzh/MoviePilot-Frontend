@@ -93,15 +93,7 @@ const templateFixture = {
 }
 
 const notificationModuleCatalog = [
-  ['DingTalkModule', '钉钉', 'dingtalk'],
-  ['DiscordModule', 'Discord', 'discord'],
-  ['FeishuModule', '飞书', 'feishu'],
-  ['QQBotModule', 'QQ', 'qqbot'],
-  ['SlackModule', 'Slack', 'slack'],
-  ['SynologyChatModule', 'Synology Chat', 'synologychat'],
   ['TelegramModule', 'Telegram', 'telegram'],
-  ['VoceChatModule', 'VoceChat', 'vocechat'],
-  ['WebPushModule', 'WebPush', 'webpush'],
   ['WechatModule', '企业微信', 'wechat'],
   ['WechatClawBotModule', '微信 ClawBot', 'wechatclawbot'],
 ].map(([id, name, optionValue]) => ({
@@ -392,16 +384,20 @@ describe('AccountSettingNotification', () => {
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('通知设置保存成功'))
   })
 
-  it('offers DingTalk as a native notification channel', async () => {
+  it('offers only the retained native notification channels plus the plugin custom type', async () => {
     const user = userEvent.setup()
     await renderNotificationSettings()
     await screen.findByText('Alpha / wechatclawbot')
 
     const channelCard = getCard('通知渠道')
     await user.click(channelCard.getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('钉钉', { selector: '.v-list-item-title' }))
+    await screen.findByText('企业微信', { selector: '.v-list-item-title' })
+    expect(
+      Array.from(document.querySelectorAll('.v-overlay--active .v-list-item-title'), item => item.textContent?.trim()),
+    ).toEqual(['Telegram', '企业微信', '微信 ClawBot', '自定义'])
+    await user.click(screen.getByText('企业微信', { selector: '.v-list-item-title' }))
 
-    expect(screen.getByText('通知4 / dingtalk')).toBeInTheDocument()
+    expect(screen.getByText('通知4 / wechat')).toBeInTheDocument()
   })
 
   it('submits chained ClawBot renames and migration cleanup in one configuration request', async () => {

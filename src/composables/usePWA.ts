@@ -1,6 +1,5 @@
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
 import { useDisplay } from 'vuetify'
-import { nativeChromeActive } from '@/native/layout'
 import {
   checkPWAStatus,
   getPWADisplayEnvironment,
@@ -90,7 +89,7 @@ function readUIMode(): UIMode {
 
 const uiMode = ref<UIMode>(readUIMode())
 
-/** 保存网页导航偏好；原生接管期间只临时覆盖，不改用户存储。 */
+/** 保存网页导航偏好。 */
 function setUIMode(mode: UIMode) {
   uiMode.value = mode
   localStorage.setItem('ui-mode', mode)
@@ -141,7 +140,7 @@ async function initializePWAGlobally() {
   return initPromise
 }
 
-/** 提供 PWA 能力与页面导航族；原生接管是独立的显式状态。 */
+/** 提供 PWA 能力与页面导航族。 */
 export function usePWA() {
   if (typeof window !== 'undefined') syncDisplayEnvironment()
 
@@ -155,7 +154,6 @@ export function usePWA() {
   const autoAppNavigation = computed(() => isMobilePlatform() && display.mdAndDown.value)
 
   const appMode = computed(() => {
-    if (nativeChromeActive.value) return true
     if (uiMode.value === 'app') return true
     if (uiMode.value === 'desktop') return false
 

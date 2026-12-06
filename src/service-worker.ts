@@ -53,13 +53,6 @@ self.addEventListener('activate', event => {
   )
 })
 
-// 通知选项
-const options = {
-  icon: '/logo.png',
-  vibrate: [100, 50, 100],
-  actions: [{ action: 'close', title: '关闭' }],
-}
-
 // 存储未读消息数量的键名
 const UNREAD_COUNT_KEY = 'mp_unread_count'
 
@@ -382,56 +375,6 @@ async function monitorCacheSize() {
 }
 
 // --- 事件监听 ---
-
-// 监听 push 事件
-self.addEventListener('push', function (event) {
-  if (!event.data) {
-    return
-  }
-  let payload
-  try {
-    payload = event.data?.json()
-  } catch (err) {
-    payload = {
-      title: event.data?.text(),
-    }
-  }
-
-  try {
-    const content = {
-      body: payload.body || '',
-      icon: payload.icon || options.icon,
-      vibrate: [100, 50, 100],
-      data: { url: payload.url },
-      actions: options.actions,
-    }
-
-    event.waitUntil(
-      (async () => {
-        const currentCount = await getStoredUnreadCount()
-        const newCount = currentCount + 1
-        await setStoredUnreadCount(newCount)
-        await Promise.all([
-          self.registration.showNotification(payload.title, content),
-          updateBadge(newCount),
-          broadcastUnreadCount(newCount),
-        ])
-      })(),
-    )
-  } catch (e) {
-    // 忽略错误
-  }
-})
-
-// 监听通知点击
-self.addEventListener('notificationclick', function (event) {
-  const info = event.notification
-  if (event.action === 'close') {
-    info.close()
-  } else if (info.data?.url) {
-    event.waitUntil(self.clients.openWindow(info.data?.url))
-  }
-})
 
 // 监听消息
 self.addEventListener('message', function (event) {

@@ -45,13 +45,7 @@ function close(): void {
         <VCardTitle>{{ t('setting.classification.helpTitle') }}</VCardTitle>
         <VCardSubtitle>{{ t('setting.classification.helpDescription') }}</VCardSubtitle>
         <template #append>
-          <VBtn
-            data-native-dialog-close
-            icon="mdi-close"
-            variant="text"
-            :aria-label="t('common.close')"
-            @click="close"
-          />
+          <VBtn icon="mdi-close" variant="text" :aria-label="t('common.close')" @click="close" />
         </template>
       </VCardItem>
 
@@ -128,20 +122,6 @@ function close(): void {
   color: rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity));
   font-size: 0.875rem;
   line-height: 1.65;
-}
-
-:global(html[data-theme='glass'] .classification-help-dialog .v-card) {
-  overflow: hidden;
-  border: 1px solid var(--glass-border-raised) !important;
-  -webkit-backdrop-filter: var(--glass-overlay-backdrop-filter) !important;
-  backdrop-filter: var(--glass-overlay-backdrop-filter) !important;
-  background-color: var(--glass-overlay-surface) !important;
-  background-image: var(--glass-sheen) !important;
-  box-shadow: var(--glass-shadow-raised) !important;
-}
-
-:global(html[data-theme='glass'] .classification-help-dialog .v-card-actions) {
-  border-block-start: 1px solid var(--glass-border);
 }
 
 @media (max-width: 599px) {

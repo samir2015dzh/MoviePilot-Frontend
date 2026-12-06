@@ -5,13 +5,11 @@ import { createSearchDiagnostics } from '@tests/support/fixtures/searchDiagnosti
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
 import { defineComponent, nextTick, type ComputedRef } from 'vue'
-import { NativeLayoutAdapter, nativeChromeActive } from '@/native/layout'
 import { useRoute } from 'vue-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
-  apiPost: vi.fn(),
   appMode: false,
   dynamicButtonOptions: undefined as unknown as { onClick: () => void; show: ComputedRef<boolean> },
   keepAliveRefresh: undefined as unknown as () => Promise<void>,
@@ -20,15 +18,9 @@ const mocks = vi.hoisted(() => ({
   useDynamicButton: vi.fn(),
 }))
 
-const nativeLayout = new NativeLayoutAdapter(document, window)
-afterEach(() => nativeLayout.setActive(false))
-
-const musicBrainzAlbumId = '695f5ac8-cfd5-4e7b-96a0-6d545f5c9f17'
-
 vi.mock('@/api', () => ({
   default: createDataApiMock({
     get: (...args: unknown[]) => mocks.apiGet(...args),
-    post: (...args: unknown[]) => mocks.apiPost(...args),
   }),
 }))
 
@@ -49,7 +41,7 @@ vi.mock('@/composables/useKeepAliveRefresh', () => ({
 vi.mock('@/composables/usePWA', async () => {
   const { computed } = await import('vue')
   return {
-    usePWA: () => ({ appMode: computed(() => nativeChromeActive.value || mocks.appMode) }),
+    usePWA: () => ({ appMode: computed(() => mocks.appMode) }),
   }
 })
 
@@ -111,7 +103,7 @@ interface TorrentOverrides {
 
 interface SearchRouteCase {
   apiEndpoint: string
-  apiParams: Record<string, string | boolean>
+  apiParams: Record<string, string>
   displayTitle: string
   expectedPath: string
   query: Record<string, string>
@@ -285,15 +277,12 @@ const ResourceRouteLifecycleHarness = defineComponent({
   `,
 })
 
-async function renderResource(
-  initialRoute: { path: string; query?: Record<string, string> } = { path: '/resource' },
-  aiEnabled = false,
-) {
+async function renderResource(initialRoute: { path: string; query?: Record<string, string> } = { path: '/resource' }) {
   return renderWithProviders(ResourcePage, {
     initialRoute,
     initialState: {
       globalSettings: {
-        data: { AI_RECOMMEND_ENABLED: aiEnabled },
+        data: {},
         initialized: true,
         loading: false,
       },
@@ -312,7 +301,7 @@ async function renderResourceRouteLifecycle(query: Record<string, string>) {
     initialRoute: '/',
     initialState: {
       globalSettings: {
-        data: { AI_RECOMMEND_ENABLED: false },
+        data: {},
         initialized: true,
         loading: false,
       },
@@ -340,28 +329,6 @@ async function renderResourceRouteLifecycle(query: Record<string, string>) {
   await nextTick()
 
   return rendered
-}
-
-function installClearHighGlassState() {
-  const root = document.documentElement
-  const previous = {
-    theme: root.dataset.theme,
-    glassAppearance: root.dataset.glassAppearance,
-    glassQuality: root.dataset.glassQuality,
-  }
-
-  root.dataset.theme = 'glass'
-  root.dataset.glassAppearance = 'clear'
-  root.dataset.glassQuality = 'high'
-
-  return () => {
-    if (previous.theme === undefined) delete root.dataset.theme
-    else root.dataset.theme = previous.theme
-    if (previous.glassAppearance === undefined) delete root.dataset.glassAppearance
-    else root.dataset.glassAppearance = previous.glassAppearance
-    if (previous.glassQuality === undefined) delete root.dataset.glassQuality
-    else root.dataset.glassQuality = previous.glassQuality
-  }
 }
 
 async function latestEventSource(expectedCount = 1) {
@@ -455,49 +422,6 @@ const searchRouteCases: SearchRouteCase[] = [
     },
   },
   {
-    apiEndpoint: 'search/title',
-    apiParams: { keyword: '周杰伦', mtype: '音乐', sites: '11,22' },
-    displayTitle: '音乐资源结果',
-    expectedPath: '/api/v1/search/title/stream',
-    query: { keyword: '周杰伦', result_type: 'torrent', sites: '11,22', type: '音乐' },
-    result: createTorrent({ title: '音乐资源结果' }),
-    streamParams: { keyword: '周杰伦', mtype: '音乐', sites: '11,22' },
-  },
-  {
-    apiEndpoint: `search/media/${musicBrainzAlbumId}`,
-    apiParams: {
-      include_candidates: true,
-      area: 'title',
-      media_source: 'musicbrainz',
-      mtype: '音乐',
-      music_type: 'album',
-      title: '叶惠美',
-      year: '2003',
-    },
-    displayTitle: '专辑资源结果',
-    expectedPath: `/api/v1/search/media/${musicBrainzAlbumId}/stream`,
-    query: {
-      area: 'title',
-      media_id: musicBrainzAlbumId,
-      media_source: 'musicbrainz',
-      music_type: 'album',
-      result_type: 'torrent',
-      title: '叶惠美',
-      type: '音乐',
-      year: '2003',
-    },
-    result: createTorrent({ title: '专辑资源结果' }),
-    streamParams: {
-      include_candidates: 'true',
-      area: 'title',
-      media_source: 'musicbrainz',
-      mtype: '音乐',
-      music_type: 'album',
-      title: '叶惠美',
-      year: '2003',
-    },
-  },
-  {
     apiEndpoint: 'search/subtitle/title',
     apiParams: { keyword: '字幕标题', sites: '2' },
     displayTitle: '字幕标题结果',
@@ -553,7 +477,6 @@ function advancePastSilentRefreshWindow() {
 
 describe('resource page search flow', () => {
   beforeEach(() => {
-    nativeLayout.setActive(false)
     mocks.appMode = false
     EventSourceFake.instances = []
     vi.stubGlobal('EventSource', EventSourceFake)
@@ -566,7 +489,6 @@ describe('resource page search flow', () => {
       }
       throw new Error(`Unexpected GET ${endpoint}`)
     })
-    mocks.apiPost.mockResolvedValue({ success: true, data: { status: 'disabled' } })
   })
 
   it('shows diagnostics only after the current successful terminal event', async () => {
@@ -617,47 +539,6 @@ describe('resource page search flow', () => {
     expect(await screen.findByText('第二页资源')).toBeInTheDocument()
     expect(screen.getByText('第一页资源')).toBeInTheDocument()
     expect(await screen.findByRole('status', { name: '本页搜索情况' })).toHaveTextContent('候选 3 · 保留 1')
-  })
-
-  it('waits for each AI status request, pauses hidden tabs, and stops after unmount', async () => {
-    let checks = 0
-    let completePoll!: (value: unknown) => void
-    let signal: AbortSignal | undefined
-    mocks.apiPost.mockImplementation((_path, body, config) => {
-      if (!body.check_only) return Promise.resolve({ success: true, data: { status: 'running' } })
-      checks++
-      if (checks === 1) return Promise.resolve({ success: true, data: { status: 'idle' } })
-      signal = config?.signal
-      if (checks === 2)
-        return new Promise(resolve => {
-          completePoll = resolve
-        })
-      return Promise.resolve({ success: true, data: { status: 'running' } })
-    })
-    const view = await renderResource(
-      { path: '/resource', query: { keyword: '单路推荐', result_type: 'torrent' } },
-      true,
-    )
-    finishPage(await latestEventSource(), [createTorrent({ title: '单路推荐资源' })])
-    const button = (await screen.findAllByRole('button', { name: /智能推荐/ }))[0]
-    await waitFor(() => expect(button).toBeEnabled())
-    await fireEvent.click(button)
-    await waitFor(() => expect(checks).toBe(2))
-    vi.useFakeTimers()
-    await vi.advanceTimersByTimeAsync(15_000)
-    expect(checks).toBe(2)
-    completePoll({ success: true, data: { status: 'running' } })
-    await vi.advanceTimersByTimeAsync(4999)
-    expect(checks).toBe(2)
-    await vi.advanceTimersByTimeAsync(1)
-    expect(checks).toBe(3)
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(checks).toBe(3)
-    view.unmount()
-    expect(signal?.aborted).toBe(true)
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(checks).toBe(3)
   })
 
   it('keeps pagination available after filtering returns zero rows and advances only on a click', async () => {
@@ -880,7 +761,7 @@ describe('resource page search flow', () => {
   it.each(searchRouteCases)(
     'projects route input into the $apiEndpoint stream and exact fallback request',
     async ({ apiEndpoint, apiParams, displayTitle, expectedPath, query, result, streamParams }) => {
-      const paged = query.result_type !== 'subtitle' && query.type !== '音乐'
+      const paged = query.result_type !== 'subtitle'
       mocks.apiGet.mockResolvedValueOnce({ data: [result], success: true })
       const rendered = await renderResource({ path: '/resource', query })
       const source = await latestEventSource()
@@ -914,7 +795,6 @@ describe('resource page search flow', () => {
         keyword: query.keyword ?? '',
         media_id: query.media_id ?? '',
         media_source: query.media_source ?? '',
-        music_type: query.music_type ?? '',
         result_type: query.result_type === 'subtitle' ? 'subtitle' : 'torrent',
         season: query.season ?? '',
         sites: query.sites ?? '',
@@ -947,7 +827,6 @@ describe('resource page search flow', () => {
       keyword: '上次关键词',
       media_id: '',
       media_source: '',
-      music_type: '',
       result_type: 'torrent',
       season: '',
       sites: '3',
@@ -1094,80 +973,6 @@ describe('resource page search flow', () => {
     expect(await screen.findByText('筛选后可恢复资源')).toBeInTheDocument()
     expect(screen.getByTestId('torrent-filter-bar')).toBeInTheDocument()
     expect(screen.queryByRole('status', { name: '当前筛选条件没有匹配项' })).not.toBeInTheDocument()
-  })
-
-  it('separates confirmed music results from candidates without losing either view', async () => {
-    await renderResource({
-      path: '/resource',
-      query: { keyword: '音乐确认', result_type: 'torrent', type: '音乐' },
-    })
-    const exact = createTorrent({ title: '精确资源' })
-    exact.meta_info.type = '音乐'
-    exact.match_status = 'exact'
-    const pending = createTorrent({ title: '待确认资源' })
-    pending.meta_info.type = '音乐'
-    pending.match_status = 'candidate'
-    pending.match_reason = 'artist_unverified'
-    finishStream(await latestEventSource(), [exact, pending])
-    expect(await screen.findByText('精确资源')).toBeInTheDocument()
-    expect(screen.getByText('待确认资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^待确认$/ }))
-    await waitFor(() => expect(screen.queryByText('精确资源')).not.toBeInTheDocument())
-    expect(screen.getByText('待确认资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^精确匹配$/ }))
-    await waitFor(() => expect(screen.queryByText('待确认资源')).not.toBeInTheDocument())
-    expect(screen.getByText('精确资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^全部资源$/ }))
-    expect(await screen.findByText('待确认资源')).toBeInTheDocument()
-  })
-
-  it('keeps rejected music candidates visible with their manual review mode', async () => {
-    await renderResource({
-      path: '/resource',
-      query: { keyword: '音乐拒绝候选', result_type: 'torrent', type: '音乐' },
-    })
-    const rejected = createTorrent({ title: '被拒但可人工确认的资源' })
-    rejected.meta_info.type = '音乐'
-    rejected.match_status = 'candidate'
-    rejected.match_reason = 'title_mismatch'
-    finishStream(await latestEventSource(), [rejected])
-
-    expect(await screen.findByText('被拒但可人工确认的资源')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('tab', { name: /^精确匹配$/ }))
-    const emptyState = await screen.findByTestId('resource-empty-state')
-    expect(emptyState).toHaveTextContent('找到 1 个音乐候选，但没有通过身份匹配')
-    expect(emptyState).toHaveTextContent('切换到“待确认”查看候选资源及匹配原因。')
-    await fireEvent.click(screen.getByRole('tab', { name: /^待确认$/ }))
-    expect(await screen.findByText('被拒但可人工确认的资源')).toBeInTheDocument()
-  })
-
-  it('describes music identity matching when an older backend returns only rejected counts', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '2026 原音精选', type: '音乐' } })
-    const source = await latestEventSource()
-    source.message({ type: 'replace', items: [], candidate_items: 15, total_items: 0, value: 100 })
-    source.message({ type: 'done' })
-    source.fail()
-
-    const emptyState = await screen.findByTestId('resource-empty-state')
-    expect(emptyState).toHaveTextContent('找到 15 个音乐候选，但没有通过身份匹配')
-    expect(emptyState).not.toHaveTextContent('过滤规则')
-  })
-
-  it('keeps the filter explanation when music candidates were actually filtered before matching', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '音质不符', type: '音乐' } })
-    const source = await latestEventSource()
-    source.message({
-      type: 'replace',
-      items: [],
-      candidate_items: 2,
-      total_items: 0,
-      match_counts: { filter_params: 2 },
-      value: 100,
-    })
-    source.message({ type: 'done' })
-    source.fail()
-
-    expect(await screen.findByTestId('resource-empty-state')).toHaveTextContent('找到 2 个资源，但均不符合过滤规则')
   })
 
   it.each([
@@ -1500,37 +1305,6 @@ describe('resource page search flow', () => {
     expect(localStorage.getItem('MPTorrentsViewType')).toBe('card')
   })
 
-  it.each(['torrent', 'subtitle'] as const)('原生 App 的 %s 结果固定卡片并让出右下角按钮', async resultType => {
-    localStorage.setItem('MPTorrentsViewType', 'row')
-    nativeLayout.setActive(true)
-    await renderResource({ path: '/resource', query: { keyword: '原生卡片', result_type: resultType } })
-    const source = await latestEventSource()
-    finishStream(source, [
-      resultType === 'subtitle' ? createSubtitle('原生字幕结果') : createTorrent({ title: '原生资源结果' }),
-    ])
-    expect(await screen.findByTestId(resultType === 'subtitle' ? 'subtitle-card' : 'torrent-card')).toBeInTheDocument()
-    expect(screen.queryByTestId(resultType === 'subtitle' ? 'subtitle-row' : 'torrent-row')).not.toBeInTheDocument()
-    expect(mocks.dynamicButtonOptions.show.value).toBe(false)
-    mocks.dynamicButtonOptions.onClick()
-    await nextTick()
-    expect(localStorage.getItem('MPTorrentsViewType')).toBe('row')
-    expect(screen.getByTestId(resultType === 'subtitle' ? 'subtitle-card' : 'torrent-card')).toBeInTheDocument()
-  })
-
-  it('原生协商在结果恢复之后完成时重新分组，退出后恢复网页行视图', async () => {
-    localStorage.setItem('MPTorrentsViewType', 'row')
-    await renderResource({ path: '/resource', query: { keyword: '延迟接管' } })
-    const source = await latestEventSource()
-    finishStream(source, [createTorrent({ title: '已有结果' })])
-    expect(await screen.findByTestId('torrent-row')).toHaveTextContent('已有结果')
-    nativeLayout.setActive(true)
-    expect(await screen.findByTestId('torrent-card')).toHaveTextContent('已有结果')
-    expect(screen.queryByTestId('torrent-row')).not.toBeInTheDocument()
-    nativeLayout.setActive(false)
-    expect(await screen.findByTestId('torrent-row')).toHaveTextContent('已有结果')
-    expect(localStorage.getItem('MPTorrentsViewType')).toBe('row')
-  })
-
   it('clears filters for a new route search', async () => {
     const rendered = await renderResource({
       path: '/resource',
@@ -1675,90 +1449,81 @@ describe('resource page search flow', () => {
   })
 
   it('keeps an in-flight 25% search out of the visible Dashboard window after route deactivation', async () => {
-    const restoreGlassState = installClearHighGlassState()
     vi.useFakeTimers()
 
-    try {
-      const rendered = await renderResourceRouteLifecycle({ keyword: '离页渐进搜索', result_type: 'torrent' })
-      const source = await latestEventSource()
-      source.message({
-        items: [createTorrent({ title: '离页前预览结果' })],
-        total_items: 1,
-        type: 'append',
-        value: 25,
-      })
-      await vi.advanceTimersByTimeAsync(1000)
-      await nextTick()
+    const rendered = await renderResourceRouteLifecycle({ keyword: '离页渐进搜索', result_type: 'torrent' })
+    const source = await latestEventSource()
+    source.message({
+      items: [createTorrent({ title: '离页前预览结果' })],
+      total_items: 1,
+      type: 'append',
+      value: 25,
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    await nextTick()
 
-      expect(rendered.router.currentRoute.value.path).toBe('/resource')
-      expect(screen.getByText('25%')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).toBeInTheDocument()
+    expect(rendered.router.currentRoute.value.path).toBe('/resource')
+    expect(screen.getByText('25%')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).toBeInTheDocument()
 
-      await rendered.router.push('/dashboard')
-      await nextTick()
+    await rendered.router.push('/dashboard')
+    await nextTick()
 
-      // KeepAlive 离页只停用页面，后台搜索仍需继续接收 SSE 收尾消息。
-      expect(source.closed).toBe(false)
-      expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
+    // KeepAlive 离页只停用页面，后台搜索仍需继续接收 SSE 收尾消息。
+    expect(source.closed).toBe(false)
+    expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      source.message({
-        items: [createTorrent({ title: '离页后最终结果' })],
-        total_items: 1,
-        type: 'done',
-        value: 100,
-      })
-      await vi.advanceTimersByTimeAsync(1000)
-      await nextTick()
-      expect(source.closed).toBe(false)
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
+    source.message({
+      items: [createTorrent({ title: '离页后最终结果' })],
+      total_items: 1,
+      type: 'done',
+      value: 100,
+    })
+    await vi.advanceTimersByTimeAsync(1000)
+    await nextTick()
+    expect(source.closed).toBe(false)
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      await vi.advanceTimersByTimeAsync(500)
-      await Promise.resolve()
-      await nextTick()
+    await vi.advanceTimersByTimeAsync(500)
+    await Promise.resolve()
+    await nextTick()
 
-      expect(source.closed).toBe(true)
-      expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
+    expect(source.closed).toBe(true)
+    expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      await rendered.router.push('/resource')
-      expect(await screen.findByText('离页后最终结果')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
-    } finally {
-      restoreGlassState()
-    }
+    // 回到页面后的查找依赖真实计时器轮询，避免 findByText 在假计时器下无法推进。
+    vi.useRealTimers()
+    await rendered.router.push('/resource')
+    expect(await screen.findByText('离页后最终结果')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
   })
 
   it('keeps a completed static result out of the visible Dashboard window after leaving resource', async () => {
-    const restoreGlassState = installClearHighGlassState()
+    const rendered = await renderResourceRouteLifecycle({ keyword: '已完成静态结果', result_type: 'torrent' })
+    const source = await latestEventSource()
+    const result = createTorrent({ title: '已完成静态资源' })
+    finishStream(source, [result])
 
-    try {
-      const rendered = await renderResourceRouteLifecycle({ keyword: '已完成静态结果', result_type: 'torrent' })
-      const source = await latestEventSource()
-      const result = createTorrent({ title: '已完成静态资源' })
-      finishStream(source, [result])
+    expect(await screen.findByText('已完成静态资源')).toBeInTheDocument()
+    await waitFor(() => expect(rendered.router.currentRoute.value.query).toEqual({}))
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      expect(await screen.findByText('已完成静态资源')).toBeInTheDocument()
-      await waitFor(() => expect(rendered.router.currentRoute.value.query).toEqual({}))
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
+    await rendered.router.push('/dashboard')
 
-      await rendered.router.push('/dashboard')
+    expect(source.closed).toBe(true)
+    expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
+    expect(screen.queryByText('已完成静态资源')).not.toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      expect(source.closed).toBe(true)
-      expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
-      expect(screen.queryByText('已完成静态资源')).not.toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
+    await new Promise(resolve => window.setTimeout(resolve, 1600))
+    expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
 
-      await new Promise(resolve => window.setTimeout(resolve, 1600))
-      expect(screen.getByTestId('dashboard-window')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
-
-      await rendered.router.push('/resource')
-      expect(await screen.findByText('已完成静态资源')).toBeInTheDocument()
-      expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
-    } finally {
-      restoreGlassState()
-    }
+    await rendered.router.push('/resource')
+    expect(await screen.findByText('已完成静态资源')).toBeInTheDocument()
+    expect(document.querySelector('.search-progress-card')).not.toBeInTheDocument()
   })
 
   it('keeps the query of other routes when a search finishes after navigating away', async () => {
@@ -1922,107 +1687,4 @@ describe('resource page search flow', () => {
       await waitFor(() => expect(screen.getAllByTestId('torrent-row')).toHaveLength(items.length + 1))
     },
   )
-
-  it('keeps every first-page resource when AI results arrive during a continuation', async () => {
-    let statusChecks = 0
-    mocks.apiPost.mockImplementation((_endpoint: string, body: Record<string, unknown>) => {
-      if (body.check_only) {
-        statusChecks += 1
-        return Promise.resolve(
-          statusChecks === 1
-            ? { data: { status: 'idle' }, success: true }
-            : { data: { results: [0], status: 'completed' }, success: true },
-        )
-      }
-      return Promise.resolve({ success: true })
-    })
-    await renderResource({ path: '/resource', query: { keyword: 'AI 续页', result_type: 'torrent' } }, true)
-    finishPage(await latestEventSource(), [
-      createTorrent({ title: '推荐资源' }),
-      createTorrent({ name: '未推荐媒体', title: '未推荐资源' }),
-    ])
-    const aiButton = (await screen.findAllByRole('button', { name: /智能推荐/ }))[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-    await fireEvent.click(screen.getAllByRole('button', { name: '继续加载' })[0])
-    const next = await latestEventSource(2)
-    await fireEvent.click(aiButton)
-    await waitFor(() => expect(screen.queryByText('未推荐资源')).not.toBeInTheDocument())
-    finishPage(next, [createTorrent({ name: '续页媒体', title: '续页资源' })], 1)
-    await flushAsyncWork()
-    await fireEvent.click(screen.getAllByRole('button', { name: /智能推荐/ })[0])
-    expect(await screen.findByText('未推荐资源')).toBeInTheDocument()
-    expect(screen.getByText('续页资源')).toBeInTheDocument()
-  })
-
-  it('does not ask AI to recommend everything when the filter matches only continuation pages', async () => {
-    mocks.apiPost.mockResolvedValue({ success: true, data: { status: 'idle' } })
-    await renderResource({ path: '/resource', query: { keyword: 'AI 筛选', result_type: 'torrent' } }, true)
-    finishPage(await latestEventSource(), [createTorrent({ name: '首页媒体', title: '首页 B 站', site: 'Site B' })])
-    await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
-    finishPage(await latestEventSource(2), [createTorrent({ title: '续页 A 站' })], 1)
-    await screen.findByText('续页 A 站')
-    await fireEvent.click(screen.getByRole('button', { name: '筛选 Site A' }))
-    const aiButton = screen.getAllByRole('button', { name: /智能推荐/ })[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-    await fireEvent.click(aiButton)
-    await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalled())
-    expect(
-      mocks.apiPost.mock.calls.some(
-        ([endpoint, body]) => endpoint === 'search/recommend' && !(body as Record<string, unknown>).check_only,
-      ),
-    ).toBe(false)
-  })
-
-  it('submits every grouped match to AI and restores filters after returning to original results', async () => {
-    let statusChecks = 0
-    mocks.apiPost.mockImplementation((_endpoint: string, body: Record<string, unknown>) => {
-      if (body.check_only) {
-        statusChecks += 1
-        return Promise.resolve(
-          statusChecks === 1
-            ? { data: { status: 'idle' }, success: true }
-            : { data: { results: [0], status: 'completed' }, success: true },
-        )
-      }
-      return Promise.resolve({ success: true })
-    })
-    await renderResource(
-      {
-        path: '/resource',
-        query: { keyword: 'AI 搜索', result_type: 'torrent' },
-      },
-      true,
-    )
-    const source = await latestEventSource()
-    finishStream(source, [
-      createTorrent({ pageUrl: 'https://example.test/group-a', site: 'Site A', title: '同组一' }),
-      createTorrent({ pageUrl: 'https://example.test/group-b', site: 'Site A', title: '同组二' }),
-      createTorrent({ name: '其他媒体', pageUrl: 'https://example.test/other', site: 'Site B', title: '其他结果' }),
-    ])
-    await fireEvent.click(await screen.findByRole('button', { name: '筛选 Site A' }))
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', 'Site A'))
-    await waitFor(() =>
-      expect(
-        mocks.apiPost.mock.calls.some(
-          ([endpoint, body]) =>
-            endpoint === 'search/recommend' && (body as Record<string, unknown>).check_only === true,
-        ),
-      ).toBe(true),
-    )
-    const aiButton = screen.getAllByRole('button', { name: /智能推荐/ })[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-
-    await fireEvent.click(aiButton)
-    await waitFor(() => {
-      const initialRequest = mocks.apiPost.mock.calls.find(
-        ([endpoint, body]) => endpoint === 'search/recommend' && !(body as Record<string, unknown>).check_only,
-      )
-      expect(initialRequest?.[1]).toEqual({ filtered_indices: [0, 1] })
-    })
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', ''))
-
-    await fireEvent.click(screen.getAllByRole('button', { name: /智能推荐/ })[0])
-
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', 'Site A'))
-  })
 })

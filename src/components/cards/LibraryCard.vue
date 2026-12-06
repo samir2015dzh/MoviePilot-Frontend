@@ -1,9 +1,7 @@
 <script lang="ts" setup>
 import type { MediaServerLibrary } from '@/api/types'
-import plex from '@images/misc/plex.png'
 import emby from '@images/misc/emby.png'
-import jellyfin from '@images/misc/jellyfin.png'
-import { getLogoUrl, getProxyImageUrl } from '@/utils/imageUtils'
+import { getProxyImageUrl } from '@/utils/imageUtils'
 import { openMediaServerItem } from '@/utils/appDeepLink'
 import { useGlobalSettingsStore } from '@/stores'
 
@@ -84,17 +82,10 @@ function imageErrorHandler() {
 }
 
 /**
- * 获取媒体服务器默认封面图。
+ * 获取媒体服务器默认封面图；只支持 Emby。
  */
 function getDefaultImage() {
-  if (props.media?.server_type === 'plex') return plex
-  else if (props.media?.server_type === 'emby') return emby
-  else if (props.media?.server_type === 'zspace') return getLogoUrl('zspace')
-  else if (props.media?.server_type === 'jellyfin') return jellyfin
-  else if (props.media?.server_type === 'trimemedia') return getLogoUrl('trimemedia')
-  else if (props.media?.server_type === 'ugreen') return getLogoUrl('ugreen')
-  else if (props.media?.server_type === 'mediavault') return getLogoUrl('mediavault')
-  else return plex
+  return emby
 }
 
 /**
@@ -244,11 +235,6 @@ onBeforeUnmount(() => {
       <div v-bind="hover.props" class="library-card-hover-area">
         <VCard
           :style="cardStyle"
-          :data-glass-optical-mode="
-            Boolean(props.media?.image_list?.length || props.media?.image) && imageLoaded && !imageError
-              ? 'excluded'
-              : undefined
-          "
           class="app-hover-lift-card"
           :class="{
             'app-hover-lift-card--hovering': hover.isHovering,

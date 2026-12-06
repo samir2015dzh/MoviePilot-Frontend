@@ -116,18 +116,15 @@ describe('authentication route guard', () => {
     expect(routerMocks.next).toHaveBeenCalledWith('/login')
   })
 
-  it('registers library search behind authentication, discovery permission and native playback', () => {
-    const library = routerMocks.routes
-      .flatMap(route => route.children || [])
-      .find(route => route.path === '/media-library/search')
-    expect(library?.meta).toEqual({ requiresAuth: true, permission: 'discovery' })
-    expect(library?.beforeEnter?.()).toBe('/apps')
-    window.MoviePilotNative = { transportVersion: 1, playbackVersion: 1, postMessage: () => undefined }
-    try {
-      expect(library?.beforeEnter?.()).toBe(true)
-    } finally {
-      delete window.MoviePilotNative
+  it('guards media detail pages with the search category only, independent of the resource search feature', () => {
+    const children = routerMocks.routes.flatMap(route => route.children || [])
+    for (const path of ['/media', '/browse/:paths+', '/person', '/credits/:paths+']) {
+      const meta = children.find(route => route.path === path)?.meta
+      expect(meta).toMatchObject({ requiresAuth: true, permission: 'search' })
+      expect(meta).not.toHaveProperty('feature')
     }
+    expect(children.some(route => route.path === '/recommend' || route.path === '/discover')).toBe(false)
+    expect(children.some(route => route.path === '/search' || route.path === '/media-library/search')).toBe(false)
   })
 
   it('does not replace the saved business target while entering the login page', async () => {
@@ -196,12 +193,12 @@ describe('authentication route guard', () => {
     expect(routerMocks.next).toHaveBeenLastCalledWith()
 
     routerMocks.next.mockClear()
-    userStore.setPermissions({ discovery: true, features: { 'discovery.recommend': false } })
+    userStore.setPermissions({ search: true, features: { 'search.resource': false } })
     await runGuard(
       route({
-        fullPath: '/recommend',
-        meta: { feature: 'discovery.recommend', permission: 'discovery', requiresAuth: true },
-        path: '/recommend',
+        fullPath: '/resource',
+        meta: { feature: 'search.resource', permission: 'search', requiresAuth: true },
+        path: '/resource',
       }),
     )
     expect(routerMocks.next).toHaveBeenLastCalledWith('/apps')
@@ -211,9 +208,9 @@ describe('authentication route guard', () => {
     userStore.setSuperUser(true)
     await runGuard(
       route({
-        fullPath: '/recommend',
-        meta: { feature: 'discovery.recommend', permission: 'discovery', requiresAuth: true },
-        path: '/recommend',
+        fullPath: '/resource',
+        meta: { feature: 'search.resource', permission: 'search', requiresAuth: true },
+        path: '/resource',
       }),
     )
     expect(routerMocks.next).toHaveBeenLastCalledWith()

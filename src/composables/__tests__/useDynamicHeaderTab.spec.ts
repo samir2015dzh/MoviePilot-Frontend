@@ -12,9 +12,9 @@ describe('useDynamicHeaderTab', () => {
     const activeTab = ref('movie')
     const router = createRouter({
       history: createMemoryHistory(),
-      routes: [{ path: '/recommend', component: { template: '<div />' } }],
+      routes: [{ path: '/subscribe/movie', component: { template: '<div />' } }],
     })
-    await router.push('/recommend')
+    await router.push('/subscribe/movie')
     await router.isReady()
 
     const Page = defineComponent({
@@ -29,7 +29,7 @@ describe('useDynamicHeaderTab', () => {
 
         return {}
       },
-      template: '<div>推荐页</div>',
+      template: '<div>订阅页</div>',
     })
     const Host = defineComponent({
       components: { Page },
@@ -53,12 +53,12 @@ describe('useDynamicHeaderTab', () => {
 
     expect(mountedRegistrationCount).toHaveBeenCalledWith(expect.any(Number))
     expect(mountedRegistrationCount.mock.calls[0][0]).toBeGreaterThan(0)
-    expect(register.mock.calls.at(-1)?.[0].routePath).toBe('/recommend')
+    expect(register.mock.calls.at(-1)?.[0].routePath).toBe('/subscribe/movie')
 
     await wrapper.get('button').trigger('click')
     const ownerId = register.mock.calls.at(-1)?.[0].ownerId
     expect(ownerId).toEqual(expect.stringMatching(/^header:/))
-    expect(unregister).toHaveBeenCalledWith('/recommend', ownerId)
+    expect(unregister).toHaveBeenCalledWith('/subscribe/movie', ownerId)
 
     const registrationsBeforeActivation = register.mock.calls.length
     activeTab.value = 'tv'

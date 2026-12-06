@@ -6,8 +6,6 @@ import i18n from '@/plugins/i18n'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
-import { nativeCardMenus } from '@/native/card'
 import type { AxiosRequestConfig } from 'axios'
 import { defineComponent, nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -242,34 +240,6 @@ describe('FileList list state', () => {
     expect(screen.queryByRole('button', { name: '加载更多' })).not.toBeInTheDocument()
   })
 
-  it('projects file operations with original callbacks and keeps the mobile details entry separate', async () => {
-    mocks.narrowScreen = true
-    const file = createItem({ name: 'native-card.mkv', path: '/media/native-card.mkv' })
-    const { container } = await renderList(() => Promise.resolve([file]))
-    await screen.findByText(file.name!)
-    const root = container.querySelector('.file-row')!
-    const menu = readNativeCardMenu(root)!
-    expect(menu.items.map(item => item.id)).toEqual([
-      'action-1',
-      'action-2',
-      'action-3',
-      'action-4',
-      'action-5',
-      'action-download',
-    ])
-    expect(root.querySelector('[data-native-card-menu-trigger]')).not.toBeInTheDocument()
-    expect(
-      root.querySelector(`[aria-label="${i18n.global.t('file.actionsFor', { name: file.name })}"]`),
-    ).toBeInTheDocument()
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-3', () => {})).toBe(true)
-    expect(mocks.openSharedDialog).toHaveBeenCalledWith(
-      expect.any(Object),
-      expect.objectContaining({ item: file }),
-      expect.any(Object),
-      expect.any(Object),
-    )
-  })
-
   it('uses the endpoint method, sort URL and current file item payload, then renders directories before files', async () => {
     const directory = createItem({ name: 'z-directory', path: '/media/z-directory/', type: 'dir' })
     const file = createItem({ name: 'a-file.mkv', path: '/media/a-file.mkv' })
@@ -316,34 +286,6 @@ describe('FileList list state', () => {
     expect(document.querySelector('.file-list__inspector')).toBeNull()
     expect(document.querySelector('.file-list__content--detail')).toBeNull()
     expect(document.querySelectorAll('.file-row')).toHaveLength(2)
-  })
-
-  it('opens recognized music details when audio metadata uses title instead of name', async () => {
-    const audio = createItem({
-      extension: 'flac',
-      name: '晴天.flac',
-      path: '/music/晴天.flac',
-      type: 'file',
-    })
-    mocks.apiGet.mockResolvedValueOnce({
-      meta_info: { artists: ['周杰伦'], title: '晴天', type: '音乐' },
-      media_info: { artist: '周杰伦', title: '晴天', type: '音乐' },
-    })
-    await renderList(() => Promise.resolve([]), { item: audio })
-
-    await fireEvent.click(getSlotIconButton('mdi-text-recognition'))
-
-    await waitFor(() =>
-      expect(mocks.openSharedDialog.mock.calls.at(-1)?.[1]).toMatchObject({
-        context: {
-          meta_info: { title: '晴天', type: '音乐' },
-          media_info: { title: '晴天', type: '音乐' },
-        },
-      }),
-    )
-    expect(mocks.apiGet).toHaveBeenCalledWith('media/recognize_file', {
-      params: { path: '/music/晴天.flac' },
-    })
   })
 
   it('leaves missing and invalid sizes empty while preserving zero-byte files', async () => {
@@ -859,8 +801,8 @@ describe('FileList dialogs, download and lifecycle', () => {
   it('passes single and selected items to scrape and reorganize boundary dialogs', async () => {
     const first = createItem({ name: 'first.mkv', path: '/media/first.mkv' })
     const second = createItem({ name: 'second.mkv', path: '/media/second.mkv' })
-    const album = createItem({ name: '叶惠美', path: '/media/叶惠美/', type: 'dir' })
-    await renderList(() => Promise.resolve([album, first, second]))
+    const folder = createItem({ name: '星际穿越', path: '/media/星际穿越/', type: 'dir' })
+    await renderList(() => Promise.resolve([folder, first, second]))
     await screen.findByText('first.mkv')
 
     const firstRow = screen.getByText('first.mkv').closest('.file-row') as Element
@@ -873,10 +815,10 @@ describe('FileList dialogs, download and lifecycle', () => {
       target_storage: 'local',
     })
 
-    const albumRow = screen.getByText('叶惠美').closest('.file-row') as Element
-    await fireEvent.click(albumRow.querySelector('[data-icon="mdi-folder-arrow-right"]')?.closest('button') as Element)
+    const folderRow = screen.getByText('星际穿越').closest('.file-row') as Element
+    await fireEvent.click(folderRow.querySelector('[data-icon="mdi-folder-arrow-right"]')?.closest('button') as Element)
     expect(mocks.openSharedDialog.mock.calls.at(-1)?.[1]).toMatchObject({
-      items: [album],
+      items: [folder],
       target_storage: 'local',
     })
 

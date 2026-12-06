@@ -72,7 +72,7 @@ describe('Service Worker private API boundary', () => {
   it.each([
     'site/',
     'user/current',
-    'recommend/tmdb_trending',
+    'media/tmdb:550',
     'storage/avatars/private.png',
     'plugin/Demo/config',
     'system/img/0/other',

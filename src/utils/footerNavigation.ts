@@ -3,8 +3,7 @@ import type { NavMenu } from '@/@layouts/types'
 /** Dock 的已确定内部路由和图标，不把任意链接对象带入导航声明。 */
 export type FooterMenu = NavMenu & { to: string; icon: string }
 
-/** 网页 Dock 和原生 Tab 共用现有菜单优先级，输入必须先按权限过滤。
- */
+/** 网页 Dock 沿用现有菜单优先级，输入必须先按权限过滤。 */
 export function buildFooterMenus(authorizedMenus: NavMenu[]): FooterMenu[] {
   const menus: FooterMenu[] = authorizedMenus
     .filter((menu): menu is NavMenu & { to: string } => typeof menu.to === 'string')

@@ -81,7 +81,7 @@ function getMobileSchedulerStatusText(scheduler: ScheduleInfo) {
   return getDisplayedSchedulerStatusText(scheduler)
 }
 
-/** 执行指定定时服务，并在统一更新检查完成后立即同步全局升级提示。 */
+/** 执行指定定时服务，并在站点资源更新检查完成后立即同步全局更新提示。 */
 async function runCommand(id: string) {
   try {
     await api.get('system/runscheduler', {
@@ -298,7 +298,6 @@ const { loading: schedulerLoading } = useDataRefresh(
 }
 
 .mobile-scheduler-view {
-  --mobile-scheduler-card-backdrop-filter: none;
   --mobile-scheduler-card-background: rgb(var(--v-theme-surface));
   --mobile-scheduler-card-border: 0;
   --mobile-scheduler-card-shadow: none;
@@ -321,8 +320,6 @@ const { loading: schedulerLoading } = useDataRefresh(
   padding: 18px;
   border: var(--mobile-scheduler-card-border);
   border-radius: var(--app-surface-radius);
-  -webkit-backdrop-filter: var(--mobile-scheduler-card-backdrop-filter);
-  backdrop-filter: var(--mobile-scheduler-card-backdrop-filter);
   background: var(--mobile-scheduler-card-background);
   box-shadow: var(--mobile-scheduler-card-shadow);
   column-gap: 14px;

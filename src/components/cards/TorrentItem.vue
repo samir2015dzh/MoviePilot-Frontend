@@ -14,7 +14,6 @@ import {
   getTorrentPromotionKind,
   type TorrentPromotionKind,
 } from '@/utils/torrent'
-import MusicMatchBadge from '@/components/misc/MusicMatchBadge.vue'
 import { useDisplay } from 'vuetify'
 
 const AddDownloadDialog = defineAsyncComponent(() => import('../dialog/AddDownloadDialog.vue'))
@@ -22,7 +21,6 @@ const AddDownloadDialog = defineAsyncComponent(() => import('../dialog/AddDownlo
 // 输入参数
 const props = defineProps({
   torrent: Object as PropType<Context>,
-  targetMusicType: String,
 })
 const display = useDisplay()
 const isDesktopLayout = computed(() => display.mdAndUp.value)
@@ -78,12 +76,12 @@ function getPromotionClass(kind?: TorrentPromotionKind) {
     : ''
 }
 
-/** 待确认音乐只提交资源本身，避免继承缓存中的目标媒体身份。 */
+/** 待确认资源只提交资源本身，避免继承缓存中的目标媒体身份。 */
 async function handleAddDownload() {
   // 打开下载对话框
   openSharedDialog(
     AddDownloadDialog,
-    buildTorrentDownloadProps(props.torrent, props.targetMusicType),
+    buildTorrentDownloadProps(props.torrent),
     {
       done: addDownloadSuccess,
       error: addDownloadError,
@@ -128,7 +126,7 @@ watch(
       class="pa-3 torrent-item overflow-hidden"
       :class="{
         'app-hover-lift-card mb-2 rounded': !isDesktopLayout,
-        'torrent-item--desktop no-blur': isDesktopLayout,
+        'torrent-item--desktop': isDesktopLayout,
         'border-start border-success border-3 opacity-85': isDownloaded,
       }"
       @click="handleAddDownload"
@@ -165,7 +163,6 @@ watch(
       <VListItemTitle class="whitespace-normal">
         <div class="d-flex flex-row flex-wrap align-center mb-2">
           <span class="text-h6 font-weight-semibold me-2 torrent-heading">{{ getTorrentTitle(props.torrent) }}</span>
-          <MusicMatchBadge :context="props.torrent" />
           <VChip
             v-if="meta?.season_episode"
             class="chip-season num rounded-sm font-weight-semibold"
@@ -315,7 +312,6 @@ watch(
 
 .torrent-item--desktop {
   border-radius: 0 !important;
-  backdrop-filter: none !important;
   background: transparent !important;
   background-image: none !important;
   box-shadow: none !important;

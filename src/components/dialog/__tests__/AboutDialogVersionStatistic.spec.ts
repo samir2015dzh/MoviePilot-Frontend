@@ -36,7 +36,6 @@ describe('AboutDialog version statistics', () => {
         })
       }
       if (path === 'dashboard/processes') return Promise.resolve([])
-      if (path === 'system/versions') return Promise.resolve([])
       if (path === 'site/supporting') return Promise.resolve({})
       if (path === 'system/usage/statistic') {
         return Promise.resolve({
@@ -79,5 +78,7 @@ describe('AboutDialog version statistics', () => {
     expect(screen.queryByText('ios-hidden')).not.toBeInTheDocument()
     expect(screen.queryByText('backend-hidden')).not.toBeInTheDocument()
     expect(screen.queryByText('frontend-should-not-render')).not.toBeInTheDocument()
+    // 主程序在线更新已删除，关于页不再查询上游 Release 列表或标记最新版本。
+    expect(mocks.apiGet).not.toHaveBeenCalledWith('system/versions')
   })
 })

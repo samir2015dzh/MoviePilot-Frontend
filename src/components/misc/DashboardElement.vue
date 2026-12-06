@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { providePluginHostSDK } from '@/composables/usePluginHostSDK'
-import { h, resolveComponent } from 'vue'
+import { h, resolveComponent, type Component } from 'vue'
 import { createPluginInstanceApi } from '@/api'
 import { DashboardItem } from '@/api/types'
 import DashboardRender from '@/components/render/DashboardRender.vue'
@@ -8,7 +8,9 @@ import { isNullOrEmptyObject } from '@/@core/utils'
 import { loadRemoteComponent } from '@/utils/federationLoader'
 import RemoteComponentError from './RemoteComponentError.vue'
 
-type DashboardComponentLoader = () => Promise<any>
+// 内置仪表盘组件按需加载的单文件组件模块。
+type DashboardComponentModule = { default: Component }
+type DashboardComponentLoader = () => Promise<DashboardComponentModule>
 
 const DashboardSkeleton = {
   // 创建无需模板编译的仪表板加载骨架。
@@ -27,7 +29,6 @@ const asyncDashboardOptions = {
 const builtInDashboardComponentLoaders: Record<string, DashboardComponentLoader> = {
   storage: () => import('@/views/dashboard/AnalyticsStorage.vue'),
   mediaStatistic: () => import('@/views/dashboard/AnalyticsMediaStatistic.vue'),
-  mediaRecommend: () => import('@/views/dashboard/MediaRecommend.vue'),
   weeklyOverview: () => import('@/views/dashboard/AnalyticsWeeklyOverview.vue'),
   speed: () => import('@/views/dashboard/AnalyticsSpeed.vue'),
   scheduler: () => import('@/views/dashboard/AnalyticsScheduler.vue'),
@@ -42,7 +43,7 @@ const builtInDashboardComponentLoaders: Record<string, DashboardComponentLoader>
   systemInfo: () => import('@/views/dashboard/DashboardSystemInfo.vue'),
 }
 
-const builtInDashboardComponentPromises = new Map<string, Promise<any>>()
+const builtInDashboardComponentPromises = new Map<string, Promise<DashboardComponentModule>>()
 
 // 复用内置仪表盘组件加载 Promise，让页面层可以等待异步组件模块真正加载完成。
 function loadBuiltInDashboardComponent(id: string) {
@@ -64,7 +65,11 @@ function loadBuiltInDashboardComponent(id: string) {
 // 创建内置仪表盘异步组件，并与加载完成上报共享同一份加载 Promise。
 function createAsyncDashboardComponent(id: string) {
   return defineAsyncComponent({
-    loader: () => loadBuiltInDashboardComponent(id),
+    loader: async () => {
+      const module = await loadBuiltInDashboardComponent(id)
+      if (!module) throw new Error(`未登记的内置仪表盘组件：${id}`)
+      return module
+    },
     ...asyncDashboardOptions,
   })
 }
@@ -72,7 +77,6 @@ function createAsyncDashboardComponent(id: string) {
 // 内置仪表盘按需加载，关闭的卡片不再挤进 dashboard 首屏 chunk。
 const AnalyticsStorage = createAsyncDashboardComponent('storage')
 const AnalyticsMediaStatistic = createAsyncDashboardComponent('mediaStatistic')
-const MediaRecommend = createAsyncDashboardComponent('mediaRecommend')
 const AnalyticsWeeklyOverview = createAsyncDashboardComponent('weeklyOverview')
 const AnalyticsSpeed = createAsyncDashboardComponent('speed')
 const AnalyticsScheduler = createAsyncDashboardComponent('scheduler')
@@ -105,7 +109,7 @@ const emit = defineEmits(['update:refreshStatus', 'loaded'])
 const isDashboardElementLoaded = ref(false)
 
 let isDashboardElementUnmounted = false
-let pluginDashboardComponentLoadPromise: Promise<any> | null = null
+let pluginDashboardComponentLoadPromise: Promise<Component> | null = null
 let dashboardLoadGeneration = 0
 
 // 插件UI渲染模式 ('vuetify' 或 'vue')
@@ -230,7 +234,6 @@ onUnmounted(() => {
   <!-- 系统内置的仪表板 -->
   <AnalyticsStorage v-if="config?.id === 'storage'" />
   <AnalyticsMediaStatistic v-else-if="config?.id === 'mediaStatistic'" />
-  <MediaRecommend v-else-if="config?.id === 'mediaRecommend'" />
   <AnalyticsWeeklyOverview v-else-if="config?.id === 'weeklyOverview'" :allow-refresh="props.allowRefresh" />
   <AnalyticsSpeed v-else-if="config?.id === 'speed'" :allowRefresh="props.allowRefresh" />
   <AnalyticsScheduler v-else-if="config?.id === 'scheduler'" :allowRefresh="props.allowRefresh" />

@@ -1,17 +1,14 @@
 import type { MediaInfo } from '@/api/types'
-import api from '@/api'
-import { createPinia, setActivePinia } from 'pinia'
-import { nativeReadonlyCache } from '@/native/cache'
 import MediaCardSlideView from '@/views/discover/MediaCardSlideView.vue'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { createMediaInfo } from '@tests/support/factories/media'
-import { recommendMediaHandler } from '@tests/support/msw/handlers/recommend'
+import { mediaListHandler } from '@tests/support/msw/handlers/media'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { defineComponent, h, type PropType, ref } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const SOURCE_PATH = 'recommend/tmdb_trending'
+const SOURCE_PATH = 'tmdb/similar/550/movie'
 
 let animationFrameCallbacks: FrameRequestCallback[] = []
 let fallbackCallbacks: Array<() => void> = []
@@ -148,9 +145,9 @@ async function renderSlide(props: { ready?: boolean } = {}) {
   return renderWithProviders(MediaCardSlideView, {
     props: {
       apipath: SOURCE_PATH,
-      linkurl: '/browse/recommend/tmdb_trending',
+      linkurl: '/browse/tmdb/similar/550/movie',
       ready: props.ready ?? true,
-      title: '流行趋势',
+      title: '类似作品',
     },
     global: {
       stubs: {
@@ -206,9 +203,9 @@ function keepAliveHarness() {
       <KeepAlive>
         <MediaCardSlideView
           v-if="active"
-          apipath="recommend/tmdb_trending"
-          linkurl="/browse/recommend/tmdb_trending"
-          title="流行趋势"
+          apipath="tmdb/similar/550/movie"
+          linkurl="/browse/tmdb/similar/550/movie"
+          title="类似作品"
         />
       </KeepAlive>
     `,
@@ -227,32 +224,12 @@ async function renderKeptAliveSlide() {
 }
 
 describe('MediaCardSlideView', () => {
-  afterEach(() => {
-    nativeReadonlyCache.setEnabled(false)
-    nativeReadonlyCache.setScope(undefined)
-  })
   beforeEach(() => {
     animationFrameCallbacks = []
     fallbackCallbacks = []
     intersectionCallbacks = []
     installLoadTriggerControls()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-  })
-
-  it('已协商 App 的横向卡片直接复用同页数据，仍遵循 ready 的渲染时机', async () => {
-    setActivePinia(createPinia())
-    const media = createMediaInfo({ title: '共享榜单第一页' })
-    const requested = vi.fn()
-    server.use(recommendMediaHandler(SOURCE_PATH, [media], 200, requested))
-    nativeReadonlyCache.setScope({ apiBase: 'http://localhost/api/v1/', userId: 7, locale: 'zh-CN' })
-    nativeReadonlyCache.setEnabled(true)
-    await nativeReadonlyCache.get(api, SOURCE_PATH, { params: { page: 1, title: '流行趋势' } })
-    const { rerender } = await renderSlide({ ready: false })
-    triggerAnimationFrame()
-    expect(screen.queryByRole('article', { name: '媒体卡片 共享榜单第一页' })).not.toBeInTheDocument()
-    await rerender({ ready: true })
-    expect(await screen.findByRole('article', { name: '媒体卡片 共享榜单第一页' })).toBeInTheDocument()
-    expect(requested).toHaveBeenCalledOnce()
   })
 
   it.each([
@@ -262,7 +239,7 @@ describe('MediaCardSlideView', () => {
   ])('loads media through the %s entry', async (_entry, triggerLoad) => {
     const media = createMediaInfo({ title: `${_entry} 媒体` })
     const requested = vi.fn()
-    server.use(recommendMediaHandler(SOURCE_PATH, [media], 200, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [media], 200, requested))
 
     await renderSlide()
     await waitFor(() => {
@@ -279,7 +256,7 @@ describe('MediaCardSlideView', () => {
   it('deduplicates competing observer, animation frame, and fallback loads', async () => {
     const media = createMediaInfo({ title: '竞争入口媒体' })
     const requested = vi.fn()
-    server.use(recommendMediaHandler(SOURCE_PATH, [media], 200, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [media], 200, requested))
 
     await renderSlide()
     await waitFor(() => expect(intersectionCallbacks).toHaveLength(1))
@@ -294,7 +271,7 @@ describe('MediaCardSlideView', () => {
   it('keeps non-empty data loading until ready and then projects cards', async () => {
     const media = createMediaInfo({ title: '等待页面就绪' })
     const requested = vi.fn()
-    server.use(recommendMediaHandler(SOURCE_PATH, [media], 200, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [media], 200, requested))
 
     const { rerender } = await renderSlide({ ready: false })
     triggerAnimationFrame()
@@ -311,7 +288,7 @@ describe('MediaCardSlideView', () => {
 
   it('finishes an empty response without waiting for ready', async () => {
     const requested = vi.fn()
-    server.use(recommendMediaHandler(SOURCE_PATH, [], 200, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [], 200, requested))
 
     await renderSlide({ ready: false })
     triggerAnimationFrame()
@@ -327,12 +304,12 @@ describe('MediaCardSlideView', () => {
   ])('retries after an initial %s when the kept-alive view is activated', async (_case, firstStatus) => {
     const requested = vi.fn()
     const recovered = createMediaInfo({ title: `恢复于 ${_case}` })
-    server.use(recommendMediaHandler(SOURCE_PATH, [], firstStatus, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [], firstStatus, requested))
 
     await renderKeptAliveSlide()
     await waitFor(() => expect(requested).toHaveBeenCalledOnce())
     await waitFor(() => expect(screen.getByLabelText('媒体横向列表')).toHaveAttribute('data-loading', 'false'))
-    server.use(recommendMediaHandler(SOURCE_PATH, [recovered], 200, requested))
+    server.use(mediaListHandler(SOURCE_PATH, [recovered], 200, requested))
 
     await fireEvent.click(screen.getByRole('button', { name: '停用横向列表' }))
     await fireEvent.click(screen.getByRole('button', { name: '启用横向列表' }))
@@ -375,7 +352,7 @@ describe('MediaCardSlideView', () => {
         tmdb_id: undefined,
       }),
     ]
-    server.use(recommendMediaHandler(SOURCE_PATH, media))
+    server.use(mediaListHandler(SOURCE_PATH, media))
 
     await renderSlide()
     triggerAnimationFrame()

@@ -38,7 +38,6 @@ function normalizeMediaType(value: unknown) {
   if (typeof value !== 'string') return undefined
 
   const normalized = value.trim().toLowerCase()
-  if (normalized === '音乐' || normalized === 'music') return '音乐'
   if (normalized === '电影' || normalized === 'movie') return '电影'
   if (normalized === '电视剧' || normalized === 'tv' || normalized === 'television') return '电视剧'
   return undefined
@@ -60,8 +59,7 @@ export function normalizeNativeSubscribeMedia(input: unknown): MediaNormalizatio
 
   const raw = input as Record<string, unknown>
   const type = normalizeMediaType(raw.type)
-  if (!type || (type === '音乐' && raw.music_type !== 'album' && raw.music_type !== 'recording'))
-    return { success: false, reason: 'unsupportedType' }
+  if (!type) return { success: false, reason: 'unsupportedType' }
 
   const title = typeof raw.title === 'string' ? raw.title.trim() : ''
   if (!title) return { success: false, reason: 'missingTitle' }
@@ -85,7 +83,7 @@ export function normalizeNativeSubscribeMedia(input: unknown): MediaNormalizatio
 }
 
 /** 为插件联邦组件创建主程序原生订阅入口。 */
-export function usePluginNativeSubscribe(capture?: () => () => void, musicOnly = false): NativeSubscribe {
+export function usePluginNativeSubscribe(capture?: () => () => void): NativeSubscribe {
   let disposed = false
   onScopeDispose(() => {
     disposed = true
@@ -177,11 +175,8 @@ export function usePluginNativeSubscribe(capture?: () => () => void, musicOnly =
   /** 校验插件媒体信息并启动电影或电视剧的主程序原生订阅交互。 */
   async function nativeSubscribe(input: NativeSubscribeMediaInfo): Promise<NativeSubscribeResult> {
     const normalized = normalizeNativeSubscribeMedia(input)
-    if (!normalized.success || (musicOnly && normalized.media.type !== '音乐')) {
-      return rejectNativeSubscribe(
-        'INVALID_MEDIA',
-        t(`subscribe.native.${normalized.success ? 'unsupportedType' : normalized.reason}`),
-      )
+    if (!normalized.success) {
+      return rejectNativeSubscribe('INVALID_MEDIA', t(`subscribe.native.${normalized.reason}`))
     }
     if (!canSubscribe.value) {
       return rejectNativeSubscribe('PERMISSION_DENIED', t('subscribe.native.permissionDenied'))
@@ -195,12 +190,7 @@ export function usePluginNativeSubscribe(capture?: () => () => void, musicOnly =
         if (disposed || userStore.userName !== username || userStore.userID !== userId)
           throw Object.assign(new Error('HOST_DISPOSED'), { code: 'HOST_DISPOSED' })
         externalCheck?.()
-        const feature =
-          normalized.media.type === '音乐'
-            ? 'subscribe.music'
-            : normalized.media.type === '电影'
-              ? 'subscribe.movie'
-              : 'subscribe.tv'
+        const feature = normalized.media.type === '电影' ? 'subscribe.movie' : 'subscribe.tv'
         if (!canSubscribe.value || !hasItemPermission({ permission: 'subscribe', feature }, userPermissions.value))
           throw Object.assign(new Error('PERMISSION_DENIED'), { code: 'PERMISSION_DENIED' })
       }

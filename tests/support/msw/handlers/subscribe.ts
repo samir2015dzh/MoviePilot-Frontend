@@ -2,19 +2,16 @@ import type {
   DownloadDirectory,
   DownloaderConf,
   FilterRuleGroup,
-  MediaInfo,
   Site,
   Subscribe,
   SubscriptionBatchStatus,
-  SubscribeShare,
-  SubscribeShareStatistics,
 } from '@/api/types'
 import { HttpResponse, http, type JsonBodyType, type RequestHandler } from 'msw'
 import { apiFailureJson, apiJson } from '../response'
 
 const API_BASE_URL = 'http://localhost/api/v1/'
 
-export type SubscribeMediaType = '电影' | '电视剧' | '音乐'
+export type SubscribeMediaType = '电影' | '电视剧'
 
 export interface SubscribeMutationResponse {
   success: boolean
@@ -30,7 +27,6 @@ export const subscribeApiUrls = {
         {
           电影: 'DefaultMovieSubscribeConfig',
           电视剧: 'DefaultTvSubscribeConfig',
-          音乐: 'DefaultMusicSubscribeConfig',
         }[type]
       }`,
       API_BASE_URL,
@@ -48,22 +44,12 @@ export const subscribeApiUrls = {
   filesById: (id: number) => new URL(`subscribe/files/${id}`, API_BASE_URL).href,
   historyById: (id: number) => new URL(`subscribe/history/${id}`, API_BASE_URL).href,
   historyByType: (type: SubscribeMediaType) => new URL(`subscribe/history/${type}`, API_BASE_URL).href,
-  follow: new URL('subscribe/follow', API_BASE_URL).href,
-  fork: new URL('subscribe/fork', API_BASE_URL).href,
   queryByMedia: (mediaId: string) => new URL(`subscribe/media/${mediaId}`, API_BASE_URL).href,
   list: new URL('subscribe/', API_BASE_URL).href,
   orderConfig: (type: SubscribeMediaType) =>
-    new URL(
-      `user/config/${{ 电影: 'SubscribeMovieOrder', 电视剧: 'SubscribeTvOrder', 音乐: 'SubscribeMusicOrder' }[type]}`,
-      API_BASE_URL,
-    ).href,
-  popular: new URL('subscribe/popular', API_BASE_URL).href,
+    new URL(`user/config/${{ 电影: 'SubscribeMovieOrder', 电视剧: 'SubscribeTvOrder' }[type]}`, API_BASE_URL).href,
   resetById: (id: number) => new URL(`subscribe/reset/${id}`, API_BASE_URL).href,
   searchById: (id: number) => new URL(`subscribe/search/${id}`, API_BASE_URL).href,
-  share: new URL('subscribe/share', API_BASE_URL).href,
-  shareById: (id: number) => new URL(`subscribe/share/${id}`, API_BASE_URL).href,
-  shareStatistics: new URL('subscribe/share/statistics', API_BASE_URL).href,
-  shares: new URL('subscribe/shares', API_BASE_URL).href,
   sites: new URL('site/rss', API_BASE_URL).href,
   statusById: (id: number) => new URL(`subscribe/status/${id}`, API_BASE_URL).href,
   update: new URL('subscribe/', API_BASE_URL).href,
@@ -137,109 +123,6 @@ export function cancelSubscriptionExecutionBatchHandler(
   return http.put(subscribeApiUrls.executionBatchCancel(batchId), ({ request }) => {
     onRequest(new URL(request.url))
     return mutationResponse(response, status)
-  })
-}
-
-export function popularSubscribesHandler(
-  response: MediaInfo[] = [],
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.get(subscribeApiUrls.popular, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    return dataResponse(response as unknown as JsonBodyType, status)
-  })
-}
-
-export function subscribeSharesHandler(
-  response: SubscribeShare[] = [],
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.get(subscribeApiUrls.shares, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    return dataResponse(response as unknown as JsonBodyType, status)
-  })
-}
-
-export function shareSubscribeHandler(
-  response: SubscribeMutationResponse = { success: true },
-  status = 200,
-  onShare: (payload: SubscribeShare) => void | Promise<void> = () => {},
-) {
-  return http.post(subscribeApiUrls.share, async ({ request }) => {
-    const payload = (await request.json()) as SubscribeShare
-    await onShare(payload)
-    return mutationResponse(response, status)
-  })
-}
-
-export function forkSubscribeHandler(
-  response: SubscribeMutationResponse = { data: { id: 1 }, success: true },
-  status = 200,
-  onFork: (payload: SubscribeShare) => void | Promise<void> = () => {},
-) {
-  return http.post(subscribeApiUrls.fork, async ({ request }) => {
-    const payload = (await request.json()) as SubscribeShare
-    await onFork(payload)
-    return mutationResponse(response, status)
-  })
-}
-
-export function followedSubscribersHandler(
-  users: string[] = [],
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.get(subscribeApiUrls.follow, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    if (status >= 400) return HttpResponse.json({ detail: 'failed' }, { status })
-    return apiJson(users, { status })
-  })
-}
-
-export function followSubscriberHandler(
-  response: SubscribeMutationResponse = { success: true },
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.post(subscribeApiUrls.follow, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    return mutationResponse(response, status)
-  })
-}
-
-export function unfollowSubscriberHandler(
-  response: SubscribeMutationResponse = { success: true },
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.delete(subscribeApiUrls.follow, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    return mutationResponse(response, status)
-  })
-}
-
-export function deleteSubscribeShareHandler(
-  id: number,
-  response: SubscribeMutationResponse = { success: true },
-  status = 200,
-  onRequest: (url: URL, request: Request) => void | Promise<void> = () => {},
-) {
-  return http.delete(subscribeApiUrls.shareById(id), async ({ request }) => {
-    await onRequest(new URL(request.url), request)
-    return mutationResponse(response, status)
-  })
-}
-
-export function subscribeShareStatisticsHandler(
-  response: SubscribeShareStatistics[] = [],
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
-) {
-  return http.get(subscribeApiUrls.shareStatistics, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    return dataResponse(response as unknown as JsonBodyType, status)
   })
 }
 

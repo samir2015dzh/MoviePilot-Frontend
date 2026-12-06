@@ -9,7 +9,6 @@ const srcDir = resolve(root, 'src')
 // 暂存含历史 ESLint suppression 的旧文件棘轮清单，禁止新增任何未迁入 --mp-*-fg 的原始语义前景色。
 const LEGACY_RAW_SEMANTIC_FG_ALLOWLIST = new Set([
   'src/@core/scss/_components.scss', // .v-slider-thumb__label::before 实心气泡三角指示箭头
-  'src/components/agent/AgentAssistantPanel.vue',
   'src/components/dialog/SiteStatisticsDialog.vue',
   'src/layouts/default/components/UserNotification.vue',
   'src/views/system/ModuleTestView.vue',
@@ -18,7 +17,6 @@ const LEGACY_RAW_SEMANTIC_FG_ALLOWLIST = new Set([
 
 const RAW_SEMANTIC_FG_PATTERN = /(?<![-\w])color\s*:\s*rgb\(var\(--v-theme-(primary|success|info|warning|error)\)\)/gu
 const SURFACE_CONTAINER_TAGS = new Set([
-  'AppFilterBar',
   'VCard',
   'VDialog',
   'VMenu',
@@ -113,11 +111,10 @@ function collectSourceFiles(dir: string, extensions: readonly string[]): string[
   return results
 }
 
-describe('跨主题可读性与玻璃表面契约守卫', () => {
+describe('跨明暗可读性与表面契约守卫', () => {
   it('禁止在业务样式中新增原始 rgb(var(--v-theme-*)) 语义前景色，统一使用 --mp-*-fg 令牌', () => {
     const files = collectSourceFiles(srcDir, ['.vue', '.scss']).filter(
       file =>
-        !file.startsWith('src/native') &&
         !file.startsWith('src/styles/__tests__/') &&
         file !== 'src/styles/tokens.scss' &&
         !LEGACY_RAW_SEMANTIC_FG_ALLOWLIST.has(file),
@@ -135,7 +132,7 @@ describe('跨主题可读性与玻璃表面契约守卫', () => {
     expect(violations).toEqual([])
   })
 
-  it('视图与页面中的 VChipGroup 与 VSlider 必须落在阅读衬底或卡片容器内，禁止直接裸放于玻璃壁纸之上', () => {
+  it('视图与页面中的 VChipGroup 与 VSlider 必须落在阅读衬底或卡片容器内，禁止直接裸放于页面画布之上', () => {
     const files = [
       ...collectSourceFiles(resolve(srcDir, 'views'), ['.vue']),
       ...collectSourceFiles(resolve(srcDir, 'pages'), ['.vue']),
@@ -150,44 +147,6 @@ describe('跨主题可读性与玻璃表面契约守卫', () => {
     }
 
     expect(nakedViews).toEqual([])
-  })
-
-  it('探索与订阅筛选视图的 VChip 统一使用满圆胶囊，不得回退为 tile 直角或单选 filter 勾选号', () => {
-    const filterViews = [
-      'src/views/discover/AniListView.vue',
-      'src/views/discover/BangumiView.vue',
-      'src/views/discover/DoubanView.vue',
-      'src/views/discover/MusicView.vue',
-      'src/views/discover/TheMovieDbView.vue',
-      'src/views/subscribe/SubscribePopularView.vue',
-      'src/views/subscribe/SubscribeShareView.vue',
-    ]
-
-    const violations: string[] = []
-    for (const file of filterViews) {
-      const content = readFileSync(resolve(root, file), 'utf8')
-      const openIdx = content.indexOf('<template')
-      const closeIdx = content.lastIndexOf('</template>')
-      const template = openIdx >= 0 && closeIdx > openIdx ? content.slice(openIdx, closeIdx) : content
-      for (const chipMatch of template.matchAll(/<VChip\b([^>]*)>/gu)) {
-        const attrs = chipMatch[1]
-        if (/(?:^|\s)(?:tile|filter)(?:\s|\/|$)/u.test(attrs)) {
-          violations.push(`${file}: ${chipMatch[0]}`)
-        }
-      }
-    }
-
-    expect(violations).toEqual([])
-  })
-
-  it('降低透明度模式下深浅玻璃筛选微胶囊均回退至实心表面色 rgb(var(--mp-surface-rgb))', () => {
-    const commonScss = readFileSync(resolve(root, 'src/styles/common.scss'), 'utf8')
-    const reducedStart = commonScss.indexOf('@media (prefers-reduced-transparency: reduce)')
-    expect(reducedStart).toBeGreaterThanOrEqual(0)
-    const reducedBlock = commonScss.slice(reducedStart)
-    expect(reducedBlock).toContain("html[data-theme='glass']")
-    expect(reducedBlock).toContain("html[data-theme='glass'][data-glass-color-scheme='light']")
-    expect(reducedBlock).toContain('--mp-filter-pill-bg: rgb(var(--mp-surface-rgb));')
   })
 
   it('海报与剧照卡片详情层预留顶部徽章安全区，并显式关闭 balance/pretty 缩行与全局段落底距', () => {
@@ -206,22 +165,21 @@ describe('跨主题可读性与玻璃表面契约守卫', () => {
     expect(posterCardSource).toMatch(/\.poster-card-title\s*\{[\s\S]*?text-wrap:\s*wrap;/u)
   })
 
-  it('浅色平面模式关闭玻璃特效时，底部导航栏保留浅色磨砂底面与清晰前景对比', () => {
-    const glassScss = readFileSync(resolve(root, 'src/styles/themes/glass.scss'), 'utf8')
-    const plainStart = glassScss.indexOf("html[data-theme='plain']")
-    const glassStart = glassScss.indexOf("html[data-theme='glass']")
-    expect(plainStart).toBeGreaterThanOrEqual(0)
-    expect(glassStart).toBeGreaterThan(plainStart)
+  it('底部导航栏使用不透明表面，浅色下保留清晰前景对比', () => {
+    const footerSource = readFileSync(resolve(root, 'src/layouts/default/components/Footer.vue'), 'utf8')
+    expect(footerSource).toMatch(/\.footer-nav-card\s*\{[\s\S]*?background-color:\s*rgb\(var\(--v-theme-surface\)\);/u)
+    expect(footerSource).not.toContain('backdrop-filter')
+    expect(footerSource).toMatch(
+      /html\[data-color-scheme='light'\] \.footer-nav-card\s*\{[\s\S]*?\.footer-nav-btn\s*\{[\s\S]*?opacity:\s*1\s*!important;[\s\S]*?&\.footer-nav-btn-active\s*\{[\s\S]*?color:\s*var\(--mp-primary-fg\)\s*!important;/u,
+    )
+  })
 
-    const plainBlock = glassScss.slice(plainStart, glassStart)
-    expect(plainBlock).toMatch(
-      /&\[data-glass-color-scheme='light'\]\s+body\s+\.footer-nav-card\s*\{[\s\S]*?background:\s*rgba\(var\(--v-theme-surface\),\s*0\.8[0-9]\)\s*!important;/u,
-    )
-    expect(plainBlock).toMatch(
-      /\.footer-nav-btn\s*\{[\s\S]*?opacity:\s*1\s*!important;[\s\S]*?&\.footer-nav-btn-active\s*\{[\s\S]*?color:\s*var\(--mp-primary-fg\)\s*!important;/u,
-    )
-    expect(plainBlock).toMatch(
-      /@media\s*\(prefers-reduced-transparency:\s*reduce\)\s*\{[\s\S]*?&\[data-glass-color-scheme='light'\]\s+body\s+\.footer-nav-card[\s\S]*?background:\s*rgb\(var\(--v-theme-surface\)\)\s*!important;/u,
-    )
+  it('全站样式不再包含背景模糊或玻璃材质令牌', () => {
+    const styleFiles = ['src/styles/common.scss', 'src/styles/tokens.scss', 'src/layouts/default/components/Footer.vue']
+    for (const file of styleFiles) {
+      const content = readFileSync(resolve(root, file), 'utf8')
+      expect(content, file).not.toContain('backdrop-filter')
+      expect(content, file).not.toMatch(/--glass-|data-theme=|data-glass-/u)
+    }
   })
 })

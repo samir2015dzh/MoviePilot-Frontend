@@ -65,14 +65,13 @@ function updateFilter(values: string[]) {
     max-height="85vh"
     location="center"
     scrollable
-    data-native-sheet-size="medium"
     :aria-label="props.filterTitle"
   >
     <VCard>
       <VDialogCloseBtn v-model="visible" />
-      <VCardTitle class="py-3 d-flex align-center" data-native-dialog-header>
+      <VCardTitle class="py-3 d-flex align-center">
         <VIcon :icon="getFilterIcon(props.filterKey)" class="me-2"></VIcon>
-        <span data-native-dialog-title>{{ props.filterTitle }}</span>
+        <span>{{ props.filterTitle }}</span>
         <VSpacer />
         <VBtn
           v-if="filterValues.length > 0"

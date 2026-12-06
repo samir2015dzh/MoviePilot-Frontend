@@ -18,7 +18,7 @@ const emit = defineEmits(['close'])
   <VDialog max-width="50rem" max-height="90dvh" scrollable :aria-label="t('setting.cache.recognitionResult')">
     <VCard>
       <VDialogCloseBtn @click="emit('close')" />
-      <VCardText data-native-dialog-content class="pa-4">
+      <VCardText class="pa-4">
         <MediaInfoCard :context="context" />
       </VCardText>
     </VCard>

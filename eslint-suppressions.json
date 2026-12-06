@@ -32,11 +32,6 @@
       "count": 3
     }
   },
-  "src/@core/utils/workflow.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    }
-  },
   "src/@validators/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3
@@ -56,27 +51,9 @@
       "count": 9
     }
   },
-  "src/components/agent/AgentAssistantEntry.vue": {
-    "sonarjs/super-linear-regex": {
-      "count": 1
-    }
-  },
-  "src/components/agent/AgentAssistantPanel.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    }
-  },
   "src/components/cards/PluginMixedSortCard.vue": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "src/components/dialog/AboutDialog.vue": {
-    "vue/no-parsing-error": {
-      "count": 1
-    },
-    "vue/no-v-text-v-html-on-component": {
-      "count": 1
     }
   },
   "src/components/dialog/ContentToggleSettingsDialog.vue": {
@@ -126,24 +103,9 @@
       "count": 1
     }
   },
-  "src/components/dialog/SubscribeShareStatisticsDialog.vue": {
-    "vue/no-side-effects-in-computed-properties": {
-      "count": 1
-    }
-  },
   "src/components/dialog/UserAuthDialog.vue": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "src/components/dialog/WorkflowActionsDialog.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 17
-    }
-  },
-  "src/components/dialog/WorkflowAddEditDialog.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
     }
   },
   "src/components/dialog/__tests__/SubscribeSeasonDialog.spec.ts": {
@@ -161,22 +123,9 @@
       "count": 1
     }
   },
-  "src/components/misc/DashboardElement.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
   "src/components/misc/ProgressiveCardGrid.vue": {
     "@typescript-eslint/no-explicit-any": {
       "count": 4
-    }
-  },
-  "src/components/pwa/PWAInstallPrompt.vue": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 3
-    },
-    "sonarjs/no-ignored-exceptions": {
-      "count": 1
     }
   },
   "src/components/render/DashboardRender.vue": {
@@ -205,73 +154,6 @@
   },
   "src/components/slide/SlideViewTitle.vue": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/components/workflow/AddDownloadAction.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "vue/no-mutating-props": {
-      "count": 4
-    }
-  },
-  "src/components/workflow/FetchDownloadsAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 2
-    }
-  },
-  "src/components/workflow/FetchMediasAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 3
-    }
-  },
-  "src/components/workflow/FetchRssAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 5
-    }
-  },
-  "src/components/workflow/FetchTorrentsAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 7
-    }
-  },
-  "src/components/workflow/FilterMediasAction.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    },
-    "vue/no-mutating-props": {
-      "count": 3
-    }
-  },
-  "src/components/workflow/FilterTorrentsAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 7
-    }
-  },
-  "src/components/workflow/InvokePluginAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 4
-    }
-  },
-  "src/components/workflow/NoteAction.vue": {
-    "vue/no-mutating-props": {
-      "count": 1
-    }
-  },
-  "src/components/workflow/SendMessageAction.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "vue/no-mutating-props": {
-      "count": 2
-    }
-  },
-  "src/components/workflow/TransferFileAction.vue": {
-    "vue/no-mutating-props": {
       "count": 1
     }
   },
@@ -352,14 +234,6 @@
       "count": 1
     }
   },
-  "src/plugins/i18n.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/plugins/stateRestore.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
@@ -375,23 +249,18 @@
       "count": 1
     }
   },
-  "src/router/index.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    }
-  },
   "src/service-worker.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
+      "count": 1
     },
     "no-useless-assignment": {
       "count": 1
     },
     "sonarjs/no-ignored-exceptions": {
-      "count": 2
+      "count": 1
     }
   },
   "src/stores/global.ts": {
@@ -404,11 +273,6 @@
       "count": 2
     }
   },
-  "src/utils/agentAssistantBubble.ts": {
-    "@typescript-eslint/no-empty-object-type": {
-      "count": 1
-    }
-  },
   "src/utils/apexCharts.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -416,16 +280,13 @@
   },
   "src/utils/appDeepLink.ts": {
     "@typescript-eslint/no-unused-vars": {
-      "count": 3
+      "count": 2
     },
     "no-case-declarations": {
       "count": 1
     },
     "no-useless-escape": {
-      "count": 10
-    },
-    "sonarjs/no-dead-store": {
-      "count": 1
+      "count": 4
     }
   },
   "src/utils/backgroundManager.ts": {
@@ -451,21 +312,11 @@
       "count": 1
     }
   },
-  "src/utils/permission.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    }
-  },
   "src/utils/requestOptimizer.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
     },
     "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/utils/themeLogo.ts": {
-    "no-useless-assignment": {
       "count": 1
     }
   },
@@ -491,14 +342,6 @@
   },
   "src/views/system/WordsView.vue": {
     "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "src/views/workflow/WorkflowShareView.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    },
-    "prefer-const": {
       "count": 1
     }
   }

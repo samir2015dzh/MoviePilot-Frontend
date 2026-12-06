@@ -1,4 +1,4 @@
-import type { Context, MusicEntityType, TorrentInfo } from '@/api/types'
+import type { Context, TorrentInfo } from '@/api/types'
 
 /** 已知倍率对应的促销展示语义，不用于替代后端的资源筛选规则。 */
 export type TorrentPromotionKind = 'free' | 'discount' | 'bonus' | 'other'
@@ -30,44 +30,24 @@ export function isUnconfirmedResource(context?: Context): boolean {
   return context?.match_status === 'candidate'
 }
 
-/** 从资源与媒体结构判断音乐类型，兼容旧缓存的字段缺省。 */
-export function isMusicResource(context?: Context): boolean {
-  return [
-    context?.meta_info?.type,
-    isUnconfirmedResource(context) ? undefined : context?.media_info?.type,
-    context?.torrent_info?.category,
-  ].some(type => ['音乐', 'music'].includes(type?.toLowerCase() || ''))
-}
-
-/** 未确认项显示资源实际曲名，不能借目标标题或所属专辑名冒充资源身份。 */
+/** 未确认项显示资源自身解析名称，不能借目标标题冒充资源身份。 */
 export function getTorrentTitle(context?: Context, withYear = false): string {
-  const parsed = isMusicResource(context)
-    ? context?.meta_info?.title || context?.meta_info?.name
-    : context?.meta_info?.name
   const target = isUnconfirmedResource(context)
     ? undefined
     : (withYear ? context?.media_info?.title_year : undefined) || context?.media_info?.title
-  return target || parsed || context?.torrent_info?.title || ''
+  return target || context?.meta_info?.name || context?.torrent_info?.title || ''
 }
 
-/** 为统一下载对话框构造参数，待确认项不预填媒体 ID，实体类型只作为人工选择提示。 */
-export function buildTorrentDownloadProps(context?: Context, targetMusicType?: string) {
+/** 为统一下载对话框构造参数，待确认项不预填媒体 ID。 */
+export function buildTorrentDownloadProps(context?: Context) {
   const unconfirmed = isUnconfirmedResource(context)
   const torrent =
     unconfirmed && context?.torrent_info
       ? { ...context.torrent_info, media_source: undefined, media_id: undefined }
       : context?.torrent_info
-  const entity =
-    context?.match_reason === 'related_album'
-      ? 'album'
-      : context?.match_reason === 'partial_album'
-        ? 'recording'
-        : (unconfirmed ? undefined : context?.media_info?.music_type) || targetMusicType
-  const musicType: Exclude<MusicEntityType, 'artist'> = entity === 'album' ? 'album' : 'recording'
   return {
     title: [getTorrentTitle(context, true), context?.meta_info?.season_episode].filter(Boolean).join(' '),
     media: unconfirmed ? undefined : context?.media_info || undefined,
     torrent,
-    ...(isMusicResource(context) ? { musicType } : {}),
   }
 }

@@ -20,7 +20,7 @@ interface MockManager {
   closed: boolean
 }
 
-const { closeIndependentManager, getCurrentLocaleMock, getIndependentManager, managers } = vi.hoisted(() => {
+const { closeIndependentManager, getIndependentManager, managers } = vi.hoisted(() => {
   const managers = new Map<string, MockManager>()
 
   const createManager = (url: string, options?: Record<string, unknown>): MockManager => {
@@ -76,7 +76,6 @@ const { closeIndependentManager, getCurrentLocaleMock, getIndependentManager, ma
 
   return {
     closeIndependentManager,
-    getCurrentLocaleMock: vi.fn(() => 'zh-CN'),
     getIndependentManager,
     managers,
   }
@@ -90,7 +89,7 @@ vi.mock('@/utils/sseManager', () => ({
 }))
 
 vi.mock('@/plugins/i18n', () => ({
-  getCurrentLocale: getCurrentLocaleMock,
+  APP_LOCALE: 'zh-CN',
 }))
 
 type Background = ReturnType<typeof useBackground>
@@ -159,7 +158,6 @@ beforeEach(() => {
   vi.useFakeTimers()
   vi.clearAllMocks()
   managers.clear()
-  getCurrentLocaleMock.mockReturnValue('zh-CN')
 })
 
 afterEach(() => {

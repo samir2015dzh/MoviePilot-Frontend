@@ -37,7 +37,7 @@ describe('media server API adapters', () => {
   it('drops malformed clients without leaking arbitrary fields', async () => {
     mocks.apiGet.mockResolvedValueOnce([
       { name: 'Home', type: 'emby', config: { token: 'secret' } },
-      { name: '', type: 'plex' },
+      { name: '', type: 'emby' },
       null,
     ])
 

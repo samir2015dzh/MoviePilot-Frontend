@@ -1,24 +1,9 @@
 import type { NavMenu, NavMenuTabItem } from '@/@layouts/types'
 import type { Composer } from 'vue-i18n'
 import { PERMISSION_FEATURE } from '@/utils/permission'
-import { getMediaSourceCatalog, isMediaSourceCatalogLoaded, supportsMediaSourceType } from '@/utils/mediaId'
-import { getModuleCatalog, isModuleCatalogLoaded } from '@/composables/useModuleCatalog'
-import { hasAvailableRecommendSources } from '@/utils/recommendSources'
 
 /** 构建当前语言与全局模式对应的主导航菜单。 */
 export function getNavMenus(t: Composer['t']): NavMenu[] {
-  const sourceCatalog = getMediaSourceCatalog()
-  const sourceCatalogLoaded = isMediaSourceCatalogLoaded().value
-  const hasVideoSource = sourceCatalog.value.some(source => supportsMediaSourceType(source, 'media'))
-  const moduleCatalogLoaded = isModuleCatalogLoaded().value
-  const activeModuleIds = moduleCatalogLoaded
-    ? new Set(
-        getModuleCatalog()
-          .value.filter(module => module.active)
-          .map(module => module.id),
-      )
-    : undefined
-  const hasRecommendSource = hasAvailableRecommendSources(sourceCatalog.value, activeModuleIds)
   const menus: NavMenu[] = [
     {
       title: t('navItems.dashboard'),
@@ -40,38 +25,6 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       permission: 'search',
       feature: PERMISSION_FEATURE.SEARCH_RESOURCE,
     },
-    ...(sourceCatalogLoaded && !hasRecommendSource
-      ? []
-      : [
-          {
-            title: t('navItems.recommend'),
-            icon: 'mdi-cards-outline',
-            iconColor: 'primary',
-            to: '/recommend',
-            header: t('menu.discovery'),
-            admin: false,
-            footer: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_RECOMMEND,
-            tabs: getRecommendTabs(t),
-          } as NavMenu,
-        ]),
-    ...(sourceCatalogLoaded && !hasVideoSource
-      ? []
-      : [
-          {
-            title: t('navItems.explore'),
-            icon: 'mdi-apple-safari',
-            iconColor: 'info',
-            to: '/discover',
-            header: t('menu.discovery'),
-            admin: false,
-            footer: true,
-            permission: 'discovery',
-            feature: PERMISSION_FEATURE.DISCOVERY_EXPLORE,
-            tabs: getDiscoverTabs(),
-          } as NavMenu,
-        ]),
     {
       title: t('navItems.movie'),
       full_title: t('navItems.movieSubscribe'),
@@ -83,7 +36,7 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       footer: false,
       permission: 'subscribe',
       feature: PERMISSION_FEATURE.SUBSCRIBE_MOVIE,
-      tabs: getSubscribeMovieTabs(t),
+      tabs: getSubscribeTabs(t),
     },
     {
       title: t('navItems.tv'),
@@ -96,33 +49,7 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       footer: false,
       permission: 'subscribe',
       feature: PERMISSION_FEATURE.SUBSCRIBE_TV,
-      tabs: getSubscribeTvTabs(t),
-    },
-    {
-      title: t('navItems.music'),
-      full_title: t('navItems.musicSubscribe'),
-      icon: 'mdi-music-note',
-      iconColor: 'primary',
-      to: '/subscribe/music',
-      header: t('menu.subscribe'),
-      admin: false,
-      footer: false,
-      permission: 'subscribe',
-      feature: PERMISSION_FEATURE.SUBSCRIBE_MUSIC,
-      tabs: getSubscribeMusicTabs(t),
-    },
-    {
-      title: t('navItems.workflow'),
-      full_title: t('navItems.workflow'),
-      icon: 'mdi-state-machine',
-      iconColor: 'primary',
-      to: '/workflow',
-      header: t('menu.subscribe'),
-      admin: true,
-      footer: false,
-      permission: 'manage',
-      feature: PERMISSION_FEATURE.MANAGE_WORKFLOW,
-      tabs: getWorkflowTabs(t),
+      tabs: getSubscribeTabs(t),
     },
     {
       title: t('navItems.calendar'),
@@ -208,18 +135,6 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
   return menus
 }
 
-/** 返回推荐页可用的分类标签。 */
-export function getRecommendTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    { title: t('recommend.all'), icon: 'mdi-filmstrip-box-multiple', tab: t('recommend.all') },
-    { title: t('recommend.categoryMovie'), icon: 'mdi-movie', tab: t('recommend.categoryMovie') },
-    { title: t('recommend.categoryTV'), icon: 'mdi-television-classic', tab: t('recommend.categoryTV') },
-    { title: t('recommend.categoryAnime'), icon: 'mdi-animation', tab: t('recommend.categoryAnime') },
-    { title: t('recommend.categoryMusic'), icon: 'mdi-music-note', tab: t('recommend.categoryMusic') },
-    { title: t('recommend.categoryRankings'), icon: 'mdi-trophy', tab: t('recommend.categoryRankings') },
-  ]
-}
-
 /** 返回系统设置页的配置标签。 */
 export function getSettingTabs(t: Composer['t']): NavMenuTabItem[] {
   return [
@@ -268,48 +183,11 @@ export function getSettingTabs(t: Composer['t']): NavMenuTabItem[] {
   ]
 }
 
-/** 返回电影订阅页的业务标签。 */
-export function getSubscribeMovieTabs(t: Composer['t']): NavMenuTabItem[] {
+/** 返回电影、电视剧订阅页共用的业务标签。 */
+export function getSubscribeTabs(t: Composer['t']): NavMenuTabItem[] {
   return [
     {
-      title: t('subscribeTabs.movie.mysub'),
-      tab: 'mysub',
-      icon: 'mdi-bell-check',
-    },
-    {
-      title: t('subscribeTabs.movie.popular'),
-      tab: 'popular',
-      icon: 'mdi-fire',
-    },
-  ]
-}
-
-/** 返回电视剧订阅页的业务标签。 */
-export function getSubscribeTvTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('subscribeTabs.tv.mysub'),
-      tab: 'mysub',
-      icon: 'mdi-bell-check',
-    },
-    {
-      title: t('subscribeTabs.tv.popular'),
-      tab: 'popular',
-      icon: 'mdi-fire',
-    },
-    {
-      title: t('subscribeTabs.tv.share'),
-      tab: 'share',
-      icon: 'mdi-share-variant',
-    },
-  ]
-}
-
-/** 返回音乐订阅页的业务标签。 */
-export function getSubscribeMusicTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('subscribeTabs.music.mysub'),
+      title: t('subscribeTabs.mysub'),
       tab: 'mysub',
       icon: 'mdi-bell-check',
     },
@@ -332,48 +210,8 @@ export function getPluginTabs(t: Composer['t']): NavMenuTabItem[] {
   ]
 }
 
-/** 返回发现页的媒体来源标签。 */
-export function getDiscoverTabs(): NavMenuTabItem[] {
-  const sourceCatalog = getMediaSourceCatalog()
-  if (!isMediaSourceCatalogLoaded().value) return []
-
-  // 只有这五类来源有宿主内置探索视图；名称和是否启用仍来自后端来源目录。
-  const discoverViewSources = new Set(['themoviedb', 'douban', 'bangumi', 'anilist', 'musicbrainz'])
-  const iconBySource: Record<string, string> = {
-    themoviedb: 'mdi-movie-search-outline',
-    douban: 'mdi-book-open-page-variant-outline',
-    bangumi: 'mdi-calendar-star-outline',
-    anilist: 'mdi-alpha-a-circle-outline',
-    musicbrainz: 'mdi-music-note-outline',
-  }
-
-  return sourceCatalog.value
-    .filter(source => discoverViewSources.has(source.media_source))
-    .map(source => ({
-      title: source.name,
-      tab: source.media_source,
-      icon: iconBySource[source.media_source] ?? 'mdi-database-search-outline',
-    }))
-}
-
-/** 返回工作流页的业务标签。 */
-export function getWorkflowTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('workflowTabs.list'),
-      tab: 'list',
-      icon: 'mdi-workflow-outline',
-    },
-    {
-      title: t('workflowTabs.share'),
-      tab: 'share',
-      icon: 'mdi-share-variant',
-    },
-  ]
-}
-
 /** 插件侧栏分组（与后端 get_sidebar_nav 的 section 一致） */
-export type PluginSidebarSection = 'start' | 'discovery' | 'subscribe' | 'organize' | 'system'
+export type PluginSidebarSection = 'start' | 'subscribe' | 'organize' | 'system'
 
 /**
  * 将插件声明的 section 映射为与 getNavMenus 一致的已翻译 header（用于 NavMenu.header）
@@ -381,7 +219,6 @@ export type PluginSidebarSection = 'start' | 'discovery' | 'subscribe' | 'organi
 export function pluginSidebarSectionToHeaderKey(section: string, t: Composer['t']): string {
   const map: Record<string, string> = {
     start: 'menu.start',
-    discovery: 'menu.discovery',
     subscribe: 'menu.subscribe',
     organize: 'menu.organize',
     system: 'menu.system',

@@ -1,11 +1,9 @@
 <script lang="ts" setup>
 import api from '@/api'
-import { nativeReadonlyCache } from '@/native/cache'
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import NoDataFound from '@/components/states/NoDataFound.vue'
-import GlassMediaBackdrop from '@/components/theme/GlassMediaBackdrop.vue'
 import { usePosterCardLayout } from '@/composables/usePosterCardLayout'
 import { useI18n } from 'vue-i18n'
 
@@ -79,7 +77,7 @@ function getMediaIdentity(item: MediaInfo) {
   ])
 }
 
-/** 只过滤本次列表生命周期已呈现的条目，不改写共享榜单数据。 */
+/** 只过滤本次列表生命周期已呈现的条目，不改写共享列表数据。 */
 function deduplicate(items: MediaInfo[]): MediaInfo[] {
   return items.filter(item => {
     const key = getMediaIdentity(item)
@@ -96,10 +94,10 @@ function appendData(items: MediaInfo[]) {
   dataList.value = dataList.value.concat(items)
 }
 
-/** 页面、筛选和去重逻辑保持在列表层；只读快照只复用当前这次分页 GET。 */
+/** 页面、筛选和去重逻辑保持在列表层。 */
 async function loadPageData() {
   const params = getParams()
-  const rawData = await nativeReadonlyCache.get<MediaInfo[]>(api, props.apipath, {
+  const rawData = await api.get<MediaInfo[]>(props.apipath, {
     params,
     ...(Array.isArray(params.media_source) ? { paramsSerializer: { indexes: null } } : {}),
   })
@@ -179,20 +177,19 @@ async function fetchData({ done }: { done: (status: 'empty' | 'error' | 'loading
         </VBtn>
       </div>
     </template>
-    <GlassMediaBackdrop v-if="dataList.length > 0">
-      <ProgressiveCardGrid
-        :items="dataList"
-        :min-item-width="gridMinItemWidth"
-        :gap="gridGap"
-        :item-aspect-ratio="1.5"
-        :get-item-key="getMediaIdentity"
-        tabindex="0"
-      >
-        <template #default="{ item }">
-          <MediaCard :media="item" :hide-type-badge="props.hideTypeBadge" />
-        </template>
-      </ProgressiveCardGrid>
-    </GlassMediaBackdrop>
+    <ProgressiveCardGrid
+      v-if="dataList.length > 0"
+      :items="dataList"
+      :min-item-width="gridMinItemWidth"
+      :gap="gridGap"
+      :item-aspect-ratio="1.5"
+      :get-item-key="getMediaIdentity"
+      tabindex="0"
+    >
+      <template #default="{ item }">
+        <MediaCard :media="item" :hide-type-badge="props.hideTypeBadge" />
+      </template>
+    </ProgressiveCardGrid>
     <NoDataFound v-if="dataList.length === 0 && isRefreshed" error-code="404" :error-title="t('common.noData')" />
   </VInfiniteScroll>
 </template>

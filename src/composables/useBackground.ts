@@ -1,23 +1,21 @@
 import { getCurrentInstance, onMounted, onUnmounted, ref, type Ref } from 'vue'
 import { sseManagerSingleton, type SSEManagerOptions } from '@/utils/sseManager'
 import { addBackgroundTimer, removeBackgroundTimer } from '@/utils/backgroundManager'
-import { getCurrentLocale } from '@/plugins/i18n'
+import { APP_LOCALE } from '@/plugins/i18n'
 
 type UseSSEOptions = Partial<SSEManagerOptions> & {
   connectDelay?: number
 }
 
-/** 为 SSE 请求补充当前前端语言，弥补 EventSource 不能设置自定义请求头的问题。 */
+/** 为 SSE 请求补充界面语言，弥补 EventSource 不能设置自定义请求头的问题。 */
 function appendLocaleParam(url: string) {
-  const locale = getCurrentLocale()
-
   try {
     const parsedUrl = new URL(url, window.location.origin)
-    parsedUrl.searchParams.set('locale', locale)
+    parsedUrl.searchParams.set('locale', APP_LOCALE)
     return parsedUrl.toString()
   } catch {
     const separator = url.includes('?') ? '&' : '?'
-    return `${url}${separator}locale=${encodeURIComponent(locale)}`
+    return `${url}${separator}locale=${encodeURIComponent(APP_LOCALE)}`
   }
 }
 

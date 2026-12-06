@@ -117,7 +117,6 @@ function closeDialog() {
     display: flex;
     overflow: hidden;
     flex-direction: column;
-    backdrop-filter: var(--app-grouped-list-backdrop-filter);
     background: var(--app-grouped-list-background);
   }
 

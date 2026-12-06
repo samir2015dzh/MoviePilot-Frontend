@@ -10,7 +10,6 @@ describe('auth store', () => {
   })
 
   afterEach(() => {
-    delete window.MoviePilotNative
     vi.unstubAllGlobals()
   })
 
@@ -26,12 +25,12 @@ describe('auth store', () => {
   it('logs in and updates independent authentication fields', () => {
     const authStore = useAuthStore()
 
-    authStore.setOriginalPath('/recommend')
+    authStore.setOriginalPath('/subscribe/movie')
     authStore.login({ token: 'test-token', remember: true, originalPath: '/ignored' })
 
     expect(authStore.token).toBe('test-token')
     expect(authStore.remember).toBe(true)
-    expect(authStore.originalPath).toBe('/recommend')
+    expect(authStore.originalPath).toBe('/subscribe/movie')
 
     authStore.setRemember(false)
     authStore.clearToken()
@@ -50,7 +49,7 @@ describe('auth store', () => {
     userStore.loginUser({
       avatar: '/avatar.png',
       level: 3,
-      permissions: { admin: true, discovery: true },
+      permissions: { admin: true, search: true },
       superUser: true,
       userID: 42,
       userName: 'previous-user',
@@ -86,53 +85,5 @@ describe('auth store', () => {
       userID: -1,
       userName: '',
     })
-  })
-
-  it('重启或认证失效后重新登录保留通知绑定，主动退出仍撤销当前安装', () => {
-    const fetch = vi.fn().mockResolvedValue({ ok: true })
-    vi.stubGlobal('fetch', fetch)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      postMessage: vi.fn(),
-      notificationInstallation: 'installation-0001',
-    }
-    const authStore = useAuthStore()
-    authStore.login({ token: 'before-restart', remember: true })
-
-    authStore.resetSession()
-    expect(authStore.token).toBeNull()
-    expect(fetch).not.toHaveBeenCalled()
-
-    authStore.login({ token: 'after-restart', remember: true })
-    expect(fetch).not.toHaveBeenCalled()
-    authStore.logout()
-
-    expect(fetch).toHaveBeenCalledOnce()
-    expect(fetch.mock.calls[0][1].headers.Authorization).toBe('Bearer after-restart')
-    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
-      action: 'unregister',
-      installation: 'installation-0001',
-      origin: location.origin,
-    })
-    expect(authStore.token).toBeNull()
-  })
-
-  it('原生组件退出通知在清空主登录之前同步发出，消息没有认证载荷', () => {
-    const authStore = useAuthStore()
-    authStore.setToken('web-main-token')
-    window.MoviePilotNative = { transportVersion: 1, widgetsVersion: 1, postMessage: vi.fn() }
-    const listener = vi.fn((event: Event) => {
-      expect(authStore.token).toBe('web-main-token')
-      expect(event).not.toBeInstanceOf(CustomEvent)
-    })
-    window.addEventListener('moviepilot:widget-logout', listener)
-    try {
-      authStore.logout()
-      expect(listener).toHaveBeenCalledOnce()
-      expect(authStore.token).toBeNull()
-    } finally {
-      window.removeEventListener('moviepilot:widget-logout', listener)
-      delete window.MoviePilotNative
-    }
   })
 })

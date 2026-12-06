@@ -1,11 +1,11 @@
 import { onScopeDispose, ref, watch } from 'vue'
 import { useDisplay, useTheme } from 'vuetify'
-import { useI18n } from 'vue-i18n'
 import api from '@/api'
+import { normalizeLegacyPluginPermission } from '@/stores/pluginSidebarNav'
 import type { MediaSourceInfo } from '@/api/types'
 import { listDownloadDirectories, listStorageOptions, listTransferDirectories } from '@/api/storage'
 import { listFilterRuleGroups } from '@/api/rule'
-import { getCurrentLocale } from '@/plugins/i18n'
+import { APP_LOCALE } from '@/plugins/i18n'
 import { sseManagerSingleton } from '@/utils/sseManager'
 import { firstStorageInstances, storageReference } from '@/utils/storage'
 import type {
@@ -18,7 +18,6 @@ import type { PluginSDKScope } from './usePluginSDKScope'
 
 /** 查询只返回公开选择器字段；权限和晚到响应均在宿主重新检查。 */
 export function usePluginDataServices(scope: PluginSDKScope) {
-  const { locale } = useI18n()
   const display = useDisplay()
   const theme = useTheme()
   const online = ref(navigator.onLine)
@@ -34,19 +33,17 @@ export function usePluginDataServices(scope: PluginSDKScope) {
   const environment: PluginEnvironmentServices = {
     getSnapshot: () =>
       Object.freeze({
-        locale: String(locale.value),
+        locale: APP_LOCALE,
         theme: theme.global.current.value.dark ? ('dark' as const) : ('light' as const),
         isMobile: display.mobile.value,
         online: online.value,
         user: Object.freeze({ id: scope.user.userID, name: scope.user.userName, isAdmin: scope.user.superUser }),
         permissions: Object.freeze(
-          Object.fromEntries(
-            (['discovery', 'search', 'subscribe', 'manage', 'admin'] as const).map(key => [key, scope.can(key)]),
-          ),
+          Object.fromEntries((['search', 'subscribe', 'manage', 'admin'] as const).map(key => [key, scope.can(key)])),
         ) as ReturnType<PluginEnvironmentServices['getSnapshot']>['permissions'],
         features: Object.freeze({ ...scope.user.permissions.features }),
       }),
-    hasPermission: (permission, feature) => scope.can(permission, feature),
+    hasPermission: (permission, feature) => scope.can(normalizeLegacyPluginPermission(permission), feature),
     subscribe(listener) {
       const check = scope.capture()
       check()
@@ -176,7 +173,7 @@ export function usePluginDataServices(scope: PluginSDKScope) {
         parts[1] = encodeURIComponent(scope.pluginId())
         url.pathname = root.pathname + parts.join('/')
       }
-      url.searchParams.set('locale', getCurrentLocale())
+      url.searchParams.set('locale', APP_LOCALE)
       const listenerId = `plugin-sdk:${crypto.randomUUID()}`
       const address = url.toString()
       const manager = sseManagerSingleton.getIndependentManager(address, listenerId)

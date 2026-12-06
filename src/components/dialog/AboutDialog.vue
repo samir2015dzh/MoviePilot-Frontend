@@ -1,11 +1,8 @@
 <script lang="ts" setup>
 import { getSharedConfiguration } from '@/api/configuration'
-import { formatDateDifference } from '@/@core/utils/formatters'
 import api from '@/api'
 import type { Process as SystemProcess } from '@/api/types'
 import { clearCacheAndReload } from '@/composables/useVersionChecker'
-import MarkdownIt from 'markdown-it'
-import mdLinkAttributes from 'markdown-it-link-attributes'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
 
@@ -21,21 +18,6 @@ const emit = defineEmits(['close'])
 // 显示器
 const display = useDisplay()
 
-// 初始化 markdown-it
-const md = new MarkdownIt({
-  html: true,
-  linkify: true,
-  typographer: true,
-})
-
-// 插件：链接在新窗口打开
-md.use(mdLinkAttributes, {
-  attrs: {
-    target: '_blank',
-    rel: 'noopener noreferrer',
-  },
-})
-
 interface SystemEnvInfo {
   VERSION?: string
   FRONTEND_VERSION?: string
@@ -44,12 +26,6 @@ interface SystemEnvInfo {
   CONFIG_DIR?: string
   TZ?: string
   USAGE_STATISTIC_SHARE?: boolean
-}
-
-interface ReleaseItem {
-  tag_name: string
-  published_at: string
-  body: string
 }
 
 interface SupportingSiteInfo {
@@ -70,9 +46,6 @@ const systemUptimeBaseSeconds = ref<number | null>(null)
 const systemUptimeSyncedAt = ref(0)
 const systemUptimeNow = ref(Date.now())
 let systemUptimeTimer: ReturnType<typeof setInterval> | null = null
-
-// 所有Release
-const allRelease = ref<ReleaseItem[]>([])
 
 // 支持站点
 const supportingSites = ref<Record<string, SupportingSiteInfo>>({})
@@ -106,18 +79,6 @@ const displayedSites = computed(() => {
   }
   return uniqueSupportingSites.value.slice(0, 5)
 })
-
-// 变更日志对话框
-const releaseDialog = ref(false)
-
-// 最新版本
-const latestRelease = ref('')
-
-// 变更日志对话框标题
-const releaseDialogTitle = ref('')
-
-// 变更日志对话框内容
-const releaseDialogBody = ref('')
 
 // 版本统计对话框
 const versionStatisticDialog = ref(false)
@@ -342,13 +303,6 @@ function formatUptimeDuration(totalSeconds: number) {
   return parts.slice(0, 2).join(' ')
 }
 
-// 打开日志对话框
-function showReleaseDialog(title: string, body: string) {
-  releaseDialogTitle.value = title
-  releaseDialogBody.value = body ? md.render(body) : ''
-  releaseDialog.value = true
-}
-
 // 查询版本统计
 async function queryVersionStatistic() {
   if (!systemEnv.value.USAGE_STATISTIC_SHARE) return
@@ -390,25 +344,6 @@ async function querySystemUptime() {
   }
 }
 
-/** 只展示主程序正式版本，避免独立工具 Release 混入历史及最新版本判断。 */
-async function queryAllRelease() {
-  try {
-    const releases = (await api.get<Array<Partial<ReleaseItem>> | null>('system/versions')) ?? []
-    allRelease.value = releases
-      .map(release => ({
-        tag_name: release?.tag_name ?? '',
-        published_at: release?.published_at ?? '',
-        body: release?.body ?? '',
-      }))
-      .filter(release => /^v\d+\.\d+\.\d+(?:-\d+)?$/.test(release.tag_name))
-
-    // 最新版本
-    latestRelease.value = allRelease.value[0]?.tag_name ?? ''
-  } catch (error) {
-    console.log(error)
-  }
-}
-
 // 查询支持站点
 async function querySupportingSites() {
   try {
@@ -423,12 +358,6 @@ function toggleSitesExpanded() {
   sitesExpanded.value = !sitesExpanded.value
 }
 
-// 计算发布时间
-function releaseTime(releaseDate: string) {
-  // 上一次更新时间
-  return formatDateDifference(releaseDate)
-}
-
 // 强制清除缓存
 async function clearCache() {
   await clearCacheAndReload()
@@ -437,7 +366,6 @@ async function clearCache() {
 onMounted(() => {
   querySystemEnv()
   querySystemUptime()
-  queryAllRelease()
   querySupportingSites()
 
   systemUptimeTimer = setInterval(() => {
@@ -472,18 +400,6 @@ onBeforeUnmount(() => {
                     <dd class="flex text-sm sm:col-span-2 sm:mt-0">
                       <span class="flex-grow flex flex-row items-center truncate">
                         <code class="truncate">{{ systemEnv.VERSION }}</code>
-                        <a
-                          v-if="latestRelease === systemEnv.VERSION"
-                          href="https://github.com/jxxghp/MoviePilot/releases"
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          <span
-                            class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap bg-green-500 bg-opacity-80 border border-green-500 !text-green-100 ml-2 !cursor-pointer transition hover:bg-green-400"
-                          >
-                            {{ t('setting.about.latest') }}
-                          </span>
-                        </a>
                         <VTooltip v-if="systemEnv.USAGE_STATISTIC_SHARE" :text="t('setting.about.versionStatistic')">
                           <template #activator="{ props }">
                             <VBtn
@@ -607,7 +523,7 @@ onBeforeUnmount(() => {
                             size="small"
                             @click="toggleSitesExpanded"
                           >
-                            <span>< {{ t('setting.about.collapse') }}</span>
+                            <span>&lt; {{ t('setting.about.collapse') }}</span>
                           </VChip>
                         </div>
                       </div>
@@ -677,59 +593,9 @@ onBeforeUnmount(() => {
               </dl>
             </div>
           </div>
-          <div class="section">
-            <div>
-              <h3 class="heading">{{ t('setting.about.versions') }}</h3>
-              <div class="section space-y-3">
-                <div>
-                  <div
-                    v-for="release in allRelease"
-                    :key="release.tag_name"
-                    class="mb-3 flex w-full flex-col space-y-3 rounded-md px-4 py-2 ring-1 ring-gray-400 sm:flex-row sm:space-y-0 sm:space-x-3"
-                  >
-                    <div class="flex w-full flex-grow items-center justify-start space-x-2 truncate sm:justify-start">
-                      <span class="truncate text-lg font-bold">
-                        <span class="mr-2 whitespace-nowrap text-xs font-normal">{{
-                          releaseTime(release.published_at)
-                        }}</span>
-                        {{ release.tag_name }}
-                      </span>
-                      <span
-                        v-if="release.tag_name === latestRelease"
-                        class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default bg-green-500 bg-opacity-80 border border-green-500 !text-green-100"
-                      >
-                        {{ t('setting.about.latestVersion') }}
-                      </span>
-                      <span
-                        v-if="release.tag_name === systemEnv.VERSION"
-                        class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default bg-indigo-500 bg-opacity-80 border border-indigo-500 !text-indigo-100"
-                      >
-                        {{ t('setting.about.currentVersion') }}
-                      </span>
-                    </div>
-                    <VBtn @click.stop="showReleaseDialog(release.tag_name, release.body)">
-                      <template #prepend>
-                        <VIcon icon="mdi-text-box-outline" />
-                      </template>
-                      {{ t('setting.about.viewChangelog') }}
-                    </VBtn>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
         </div>
       </VCardText>
     </VCard>
-    <VDialog v-if="releaseDialog" v-model="releaseDialog" width="600" scrollable max-height="85vh">
-      <VCard>
-        <VCardItem>
-          <VDialogCloseBtn @click="releaseDialog = false" />
-          <VCardTitle>{{ releaseDialogTitle }} {{ t('setting.about.changelog') }}</VCardTitle>
-        </VCardItem>
-        <VCardText class="markdown-body" v-html="releaseDialogBody" />
-      </VCard>
-    </VDialog>
     <VDialog v-if="versionStatisticDialog" v-model="versionStatisticDialog" width="760" scrollable max-height="85vh">
       <VCard>
         <VCardItem>
@@ -994,114 +860,5 @@ onBeforeUnmount(() => {
   padding-block: 2.25rem;
   padding-inline: 1rem;
   text-align: center;
-}
-
-.markdown-body :deep(h1),
-.markdown-body :deep(h2),
-.markdown-body :deep(h3) {
-  font-weight: 600;
-  margin-block: 0.5rem;
-}
-
-.markdown-body :deep(h1) {
-  font-size: 1.5rem;
-}
-
-.markdown-body :deep(h2) {
-  font-size: 1.25rem;
-}
-
-.markdown-body :deep(h3) {
-  font-size: 1.1rem;
-}
-
-.markdown-body :deep(ul),
-.markdown-body :deep(ol) {
-  margin-block: 0.5rem;
-  padding-inline-start: 1.5rem;
-}
-
-/* 恢复被 Tailwind Preflight 清除的 Markdown 列表标记。 */
-.markdown-body :deep(ul) {
-  list-style-type: disc;
-}
-
-.markdown-body :deep(ol) {
-  list-style-type: decimal;
-}
-
-.markdown-body :deep(li) {
-  margin-block: 0.25rem;
-}
-
-.markdown-body :deep(p) {
-  margin-block: 0.5rem;
-}
-
-.markdown-body :deep(a) {
-  color: rgb(99 102 241);
-  text-decoration: none;
-}
-
-.markdown-body :deep(a:hover) {
-  text-decoration: underline;
-}
-
-.markdown-body :deep(code) {
-  border-radius: 0.25rem;
-  background-color: rgba(127, 127, 127, 15%);
-  font-size: 0.875em;
-  padding-block: 0.15rem;
-  padding-inline: 0.4rem;
-}
-
-.markdown-body :deep(pre) {
-  border-radius: 0.375rem;
-  background-color: rgba(127, 127, 127, 15%);
-  margin-block: 0.5rem;
-  overflow-x: auto;
-  padding-block: 0.75rem;
-  padding-inline: 1rem;
-}
-
-.markdown-body :deep(pre code) {
-  padding: 0;
-  background-color: transparent;
-}
-
-.markdown-body :deep(blockquote) {
-  border-inline-start: 3px solid rgba(127, 127, 127, 40%);
-  color: rgba(127, 127, 127, 80%);
-  margin-block: 0.5rem;
-  padding-inline-start: 1rem;
-}
-
-.markdown-body :deep(hr) {
-  border: none;
-  border-block-start: 1px solid rgba(127, 127, 127, 30%);
-  margin-block: 1rem;
-}
-
-.markdown-body :deep(table) {
-  border-collapse: collapse;
-  inline-size: 100%;
-  margin-block: 0.5rem;
-}
-
-.markdown-body :deep(th),
-.markdown-body :deep(td) {
-  border: 1px solid rgba(127, 127, 127, 30%);
-  padding-block: 0.4rem;
-  padding-inline: 0.75rem;
-}
-
-.markdown-body :deep(th) {
-  background-color: rgba(127, 127, 127, 10%);
-  font-weight: 600;
-}
-
-.markdown-body :deep(img) {
-  block-size: auto;
-  max-inline-size: 100%;
 }
 </style>

@@ -1,6 +1,5 @@
 import type { TorrentInfo } from '@/api/types'
 import SiteResourceDialog from '@/components/dialog/SiteResourceDialog.vue'
-import i18n from '@/plugins/i18n'
 import { getActiveRequestsCount } from '@/utils/requestOptimizer'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
@@ -517,7 +516,7 @@ describe('SiteResourceDialog', () => {
     expect(screen.getByLabelText('搜索关键字')).toBeInTheDocument()
   })
 
-  it('emits close and formats the mobile result summary in English', async () => {
+  it('emits close and formats the mobile result summary', async () => {
     setViewport(390)
     server.use(
       siteCategoriesHandler(501, []),
@@ -527,8 +526,7 @@ describe('SiteResourceDialog', () => {
 
     const { close } = await renderDialog()
     await screen.findByText('Language resource')
-    i18n.global.locale.value = 'en-US'
-    expect(await screen.findByText('1 resources')).toBeInTheDocument()
+    expect(await screen.findByText('共 1 个资源')).toBeInTheDocument()
 
     const closeButton = screen.getByRole('button', { name: '关闭' })
     expect(closeButton).not.toBeNull()
@@ -536,7 +534,7 @@ describe('SiteResourceDialog', () => {
     expect(close).toHaveBeenCalledOnce()
   })
 
-  it('switches resource rows to non-glass divided rows on desktop while preserving mobile cards', async () => {
+  it('switches resource rows to divided rows on desktop while preserving mobile cards', async () => {
     server.use(
       siteCategoriesHandler(501, []),
       siteResourcesHandler(501, [
@@ -548,25 +546,23 @@ describe('SiteResourceDialog', () => {
     setViewport(1280)
     const desktopDialog = await renderDialog()
     await screen.findByText('桌面资源一')
-    expect(desktopDialog.container.querySelector('.site-resource-filter-panel')).toHaveClass('no-blur')
     expect(desktopDialog.container.querySelector('.site-resource-list__surface')).toHaveClass(
       'site-resource-list__surface--desktop',
     )
     const desktopItems = desktopDialog.container.querySelectorAll('.site-resource-item')
     expect(desktopItems).toHaveLength(2)
-    expect(desktopItems[0]).toHaveClass('site-resource-item--desktop', 'no-blur', 'site-resource-item--divided')
-    expect(desktopItems[1]).toHaveClass('site-resource-item--desktop', 'no-blur')
+    expect(desktopItems[0]).toHaveClass('site-resource-item--desktop', 'site-resource-item--divided')
+    expect(desktopItems[1]).toHaveClass('site-resource-item--desktop')
     expect(desktopItems[1]).not.toHaveClass('site-resource-item--divided')
     desktopDialog.unmount()
 
     setViewport(390)
     const mobileDialog = await renderDialog()
     await screen.findByText('桌面资源一')
-    expect(mobileDialog.container.querySelector('.site-resource-filter-panel')).not.toHaveClass('no-blur')
     expect(mobileDialog.container.querySelector('.site-resource-list__surface')).not.toHaveClass(
       'site-resource-list__surface--desktop',
     )
     const mobileItem = mobileDialog.container.querySelector('.site-resource-item')
-    expect(mobileItem).not.toHaveClass('site-resource-item--desktop', 'no-blur')
+    expect(mobileItem).not.toHaveClass('site-resource-item--desktop')
   })
 })

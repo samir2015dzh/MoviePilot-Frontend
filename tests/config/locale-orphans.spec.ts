@@ -6,11 +6,11 @@ import { describe, expect, it } from 'vitest'
  * 守住 plugin 语言命名空间不再堆积无引用的键。
  *
  * 重写一个组件时留下的旧文案不会让任何测试变红——它既不报错也不显示，只是永远
- * 留在三份语言包里，下一个人读到时无从判断还该不该用。这条检查把那种沉默的堆积
+ * 留在语言包里，下一个人读到时无从判断还该不该用。这条检查把那种沉默的堆积
  * 变成一次失败。
  *
  * 只覆盖 plugin：该命名空间没有动态拼键，静态比对即可判定。别的命名空间（anilist、
- * douban.music、setting.system 等）大量使用 `前缀.${变量}` 取键，静态扫描会把仍在
+ * setting.system 等）大量使用 `前缀.${变量}` 取键，静态扫描会把仍在
  * 用的键误判成孤儿，照单删会在运行时炸而测试全绿——那需要先逐个命名空间登记动态
  * 访问点，是另一件事。
  */
@@ -132,17 +132,6 @@ describe('locale orphans', () => {
     const referenced = referencedKeys(blob, NAMESPACE)
     const orphans = keys.filter(key => !referenced.has(key))
     expect(orphans, `以下 plugin 语言键已无人引用，请随组件改动一并删除：\n${orphans.join('\n')}`).toEqual([])
-  })
-
-  it('keeps the other locales from drifting above the reference namespace', () => {
-    // 多出来的键同样是孤儿：zh-CN 是基准，别的语言不该独有 plugin 键。
-    // 反向的缺失不在这里判：那是翻译覆盖率，运行时会回落到 zh-CN，与死键堆积不是一回事。
-    const reference = new Set(topLevelKeys(namespaceBody(readFileSync(localePath, 'utf8'), NAMESPACE)))
-    for (const locale of ['zh-TW', 'en-US']) {
-      const body = namespaceBody(readFileSync(join(projectRoot, `src/locales/${locale}.ts`), 'utf8'), NAMESPACE)
-      const extra = topLevelKeys(body).filter(key => !reference.has(key))
-      expect(extra, `${locale} 的 plugin 命名空间有 zh-CN 没有的键：\n${extra.join('\n')}`).toEqual([])
-    }
   })
 })
 

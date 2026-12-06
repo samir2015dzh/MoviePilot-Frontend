@@ -150,38 +150,21 @@ describe('TorrentCard approved regressions', () => {
     })
   })
 
-  it('shows unconfirmed music evidence and never forwards a cached target ID', async () => {
+  it('shows an unconfirmed candidate by its own name and never forwards a cached target ID', async () => {
     const context = createContext({
-      media: { type: '音乐', title: '旧目标', title_year: '旧目标 (2003)' },
-      meta: { type: '音乐', title: '晴天', name: '叶惠美', season_episode: undefined },
-      torrent: { title: 'Jay Chou - 晴天 FLAC', category: '音乐' },
+      media: { type: '电影', title: '旧目标', title_year: '旧目标 (2003)' },
+      meta: { type: '电影', title: '候选影片', name: '候选影片', season_episode: undefined },
+      torrent: { title: 'Candidate.Movie.2003.1080p', category: '电影' },
     })
     context.match_status = 'candidate'
-    context.match_reason = 'artist_unverified'
     const { container } = await renderCard(context)
-    expect(screen.getByText('晴天', { exact: true })).toBeInTheDocument()
-    expect(screen.getByTestId('music-match-status')).toHaveTextContent('待确认')
-    expect(screen.getByTestId('music-match-status')).toHaveAttribute('aria-label', '艺术家署名尚未核验')
+    expect(screen.getByText('候选影片', { exact: true })).toBeInTheDocument()
+    expect(screen.queryByText('旧目标')).not.toBeInTheDocument()
     await fireEvent.click(getCard(container))
     const props = getDialogCall().props
     expect(props.media).toBeUndefined()
     expect((props.torrent as TorrentInfo).media_id).toBeUndefined()
-    expect(props.title).toBe('晴天')
-  })
-
-  it('explains why a rejected music candidate needs manual review', async () => {
-    const context = createContext({
-      media: { type: '音乐', title: '2026 原音精选' },
-      meta: { type: '音乐', title: 'The Perfect Sound 原音精选', name: 'The Perfect Sound' },
-      torrent: { title: 'VA-2026 The Perfect Sound 原音精选 SACD', category: '音乐' },
-    })
-    context.match_status = 'candidate'
-    context.match_reason = 'title_mismatch'
-
-    await renderCard(context)
-
-    expect(screen.getByTestId('music-match-status')).toHaveAttribute('aria-label', '作品名称与目标不符')
-    expect(screen.getByTestId('music-match-status')).toHaveTextContent('作品名称与目标不符')
+    expect(props.title).toBe('候选影片')
   })
 
   it('does not open a blank detail page or trigger download when the URL is missing', async () => {

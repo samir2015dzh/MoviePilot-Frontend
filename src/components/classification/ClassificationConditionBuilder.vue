@@ -147,7 +147,6 @@ const selectableFields = computed(() =>
 /** 将标准字段排在扩展字段之前，避免迁移字段遮住常用的风格、年份和国家字段。 */
 function fieldOrder(field: ClassificationFieldDefinition): number {
   if (field.id.startsWith('extensions.')) return 100
-  if (field.group === '音乐') return 20
   if (field.group === '影视') return 10
   return 0
 }

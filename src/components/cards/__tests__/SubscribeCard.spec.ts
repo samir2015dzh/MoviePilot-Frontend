@@ -2,7 +2,6 @@ import { formatDateDifference } from '@/@core/utils/formatters'
 import type { Subscribe } from '@/api/types'
 import SubscribeCard from '@/components/cards/SubscribeCard.vue'
 import zhCN from '@/locales/zh-CN'
-import zhTW from '@/locales/zh-TW'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { createSubscribe } from '@tests/support/factories/subscribe'
 import {
@@ -13,8 +12,6 @@ import {
 } from '@tests/support/msw/handlers/subscribe'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
-import { nativeCardMenus } from '@/native/card'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createI18n } from 'vue-i18n'
 import type { SubscribeSource } from '@/utils/subscribeSource'
@@ -138,33 +135,6 @@ describe('SubscribeCard display and progress', () => {
     mocks.loadPosterTone.mockResolvedValue(null)
     mocks.openSharedDialog.mockReturnValue({ close: vi.fn(), id: 1, updateProps: vi.fn() })
     vi.spyOn(console, 'log').mockImplementation(() => {})
-  })
-
-  it('projects live subscription state and original callbacks without opening the HTML menu', async () => {
-    const { container, media, rerender } = await renderCard({ type: '电视剧', state: 'R' })
-    const root = container.querySelector('.subscribe-card')!
-    const menu = readNativeCardMenu(root)!
-    expect(menu.items.find(item => item.id === 'action-5')).toMatchObject({
-      title: '暂停',
-      icon: 'mdi-pause',
-      color: 'info',
-    })
-    expect(menu.items.find(item => item.id === 'action-7')).toMatchObject({ title: '分享' })
-    expect(container.querySelector('[data-native-card-menu-trigger]')).toBeInTheDocument()
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-4', () => {})).toBe(true)
-    expect(getDialogCall().props).toEqual({ subid: media.id })
-
-    await rerender({ media: { ...media, state: 'S', type: '音乐' } })
-    const current = readNativeCardMenu(root)!
-    expect(current.items.find(item => item.id === 'action-5')).toMatchObject({
-      title: '启用',
-      icon: 'mdi-play',
-      color: 'success',
-    })
-    expect(current.items.some(item => ['action-7', 'action-4'].includes(item.id))).toBe(false)
-    await rerender({ media, sortable: true })
-    expect(readNativeCardMenu(root)).toBeUndefined()
   })
 
   it('hangs the source badge on the desktop poster corner with the name in the tooltip', async () => {
@@ -342,77 +312,6 @@ describe('SubscribeCard display and progress', () => {
     await fireEvent.error(image as HTMLImageElement)
 
     await waitFor(() => expect(container.querySelector('.subscribe-card-placeholder')).toBeInTheDocument())
-  })
-
-  it('falls back from backdrop to poster for music subscriptions, then to the album placeholder', async () => {
-    // 仅海报：背景图回退到海报
-    const { container: posterOnly } = await renderCard(
-      {
-        backdrop: undefined,
-        poster: 'https://images.example.com/music-poster.jpg',
-        type: '音乐',
-      },
-      {},
-      true,
-    )
-    const posterOnlyImage = posterOnly.querySelector<HTMLImageElement>('img')
-    expect(posterOnlyImage).not.toBeNull()
-    expect((posterOnlyImage as HTMLImageElement).src).toContain('system/cache/image?url=')
-    expect((posterOnlyImage as HTMLImageElement).src).toContain(
-      encodeURIComponent('https://images.example.com/music-poster.jpg'),
-    )
-
-    // 背景图与海报都缺失：渲染与音乐媒体卡片一致的胶片占位背景
-    const { container } = await renderCard({ backdrop: undefined, poster: undefined, type: '音乐' })
-    const placeholder = container.querySelector('.subscribe-card-placeholder')
-    expect(placeholder).toBeInTheDocument()
-    expect(placeholder?.querySelector('.v-icon, [class*="mdi-album"]')).not.toBeNull()
-    expect(container.querySelector('img')).toBeNull()
-  })
-
-  it.each([480, 1024])('shows accumulated whole-album progress at %ipx', async width => {
-    setViewport(width)
-    await renderCard({
-      completed_tracks: 3,
-      music_type: 'album',
-      name: '叶惠美',
-      total_episode: undefined,
-      total_tracks: 11,
-      type: '音乐',
-    })
-
-    expect(screen.getByText('3 / 11')).toBeInTheDocument()
-    expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '27')
-    if (width === 1024) expect(screen.getByText('专辑 · 11 首')).toBeInTheDocument()
-  })
-
-  it('shows the current music quality on a music subscription card', async () => {
-    await renderCard({
-      current_audio_format: 'FLAC',
-      current_bit_depth: 24,
-      current_bitrate: 2304000,
-      current_sample_rate: 96000,
-      music_type: 'album',
-      name: '高解析专辑',
-      total_tracks: 11,
-      type: '音乐',
-    })
-
-    expect(screen.getByText('专辑 · 11 首 · FLAC · 24-bit · 96 kHz · 2,304 kbps')).toBeInTheDocument()
-  })
-
-  it.each([480, 1024])('identifies recording subscriptions at %ipx', async width => {
-    setViewport(width)
-    await renderCard({ music_type: 'recording', name: '晴天', total_tracks: undefined, type: '音乐' })
-
-    expect(screen.getByText('单曲')).toBeInTheDocument()
-    expect(screen.queryByText(/首$/)).not.toBeInTheDocument()
-  })
-
-  it('keeps the album identity visible when a legacy subscription has no track count', async () => {
-    await renderCard({ music_type: 'album', name: '旧专辑', total_tracks: undefined, type: '音乐' })
-
-    expect(screen.getByText('专辑')).toBeInTheDocument()
   })
 
   it.each([
@@ -838,18 +737,13 @@ describe('SubscribeCard interaction boundaries', () => {
     expect(emitted('remove')).toHaveLength(1)
   })
 
-  it('passes exact file and TV share data while keeping compatibility TV values unshared', async () => {
-    const { container, media, rerender } = await renderCard({ season: 1, total_episode: 12, type: '电视剧' })
-
-    await chooseMenuItem(container, '分享')
-    expect(getDialogCall().props).toEqual({ sub: media })
-    expect(getDialogCall().options).toEqual({ closeOn: ['close'] })
+  it('passes exact file statistics data and no longer offers a share action', async () => {
+    const { container, media } = await renderCard({ season: 1, total_episode: 12, type: '电视剧' })
 
     await chooseMenuItem(container, '文件统计')
-    expect(getDialogCall(1).props).toEqual({ subid: media.id })
-    expect(getDialogCall(1).options).toEqual({ closeOn: ['close'] })
+    expect(getDialogCall().props).toEqual({ subid: media.id })
+    expect(getDialogCall().options).toEqual({ closeOn: ['close'] })
 
-    await rerender({ media: { ...media, type: 'tv' } })
     await openMenu(container)
     expect(screen.queryByText('分享')).not.toBeInTheDocument()
   })
@@ -1039,9 +933,9 @@ describe('SubscribeCard item operations', () => {
 })
 
 describe('SubscribeCard compact execution vocabulary', () => {
-  it.each([zhCN, zhTW])('keeps every Chinese state within five characters', locale => {
-    const i18n = createI18n({ legacy: false, locale: 'test', messages: { test: locale } })
-    for (const label of Object.keys(locale.subscribe.execution.label)) {
+  it('keeps every Chinese state within five characters', () => {
+    const i18n = createI18n({ legacy: false, locale: 'test', messages: { test: zhCN } })
+    for (const label of Object.keys(zhCN.subscribe.execution.label)) {
       const text = i18n.global.t(`subscribe.execution.label.${label}`, { time: '02:20' })
       expect([...text].length).toBeLessThanOrEqual(label === 'waiting' ? 8 : 5)
     }

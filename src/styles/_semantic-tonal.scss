@@ -1,8 +1,8 @@
 /* stylelint-disable no-descending-specificity */
 
-// 平面、玻璃与原生壳主题统一消费明度自适应语义前景与柔和染色底，避免浅色琥珀发白、深色暗紫与暗红糊底。
+// 网页深浅配色统一消费明度自适应语义前景与柔和染色底，避免浅色琥珀发白、深色暗紫与暗红糊底。
 @mixin semantic-tonal {
-  html[data-theme] {
+  html[data-color-scheme] {
     .v-btn.v-btn--variant-tonal.text-primary,
     .v-btn.theme-horizontal-nav__item.v-btn--variant-tonal {
       border-color: var(--mp-primary-border) !important;

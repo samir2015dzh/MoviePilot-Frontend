@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import dayjs from 'dayjs'
 import type { AxiosRequestConfig } from 'axios'
 import type { PropType } from 'vue'
@@ -8,7 +6,7 @@ import { useConfirm } from '@/composables/useConfirm'
 import { useToast } from 'vue-toastification'
 import { formatBytes } from '@core/utils/formatters'
 import type { Context, EndPoints, FileItem, ManualScrapeOptions } from '@/api/types'
-import api, { getApiBusinessErrorMessage } from '@/api'
+import api from '@/api'
 import type { DataApiClient } from '@/api'
 import { useDisplay } from 'vuetify'
 import { useResizeObserver } from '@vueuse/core'
@@ -20,7 +18,6 @@ import { vTailEllipsis } from './tailEllipsis'
 import { useKeepAliveRefresh, type KeepAliveRefreshContext } from '@/composables/useKeepAliveRefresh'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useRangeSelection } from '@/composables/useRangeSelection'
-import { canUseNativeMediaPlayback, isLocalPlayableMediaFile, playLocalMediaFile } from '@/utils/mediaPlayback'
 
 // 原生滚动条宽度随系统变化，表头与可滚动列表使用同一内容宽度。
 const tableRef = ref<HTMLElement | null>(null)
@@ -600,11 +597,6 @@ function openActions(item: FileItem) {
 /** 单项入口共用原业务方法，移动详情先关闭，确认与失败反馈继续由原流程负责。 */
 function runAction(action: FileAction, item: FileItem) {
   const target = normalizeItem(item)
-  if (action === 'play') {
-    closeInspector()
-    void playMediaFile(target)
-    return
-  }
   if (display.smAndDown.value) closeInspector()
   if (action === 'recognize') void recognize(target.path || '')
   else if (action === 'scrape') showScrape(target)
@@ -614,60 +606,13 @@ function runAction(action: FileAction, item: FileItem) {
   else void deleteItem(target)
 }
 
-/** 先关闭当前文件详情，再让已协商的 iOS 播放器打开这一个文件。 */
-async function playMediaFile(item: FileItem) {
-  try {
-    await playLocalMediaFile(item, item.name)
-  } catch (error) {
-    console.error(error)
-    $toast.error(getApiBusinessErrorMessage(error) || t('file.playbackFailed'))
-  }
-}
-
 /** 将原菜单业务枚举转换为详情面板共用的动作，不以菜单位置识别操作。 */
 function fileMenuAction(value: number): FileAction {
-  if (value === 0) return 'play'
   if (value === 1) return 'recognize'
   if (value === 2) return 'scrape'
   if (value === 3) return 'rename'
   if (value === 4) return 'reorganize'
   return 'delete'
-}
-
-/** 普通菜单只在 App 已协商播放器且当前项可读时显示播放命令。 */
-function isFileMenuItemVisible(menu: FileDropdownItem, item: FileItem) {
-  return menu.value !== 0 || (canUseNativeMediaPlayback() && isLocalPlayableMediaFile(item))
-}
-
-/** 按当前文件过滤菜单，避免列表模板在循环节点上混用条件指令。 */
-function getVisibleFileMenuItems(item: FileItem) {
-  return dropdownItems.value.filter(menu => isFileMenuItemVisible(menu, item))
-}
-
-/** 文件与目录共用原操作；移动三点原本是详情入口，保持该功能独立存在。 */
-function nativeFileMenu(item: FileItem): NativeCardMenuBinding {
-  return {
-    key: item.path ? JSON.stringify([item.storage ?? inProps.item.storage, item.type, item.path]) : undefined,
-    title: item.name,
-    available: () => inProps.active && !selectMode.value,
-    items: () => [
-      ...dropdownItems.value.map(menu =>
-        nativeCardAction(menu.value, {
-          title: menu.title,
-          icon: menu.props.prependIcon,
-          color: menu.props.color,
-          visible: isFileMenuItemVisible(menu, item),
-          invoke: () => runAction(fileMenuAction(menu.value), item),
-        }),
-      ),
-      nativeCardAction('download', {
-        title: t('file.download'),
-        icon: 'mdi-download',
-        visible: item.type === 'file',
-        invoke: () => runAction('download', item),
-      }),
-    ],
-  }
 }
 
 /** 全选仅针对当前筛选结果；隐藏的已选项保留，取消全选不误清除其它选择。 */
@@ -846,15 +791,6 @@ watch(
     nameTestResult.value = undefined
     // 重置菜单
     dropdownItems.value = [
-      {
-        title: t('file.play'),
-        value: 0,
-        show: true,
-        props: {
-          prependIcon: 'mdi-play',
-          click: playMediaFile,
-        },
-      },
       {
         title: t('file.recognize'),
         value: 1,
@@ -1061,25 +997,6 @@ onUnmounted(() => {
   closeProgressDialog()
   renameDialogController?.close()
 })
-/** 窄屏排序菜单保留原列顺序、选中列方向和原排序事件。 */
-const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'file-sort',
-  title: t('file.sort'),
-  items: action =>
-    sortColumns.value.map(column =>
-      action(column.key, {
-        title: column.title,
-        selected: inProps.sortKey === column.key,
-        icon:
-          inProps.sortKey === column.key
-            ? inProps.sortOrder === 'asc'
-              ? 'mdi-arrow-up'
-              : 'mdi-arrow-down'
-            : undefined,
-        invoke: () => changeSort(column.key),
-      }),
-    ),
-}))
 </script>
 
 <template>
@@ -1155,7 +1072,7 @@ const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
         <div class="file-list__columns" role="row">
           <template v-if="display.smAndDown.value">
             <span role="columnheader" :aria-sort="getAriaSort(inProps.sortKey)">
-              <VMenu location="bottom start" :native-menu="nativeSortMenu">
+              <VMenu location="bottom start">
                 <template #activator="{ props: menuProps }">
                   <button v-bind="menuProps" type="button" class="file-list__sort file-list__sort--active">
                     {{ activeSortTitle }}
@@ -1215,7 +1132,6 @@ const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
         >
           <template #default="{ item }">
             <VListItem
-              v-native-card-menu="nativeFileMenu(item)"
               class="file-row"
               :class="{
                 'file-row--active': isSelected(item) || getFileItemKey(inspectedItem) === getFileItemKey(item),
@@ -1283,16 +1199,12 @@ const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 /></IconBtn>
                 <VMenu v-else-if="!selectMode">
                   <template #activator="{ props }"
-                    ><IconBtn
-                      v-bind="props"
-                      data-native-card-menu-trigger
-                      :aria-label="t('file.actionsFor', { name: item.name })"
-                      @click.stop
+                    ><IconBtn v-bind="props" :aria-label="t('file.actionsFor', { name: item.name })" @click.stop
                       ><VIcon icon="mdi-dots-horizontal" /></IconBtn
                   ></template>
                   <VList
                     ><VListItem
-                      v-for="menu in getVisibleFileMenuItems(item)"
+                      v-for="menu in dropdownItems"
                       :key="menu.value"
                       :title="menu.title"
                       :prepend-icon="menu.props.prependIcon"
@@ -1456,7 +1368,7 @@ const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
   padding-inline: 1rem 0.5rem;
   gap: 1rem;
   font-size: 0.75rem;
-  // 表头不铺底色，只用分隔线与弱化文字区分；玻璃主题下整条底色会显得过曝。
+  // 表头不铺底色，只用分隔线与弱化文字区分。
   border-block-end: 1px solid var(--mp-list-row-divider);
 }
 .file-list__sort {

@@ -1,10 +1,7 @@
 import type { DownloadingInfo } from '@/api/types'
 import DownloadingCard from '@/components/cards/DownloadingCard.vue'
-import i18n from '@/plugins/i18n'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
-import { nativeCardMenus } from '@/native/card'
 import { deleteDownloadHandler, downloadActionHandler } from '@tests/support/msw/handlers/download'
 import { server } from '@tests/support/msw/server'
 import { defineComponent, h } from 'vue'
@@ -74,22 +71,6 @@ beforeEach(() => {
 })
 
 describe('DownloadingCard display and pause state', () => {
-  it('reuses the inline download action and revokes selections when its task identity changes', async () => {
-    const { container, rerender } = await renderCard()
-    const root = container.querySelector('.downloading-card')!
-    const menu = readNativeCardMenu(root)!
-    expect(menu.items.map(item => item.id)).toEqual(['action-toggle', 'action-settings', 'action-delete'])
-    expect(menu.items[0]).toMatchObject({ title: '暂停', icon: 'mdi-pause', color: 'info', enabled: true })
-    expect(actionButtons(container).settingsButton).toBeEnabled()
-    await rerender({ downloaderName: 'qb-main', info: downloading({ state: 'stopped' }) })
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-toggle', () => {})).toBe(false)
-    const paused = readNativeCardMenu(root)!
-    expect(paused.items[0]).toMatchObject({ title: '继续', icon: 'mdi-play', color: 'warning' })
-    await rerender({ downloaderName: 'qb-main', info: downloading({ hash: 'replacement-task' }) })
-    expect(await nativeCardMenus.menus.select(paused.presentationId, 'action-delete', () => {})).toBe(false)
-    expect(mocks.confirm).not.toHaveBeenCalled()
-  })
-
   it('renders task metadata, progress, speed and the current download state', async () => {
     const { container } = await renderCard()
 
@@ -129,16 +110,15 @@ describe('DownloadingCard display and pause state', () => {
     }
   })
 
-  it('localizes the complete time hint and removes it while the task is paused', async () => {
-    const { rerender } = await renderCard(downloading({ left_time: '2 days 3 hours' }))
-    i18n.global.locale.value = 'en-US'
+  it('removes the complete time hint while the task is paused', async () => {
+    const { rerender } = await renderCard(downloading({ left_time: '2天3小时' }))
 
-    expect(await screen.findByTitle('2 days 3 hours left')).toBeVisible()
-    expect(screen.getByRole('progressbar', { name: 'Downloading' })).toBeInTheDocument()
+    expect(await screen.findByTitle('剩余 2天3小时')).toBeVisible()
+    expect(screen.getByRole('progressbar', { name: '下载中' })).toBeInTheDocument()
 
-    await rerender({ info: downloading({ left_time: '2 days 3 hours', state: 'stopped' }) })
-    expect(screen.queryByTitle('2 days 3 hours left')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Resume' })).toBeEnabled()
+    await rerender({ info: downloading({ left_time: '2天3小时', state: 'stopped' }) })
+    expect(screen.queryByTitle('剩余 2天3小时')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: '继续' })).toBeEnabled()
   })
 
   it('falls back to the task name and season string when media recognition is incomplete', async () => {
