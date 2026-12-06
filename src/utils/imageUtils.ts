@@ -17,19 +17,11 @@ import trimemediaLogo from '@/assets/images/logos/trimemedia.png'
 import vyoLogo from '@/assets/images/logos/vyo.png'
 import ugreenLogo from '@/assets/images/logos/ugreen.png'
 import wechatLogo from '@/assets/images/logos/wechat.png'
-import feishuLogo from '@/assets/images/logos/feishu.png'
 import clawbotLogo from '@/assets/images/logos/clawbot.png'
 import telegramLogo from '@/assets/images/logos/telegram.webp'
-import slackLogo from '@/assets/images/logos/slack.webp'
-import discordLogo from '@/assets/images/logos/discord.png'
-import dingtalkLogo from '@/assets/images/logos/dingtalk.jpg'
-import synologychatLogo from '@/assets/images/logos/synologychat.png'
-import vocechatLogo from '@/assets/images/logos/vocechat.png'
 import downloaderLogo from '@/assets/images/logos/downloader.png'
 import mediaserverLogo from '@/assets/images/logos/mediaserver.png'
 import notificationLogo from '@/assets/images/logos/notification.png'
-import appPushLogo from '@/assets/images/logo.png'
-import chromeLogo from '@/assets/images/logos/chrome.png'
 import doubanLogo from '@/assets/images/logos/douban.png'
 import githubLogo from '@/assets/images/logos/github.png'
 import anilistLogo from '@/assets/images/logos/anilist.png'
@@ -42,7 +34,6 @@ import pluginLogo from '@/assets/images/logos/plugin.png'
 import siteLogo from '@/assets/images/logos/site.webp'
 import bangumiLogo from '@/assets/images/logos/bangumi.png'
 import doubanBlackLogo from '@/assets/images/logos/douban-black.png'
-import qqLogo from '@/assets/images/logos/qq.png'
 import { useGlobalSettingsStore } from '@/stores'
 
 // 图标映射表
@@ -58,19 +49,11 @@ const logoMap: Record<string, string> = {
   mediavault: vyoLogo,
   ugreen: ugreenLogo,
   wechat: wechatLogo,
-  feishu: feishuLogo,
   wechatclawbot: clawbotLogo,
   telegram: telegramLogo,
-  slack: slackLogo,
-  discord: discordLogo,
-  dingtalk: dingtalkLogo,
-  synologychat: synologychatLogo,
-  vocechat: vocechatLogo,
   downloader: downloaderLogo,
   mediaserver: mediaserverLogo,
   notification: notificationLogo,
-  apppush: appPushLogo,
-  chrome: chromeLogo,
   douban: doubanLogo,
   github: githubLogo,
   anilist: anilistLogo,
@@ -83,7 +66,6 @@ const logoMap: Record<string, string> = {
   site: siteLogo,
   bangumi: bangumiLogo,
   'douban-black': doubanBlackLogo,
-  qq: qqLogo,
 }
 
 const BANGUMI_IMAGE_HOSTS = new Set(['bgm.tv', 'bangumi.tv', 'bangumi.lol'])

@@ -183,17 +183,12 @@ describe('UserProfileView', () => {
     const identities: Array<[string, string]> = [
       ['企业微信用户', 'wechat-user'],
       ['微信 ClawBot 用户', 'clawbot-user'],
-      ['QQ 用户 ID', 'qq-user-id'],
-      ['QQ 用户 OpenID', 'qq-user-openid'],
-      ['飞书用户', 'feishu-user'],
       ['Telegram用户', 'telegram-user'],
-      ['Slack用户', 'slack-user'],
-      ['Discord用户', 'discord-user'],
-      ['VoceChat用户', 'vocechat-user'],
-      ['SynologyChat用户', 'synology-user'],
       ['豆瓣用户', 'douban-user'],
     ]
     for (const [label, value] of identities) await fireEvent.update(screen.getByLabelText(label), value)
+    for (const label of ['QQ 用户 ID', '飞书用户', 'Slack用户', 'Discord用户', 'VoceChat用户', 'SynologyChat用户'])
+      expect(screen.queryByLabelText(label)).not.toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
 
     await waitFor(() => expect(mocks.apiPut).toHaveBeenCalledOnce())
@@ -202,15 +197,8 @@ describe('UserProfileView', () => {
     expect(mocks.apiPut.mock.calls[0][1]).not.toHaveProperty('password')
     expect(mocks.apiPut.mock.calls[0][1]).toMatchObject({
       settings: {
-        discord_userid: 'discord-user',
         douban_userid: 'douban-user',
-        feishu_openid: 'feishu-user',
-        qq_openid: 'qq-user-openid',
-        qq_userid: 'qq-user-id',
-        slack_userid: 'slack-user',
-        synologychat_userid: 'synology-user',
         telegram_userid: 'telegram-user',
-        vocechat_userid: 'vocechat-user',
         wechat_userid: 'wechat-user',
         wechatclawbot_userid: 'clawbot-user',
       },

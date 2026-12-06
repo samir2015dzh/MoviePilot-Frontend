@@ -85,18 +85,7 @@ export function createChannelBinding(signal?: AbortSignal): Promise<ChannelBindi
 /** 移除旧渠道授权键，防止旧页面草稿重新提交已迁移的白名单。 */
 export function stripLegacyChannelAuthorization(config: Record<string, unknown>): Record<string, unknown> {
   const result = { ...config }
-  for (const key of [
-    'TELEGRAM_USERS',
-    'TELEGRAM_ADMINS',
-    'WECHAT_ADMINS',
-    'WECHATCLAWBOT_ADMINS',
-    'FEISHU_ADMINS',
-    'QQBOT_ADMINS',
-    'DISCORD_ADMINS',
-    'SLACK_ADMINS',
-    'VOCECHAT_ADMINS',
-    'SYNOLOGYCHAT_ADMINS',
-  ]) {
+  for (const key of ['TELEGRAM_USERS', 'TELEGRAM_ADMINS', 'WECHAT_ADMINS', 'WECHATCLAWBOT_ADMINS']) {
     delete result[key]
   }
   return result

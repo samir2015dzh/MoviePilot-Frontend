@@ -644,13 +644,7 @@ describe('login page orchestration', () => {
     expect(mocks.pluginApi.post).not.toHaveBeenCalled()
   })
 
-  it('completes administrator login without owning the application WebPush lifecycle', async () => {
-    vi.stubGlobal('PushManager', class PushManagerStub {})
-    vi.stubGlobal('navigator', {
-      serviceWorker: {
-        ready: deferred<never>().promise,
-      },
-    })
+  it('completes administrator login', async () => {
     mocks.pluginApi.post.mockResolvedValue(loginResponse({ super_user: true }))
     const { container } = await renderLogin()
 
@@ -658,7 +652,6 @@ describe('login page orchestration', () => {
 
     await waitFor(() => expect(mocks.router.push).toHaveBeenCalledWith('/home'))
     expect(useAuthStore().token).toBe('synthetic-token')
-    expect(mocks.api.post).not.toHaveBeenCalledWith('/message/webpush/subscribe', expect.anything())
   })
 
   it('converts Passkey options and credential buffers for the authentication endpoints', async () => {

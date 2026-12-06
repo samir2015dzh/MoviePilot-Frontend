@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGlobalSettingsStore } from '@/stores'
-import { getDisplayImageUrl, getLogoUrl, getProxyImageUrl, hasLogo } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getProxyImageUrl, hasLogo } from '@/utils/imageUtils'
 
 describe('image URL helpers', () => {
   beforeEach(() => {
@@ -65,8 +65,9 @@ describe('image URL helpers', () => {
     expect(proxied.searchParams.get('quality')).toBe('80')
   })
 
-  it('exposes the official DingTalk logo for notification channels', () => {
-    expect(hasLogo('dingtalk')).toBe(true)
-    expect(getLogoUrl('dingtalk')).toContain('dingtalk')
+  it('only maps logos for the retained notification channels', () => {
+    for (const channel of ['wechat', 'wechatclawbot', 'telegram']) expect(hasLogo(channel)).toBe(true)
+    for (const channel of ['feishu', 'dingtalk', 'slack', 'discord', 'qq', 'apppush', 'chrome'])
+      expect(hasLogo(channel)).toBe(false)
   })
 })

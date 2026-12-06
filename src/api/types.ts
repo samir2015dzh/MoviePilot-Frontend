@@ -1759,10 +1759,6 @@ export interface NotificationSwitch {
   // 开关
   wechat: boolean
   telegram: boolean
-  slack: boolean
-  synologychat: boolean
-  vocechat: boolean
-  webpush: boolean
 }
 
 /** 文件浏览各操作共享的 HTTP 端点描述。 */
@@ -1945,7 +1941,7 @@ export interface NotificationConf {
   id: string
   // 名称
   name: string
-  // 类型 telegram/wechat/vocechat/synologychat
+  // 类型 wechat/wechatclawbot/telegram，插件自定义渠道为自定义类型
   type: string
   // 配置
   config: Record<string, unknown>

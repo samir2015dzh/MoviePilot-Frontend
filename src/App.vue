@@ -1,7 +1,7 @@
 <script lang="ts" setup>
 import { ensureRenderComplete, removeEl } from './@core/utils/dom'
 import api from '@/api'
-import { useAuthStore, useGlobalSettingsStore, useUserStore } from '@/stores'
+import { useAuthStore, useGlobalSettingsStore } from '@/stores'
 import { checkAndEmitUnreadMessages } from '@/utils/badge'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt.vue'
@@ -14,7 +14,6 @@ import { useSystemColorScheme } from '@/composables/useSystemColorScheme'
 import { configureApexChartsTheme } from '@/utils/apexCharts'
 import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
 import { useServerConnectionProbe } from '@/composables/useServerConnectionProbe'
-import { useWebPushNotifications, WEB_PUSH_PERMISSION_REQUEST_KEY } from '@/composables/useWebPushNotifications'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { loadModuleCatalog } from '@/composables/useModuleCatalog'
@@ -64,12 +63,7 @@ useSystemColorScheme(() => configureApexChartsTheme())
 
 // 检查是否登录
 const authStore = useAuthStore()
-const userStore = useUserStore()
 const isLogin = computed(() => authStore.token)
-const { requestPermissionAndSync } = useWebPushNotifications(() =>
-  authStore.token && userStore.superUser ? `${userStore.userID}:${authStore.token}` : null,
-)
-provide(WEB_PUSH_PERMISSION_REQUEST_KEY, requestPermissionAndSync)
 const router = useRouter()
 const { initializePWA } = usePWA()
 const offlineStatus = useGlobalOfflineStatus()
