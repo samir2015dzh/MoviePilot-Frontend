@@ -117,15 +117,6 @@ interface ActiveDragAudio {
   profile: DragAudioProfile
 }
 
-const props = withDefaults(
-  defineProps<{
-    locale?: string
-  }>(),
-  {
-    locale: 'en-US',
-  },
-)
-
 const emit = defineEmits<{
   'logo-click': []
 }>()
@@ -402,68 +393,37 @@ const phase = ref<LabPhase>('loading')
 const vuetifyTheme = useTheme()
 const route = useRoute()
 const showLabControls = computed(() => route.path === '/login' && route.query.lab === '1')
-const isChinese = computed(() => props.locale.toLowerCase().startsWith('zh'))
-const text = computed(() =>
-  isChinese.value
-    ? {
-        assemble: '聚合',
-        ceramic: '哑光釉陶',
-        chrome: '液态铬',
-        crystal: '全息晶体',
-        emerge: '穿透',
-        energy: '体积能量',
-        entranceGroup: '进场方式',
-        lightIntensity: 'Logo 光效强度',
-        logo: '可交互的 MoviePilot 3D 光学 Logo',
-        logoSize: 'Logo 尺寸',
-        matte: '哑光金属',
-        materialGroup: 'Logo 材质',
-        mute: '关闭声音',
-        none: '无动画',
-        pin: '固定当前组合',
-        prismatic: '光谱棱镜',
-        random: '随机转向',
-        resetLab: '清空预设并恢复默认',
-        staticMotionGroup: '静态运动方式',
-        steady: '匀速旋转',
-        staticLogo: 'MoviePilot Logo',
-        unmute: '开启声音',
-        unpin: '取消固定组合',
-        useSplitPalette: '使用分色配色',
-        useUnifiedPalette: '统一主题色系',
-      }
-    : {
-        assemble: 'Assemble',
-        ceramic: 'Matte ceramic',
-        chrome: 'Liquid chrome',
-        crystal: 'Holographic crystal',
-        emerge: 'Emerge',
-        energy: 'Volumetric energy',
-        entranceGroup: 'Entrance mode',
-        lightIntensity: 'Logo light intensity',
-        logo: 'Interactive MoviePilot 3D optical logo',
-        logoSize: 'Logo size',
-        matte: 'Matte metal',
-        materialGroup: 'Logo material',
-        mute: 'Mute sound',
-        none: 'None',
-        pin: 'Pin this combination',
-        prismatic: 'Spectral prism',
-        random: 'Random turns',
-        resetLab: 'Clear preset and restore defaults',
-        staticMotionGroup: 'Idle motion',
-        steady: 'Steady rotation',
-        staticLogo: 'MoviePilot logo',
-        unmute: 'Enable sound',
-        unpin: 'Unpin combination',
-        useSplitPalette: 'Use split palette',
-        useUnifiedPalette: 'Unify theme palette',
-      },
-)
+const text = {
+  assemble: '聚合',
+  ceramic: '哑光釉陶',
+  chrome: '液态铬',
+  crystal: '全息晶体',
+  emerge: '穿透',
+  energy: '体积能量',
+  entranceGroup: '进场方式',
+  lightIntensity: 'Logo 光效强度',
+  logo: '可交互的 MoviePilot 3D 光学 Logo',
+  logoSize: 'Logo 尺寸',
+  matte: '哑光金属',
+  materialGroup: 'Logo 材质',
+  mute: '关闭声音',
+  none: '无动画',
+  pin: '固定当前组合',
+  prismatic: '光谱棱镜',
+  random: '随机转向',
+  resetLab: '清空预设并恢复默认',
+  staticMotionGroup: '静态运动方式',
+  steady: '匀速旋转',
+  staticLogo: 'MoviePilot Logo',
+  unmute: '开启声音',
+  unpin: '取消固定组合',
+  useSplitPalette: '使用分色配色',
+  useUnifiedPalette: '统一主题色系',
+}
 
 const materialOptions = computed(() =>
   LOGO_STYLES.map(value => ({
-    label: text.value[value],
+    label: text[value],
     value,
   })),
 )

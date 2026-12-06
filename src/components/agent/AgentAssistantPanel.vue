@@ -6,7 +6,7 @@ import { useId } from 'vue'
 import { useVisualViewportHeight } from '@/composables/useVisualViewportHeight'
 import api, { isApiResponse } from '@/api'
 import { useAuthStore, useUserStore } from '@/stores'
-import { getCurrentLocale } from '@/plugins/i18n'
+import { APP_LOCALE } from '@/plugins/i18n'
 import { AGENT_ASSISTANT_LAYER_Z_INDEX } from '@/constants/agentAssistant'
 import AgentMarkdownContent from './AgentMarkdownContent.vue'
 import type { AgentStreamPhaseEvent } from '@/utils/agentHostPhase'
@@ -224,6 +224,9 @@ interface ParsedSseBlock {
   eventName: string
   data: string
 }
+
+/** catch 到的异常只读取可选的 name / message；非 Error 值按字段缺失处理。 */
+type CaughtError = { message?: string; name?: string } | null | undefined
 
 interface AgentSlashCommand {
   command: string
@@ -1047,7 +1050,8 @@ async function loadSlashCommands() {
           .filter(item => item.command.startsWith('/'))
       : []
     slashCommandsLoaded.value = true
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (!isAccountActive()) return
     streamError.value = error?.message || t('agentAssistant.commandLoadFailed')
   } finally {
@@ -1540,11 +1544,10 @@ function resolveApiUrl(path: string) {
 // 构造智能助手 fetch 请求头，补齐 Axios 拦截器无法覆盖的鉴权和语言信息。
 function buildAgentRequestHeaders(headers?: HeadersInit) {
   const requestHeaders = new Headers(headers || {})
-  const locale = getCurrentLocale()
 
   if (authStore.token) requestHeaders.set('Authorization', `Bearer ${authStore.token}`)
-  requestHeaders.set('X-MoviePilot-Locale', locale)
-  requestHeaders.set('Accept-Language', locale)
+  requestHeaders.set('X-MoviePilot-Locale', APP_LOCALE)
+  requestHeaders.set('Accept-Language', APP_LOCALE)
 
   return requestHeaders
 }
@@ -2485,7 +2488,7 @@ async function readAgentStream(
 }
 
 // 移动端浏览器退到后台时，SSE/fetch 可能以 TypeError: Load failed 等形式被动断开。
-function isRecoverableStreamDisconnect(error: any) {
+function isRecoverableStreamDisconnect(error: CaughtError) {
   if (userAbortRequested) return false
 
   const message = String(error?.message || error || '').toLowerCase()
@@ -2791,7 +2794,8 @@ async function streamAgentMessage(
       markToolsDone(assistantMessage)
       refreshMessageList()
     }
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (!isAccountActive()) return
     if (error?.name === 'AbortError' && streamRecoveryAbortRequested) return
 
@@ -2892,7 +2896,8 @@ async function sendMessage() {
     await streamAgentMessage(text, prepared.images, prepared.files, prepared.audioRefs, prepared.userAttachments, {
       steering,
     })
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (!isAccountActive()) return
     // 附件准备失败同样落到对话消息里，底部提示条只保留给没有消息承载的本地错误。
     if (steering) streamError.value = error?.message || t('agentAssistant.uploadFailed')
@@ -3010,7 +3015,8 @@ async function startVoiceRecording() {
       streamError.value = t('agentAssistant.recordFailed')
     }
     recorder.start()
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (request !== recordingRequest) return
     finishRecordingState()
     recordingChunks = []
@@ -3113,7 +3119,8 @@ async function handleChoiceClick(message: AgentChatMessage, choice: AgentChoiceC
       displayText: choiceSelection.selected_label || choiceSelection.selected_description,
       choiceSelection,
     })
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (!isAccountActive()) return
     choice.status = 'expired'
     streamError.value = error?.message || t('agentAssistant.choiceExpired')
@@ -3208,7 +3215,8 @@ async function loadHistorySession(targetSessionId: string) {
     clearPendingAttachments()
     persistState({ syncHistory: false })
     scrollToBottom()
-  } catch (error: any) {
+  } catch (caught) {
+    const error = caught as CaughtError
     if (!isAccountActive()) return
     streamError.value = error?.message || t('agentAssistant.historyLoadFailed')
   }

@@ -1,11 +1,8 @@
 <script setup lang="ts">
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useTheme } from 'vuetify'
 import { useToast } from 'vue-toastification'
 import api, { getApiBusinessErrorMessage } from '@/api'
 import { copyToClipboard } from '@/@core/utils/navigator'
-import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
-import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { getInitializationStatus, markInitialized } from '@/utils/initialization'
 import LogoMark from '@/components/misc/LogoMark.vue'
 import GithubTokenAuthDialog from '@/components/github/GithubTokenAuthDialog.vue'
@@ -25,9 +22,6 @@ const { t } = useI18n()
 const theme = useTheme()
 const $toast = useToast()
 
-const currentLocale = ref(getCurrentLocale())
-const locales = Object.values(SUPPORTED_LOCALES)
-const langMenu = ref(false)
 const isPasswordVisible = ref(false)
 const isConfirmPasswordVisible = ref(false)
 const loading = ref(false)
@@ -56,13 +50,6 @@ function generateApiKey(): string {
   const bytes = new Uint8Array(32)
   crypto.getRandomValues(bytes)
   return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('')
-}
-
-/** 切换界面语言并保留初始化表单内容。 */
-async function switchLanguage(locale: SupportedLocale) {
-  await setI18nLanguage(locale)
-  currentLocale.value = locale
-  langMenu.value = false
 }
 
 /** 重新生成 API Key，仅更新本地表单，点击保存后才写入后端。 */
@@ -165,52 +152,12 @@ onMounted(() => {
   form.value.api_key = generateApiKey()
   void checkInitializationStatus()
 })
-/** 初始化语言菜单保留原顺序、旗帜及选中状态，调用原异步语言切换。 */
-const nativeLanguageMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'initialization-language',
-  title: SUPPORTED_LOCALES[currentLocale.value].title,
-  items: action =>
-    locales.map(locale =>
-      action(locale.name, {
-        title: locale.title,
-        icon: locale.flag ? `emoji:${locale.flag}` : 'mdi-translate',
-        selected: locale.name === currentLocale.value,
-        invoke: () => switchLanguage(locale.name as SupportedLocale),
-      }),
-    ),
-}))
 </script>
 
 <template>
   <main class="initialize-page" :class="themeClass">
     <div class="initialize-page__ambient initialize-page__ambient--one" aria-hidden="true" />
     <div class="initialize-page__ambient initialize-page__ambient--two" aria-hidden="true" />
-
-    <VMenu v-model="langMenu" :close-on-content-click="false" :native-menu="nativeLanguageMenu">
-      <template #activator="{ props }">
-        <VBtn v-bind="props" class="initialize-language" variant="text" size="small">
-          <span v-if="SUPPORTED_LOCALES[currentLocale].flag">{{ SUPPORTED_LOCALES[currentLocale].flag }}</span>
-          <VIcon v-else icon="mdi-translate" />
-          <span class="ms-2">{{ SUPPORTED_LOCALES[currentLocale].title }}</span>
-        </VBtn>
-      </template>
-      <VCard min-width="180" class="initialize-language__menu">
-        <VList>
-          <VListItem
-            v-for="locale in locales"
-            :key="locale.name"
-            :active="locale.name === currentLocale"
-            @click="switchLanguage(locale.name as SupportedLocale)"
-          >
-            <template #prepend>
-              <span v-if="locale.flag" class="me-2">{{ locale.flag }}</span>
-              <VIcon v-else icon="mdi-translate" size="small" />
-            </template>
-            <VListItemTitle>{{ locale.title }}</VListItemTitle>
-          </VListItem>
-        </VList>
-      </VCard>
-    </VMenu>
 
     <section class="initialize-shell" aria-labelledby="initialize-title">
       <VCard class="initialize-card" elevation="0">
@@ -447,19 +394,6 @@ const nativeLanguageMenu = computed<NativeStandaloneMenuBinding>(() => ({
   inline-size: 42rem;
   block-size: 42rem;
   background: radial-gradient(circle, rgba(var(--v-theme-info), 0.16), transparent 66%);
-}
-
-.initialize-language {
-  position: absolute;
-  z-index: 2;
-  inset-block-start: 1.25rem;
-  inset-inline-end: 1.25rem;
-  color: rgba(var(--v-theme-on-background), 0.75);
-  text-transform: none;
-}
-
-.initialize-language__menu {
-  border: 1px solid var(--initialize-border);
 }
 
 .initialize-shell {

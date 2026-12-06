@@ -155,7 +155,6 @@ describe('plugin-shell local runtime', () => {
         surface: 'dataPage',
         remoteEntryUrl: '/plugin-remote/BrushFlow/1.2.0/assets/remoteEntry.js',
         visualTokens: getDefaultVisualTokens(),
-        locale: 'zh-CN',
         user: {
           id: 1,
           userName: 'admin',

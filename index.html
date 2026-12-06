@@ -643,29 +643,9 @@
       setTimeout(function () {
         const timeoutEl = document.getElementById('loading-timeout')
         if (timeoutEl) {
-          // 适配多语言
-          const lang = navigator.language || 'zh-CN'
-          const messages = {
-            'zh-CN': {
-              text: '页面加载似乎遇到了阻碍，请尝试',
-              btn: '清除缓存',
-            },
-            'zh-TW': {
-              text: '頁面載入似乎遇到了阻礙，請嘗試',
-              btn: '清除快取',
-            },
-            'en-US': {
-              text: 'Page loading seems to be blocked, please try',
-              btn: 'Clear Cache',
-            },
-          }
-
-          // 默认匹配前缀，如 en-GB 匹配 en-US 的逻辑
-          let msg = messages['zh-CN']
-          if (lang.startsWith('zh-TW') || lang.startsWith('zh-HK')) {
-            msg = messages['zh-TW']
-          } else if (lang.startsWith('en')) {
-            msg = messages['en-US']
+          const msg = {
+            text: '页面加载似乎遇到了阻碍，请尝试',
+            btn: '清除缓存',
           }
 
           const textNode = document.createTextNode(msg.text + ' ')

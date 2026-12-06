@@ -37,7 +37,7 @@ vi.mock('@/composables/useOfflineStatus', () => ({
 }))
 vi.mock('@/plugins/i18n', () => ({
   default: { global: { t: mocks.i18nT } },
-  getCurrentLocale: () => 'zh-CN',
+  APP_LOCALE: 'zh-CN',
 }))
 vi.mock('vue-toastification', () => ({
   useToast: () => ({ error: mocks.toastError, success: vi.fn() }),

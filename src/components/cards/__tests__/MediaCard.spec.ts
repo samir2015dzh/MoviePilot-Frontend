@@ -914,7 +914,7 @@ describe('MediaCard', () => {
 
     requests[0].reveal()
     await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
-    expect(container).toHaveTextContent('TV')
+    expect(container).toHaveTextContent('电视剧')
     expect(container).toHaveTextContent('8.6')
 
     requests[0].fail()

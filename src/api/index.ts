@@ -5,7 +5,7 @@ import { useAuthStore } from '@/stores'
 import { initializeRequestOptimizer } from '@/utils/requestOptimizer'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
 import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
-import i18n, { getCurrentLocale } from '@/plugins/i18n'
+import i18n, { APP_LOCALE } from '@/plugins/i18n'
 import {
   ApiRequestError,
   createApiClients,
@@ -98,9 +98,8 @@ function initializeClient(instance: AxiosInstance | DataApiClient) {
     const authStore = useAuthStore()
     if (authStore.token) config.headers.Authorization = `Bearer ${authStore.token}`
 
-    const locale = getCurrentLocale()
-    config.headers['X-MoviePilot-Locale'] = locale
-    config.headers['Accept-Language'] = locale
+    config.headers['X-MoviePilot-Locale'] = APP_LOCALE
+    config.headers['Accept-Language'] = APP_LOCALE
     return config
   })
 }

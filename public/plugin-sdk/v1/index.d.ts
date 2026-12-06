@@ -259,6 +259,7 @@ export interface PluginNavigationServices {
 }
 export type PluginPermission = 'search' | 'subscribe' | 'manage' | 'admin';
 export interface PluginEnvironmentSnapshot {
+    /** 宿主界面语言；主程序只提供简体中文，固定为 `'zh-CN'`。保留 `string` 以免已有插件的比较代码失去类型兼容。 */
     locale: string;
     theme: 'light' | 'dark';
     isMobile: boolean;

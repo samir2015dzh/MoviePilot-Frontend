@@ -16,8 +16,8 @@ describe('filter rule group editing', () => {
     expect(
       cards.map(card => card.rules.map(rule => titles.get(rule) ?? (rule === 'RULE1' ? '自定义规则' : rule))),
     ).toEqual([
-      ['Exclude: 720P', 'Exclude: Blu-ray', '自定义规则'],
-      ['Resolution: 4K', 'Effect: HDR'],
+      ['排除: 720P', '排除: 蓝光原盘', '自定义规则'],
+      ['分辨率: 4K', '效果: HDR'],
     ])
     expect(serializeRuleCards(cards)).toBe('!720P & !BLU & RULE1 > 4K & HDR')
   })

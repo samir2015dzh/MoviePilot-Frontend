@@ -18,7 +18,7 @@ import api from '@/api'
 import { formatDateDifference, formatEp, formatSeasonEpisode, parseDate } from '@/@core/utils/formatters'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
-import { getCurrentLocale } from '@/plugins/i18n'
+import { APP_LOCALE } from '@/plugins/i18n'
 
 const COLLAPSED_DAY_CARD_LIMIT = 5
 const COLLAPSED_VISIBLE_CARD_LIMIT = COLLAPSED_DAY_CARD_LIMIT
@@ -38,10 +38,6 @@ const loading = ref(false)
 
 // 已加载过
 const isLoaded = ref(false)
-
-// 获取当前语言
-const i18nLocale = getCurrentLocale()
-const currentLocale = i18nLocale.split('-')[0]
 
 // 标题由 FullCalendar 的当前视图提供，翻月与语言格式保持一致。
 const calendarTitle = ref('')
@@ -104,7 +100,7 @@ interface MobileCalendarDayGroup {
 // 日历属性
 const calendarOptions: Ref<CalendarOptions> = ref({
   height: 'auto',
-  locale: currentLocale,
+  locale: 'zh',
   plugins: [
     dayGridPlugin,
     timeGridPlugin,
@@ -680,7 +676,7 @@ function getMobileDateTitle(date: Date) {
 function getMobileDateSubtitle(date: Date) {
   if (isDateToday(date)) return t('calendar.todayUpdated')
 
-  return new Intl.DateTimeFormat(i18nLocale, { weekday: 'short' }).format(date)
+  return new Intl.DateTimeFormat(APP_LOCALE, { weekday: 'short' }).format(date)
 }
 
 // 获取移动端单条事件主标题。

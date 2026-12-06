@@ -67,7 +67,6 @@ const runtimeState = ref<PluginShellRuntimeState>({
   pluginId: '',
   sourcePluginId: undefined,
   surface: 'dataPage',
-  locale: 'zh-CN',
   theme: 'dark',
   user: {
     id: 0,
@@ -239,9 +238,6 @@ function writeSanitizedUserSnapshot(payload: PluginMountPayload): void {
         }),
       )
     }
-    if (payload.locale) {
-      window.localStorage.setItem('MP_LOCALE', payload.locale)
-    }
   } catch {
     // 忽略沙箱存储不可用场景
   }
@@ -323,7 +319,6 @@ async function mountSurface(payload: PluginMountPayload, surface: PluginShellSur
     pluginId: payload.pluginId,
     sourcePluginId: payload.sourcePluginId,
     surface,
-    locale: payload.locale || runtimeState.value.locale,
     theme: payload.visualTokens?.mode || runtimeState.value.theme,
     user: payload.user || runtimeState.value.user,
   }
@@ -334,9 +329,6 @@ async function mountSurface(payload: PluginMountPayload, surface: PluginShellSur
   }
   if (payload.safeArea) {
     applySafeAreaInsets(payload.safeArea)
-  }
-  if (payload.locale && typeof document !== 'undefined') {
-    document.documentElement.lang = payload.locale
   }
   notifyEnvironmentChanged()
 
@@ -595,15 +587,6 @@ const unsubscribeHost = pluginHostBridge.onHostMessage((envelope: HostToWebEnvel
       }
       break
     }
-    case 'locale.update':
-      if (typeof payload.locale === 'string' && payload.locale) {
-        runtimeState.value = { ...runtimeState.value, locale: payload.locale }
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = payload.locale
-        }
-        notifyEnvironmentChanged()
-      }
-      break
     case 'safeArea.update':
       applySafeAreaInsets(payload as unknown as SafeAreaInsets)
       break

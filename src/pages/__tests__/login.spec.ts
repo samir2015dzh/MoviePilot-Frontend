@@ -352,16 +352,6 @@ describe('login page orchestration', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Status: 418')
   })
 
-  it('switches the login page locale from the language menu', async () => {
-    await renderLogin()
-
-    await fireEvent.click(screen.getByRole('button', { name: /简体中文/ }))
-    await fireEvent.click(await screen.findByText('English'))
-
-    expect(await screen.findByRole('button', { name: /English/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Login' })).toBeInTheDocument()
-  })
-
   it('enters the OTP step only for a supported server-declared method', async () => {
     mocks.pluginApi.post.mockRejectedValue(mfaRequired(['otp', 'unknown', 'otp']))
     const { container } = await renderLogin()

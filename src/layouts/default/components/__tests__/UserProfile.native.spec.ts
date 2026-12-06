@@ -79,18 +79,8 @@ describe('原生用户菜单与网页状态同步', () => {
     const { entries, action } = await renderProfile(2)
     expect(toValue(action.title)).toBe('用户')
     expect(action.panel!()!.title).toBe('用户')
-    expect(entries.value.map(item => item.id)).toEqual([
-      'profile',
-      'settings',
-      'language',
-      'help',
-      'about',
-      'restart',
-      'logout',
-    ])
-    const preferences = action.panel!()!.sections.find(section => section.id === 'preferences')!
-    expect(preferences.title).toBeUndefined()
-    expect(preferences.items.map(item => item.id)).toEqual(['language'])
+    expect(entries.value.map(item => item.id)).toEqual(['profile', 'settings', 'help', 'about', 'restart', 'logout'])
+    expect(action.panel!()!.sections.map(section => section.id)).toEqual(['account', 'information', 'session'])
     expect(entries.value.some(item => item.id === 'auth')).toBe(false)
     expect(
       entries.value.some(item => ['customizer', 'theme', 'css', 'ui', 'glass', 'transparency'].includes(item.id)),

@@ -8,8 +8,6 @@ import router from '@/router'
 import LoginMfaStep from '@/components/auth/LoginMfaStep.vue'
 import OpticalLogoLab from '@/components/misc/OpticalLogoLab.vue'
 import { bufferToBase64Url, base64UrlToUint8Array } from '@/@core/utils/navigator'
-import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
-import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { getNavMenus } from '@/router/i18n-menu'
 import type { NavMenu } from '@/@layouts/types'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
@@ -85,15 +83,6 @@ const mfaStepActive = ref(false)
 const mfaOtpLoading = ref(false)
 
 const mfaMethods = ref<MfaMethod[]>([])
-
-// 语言选择菜单
-const langMenu = ref(false)
-
-// 当前语言
-const currentLocale = ref(getCurrentLocale())
-
-// 可用的语言列表
-const locales = Object.values(SUPPORTED_LOCALES)
 
 // 登录按钮 loading
 const loading = ref(false)
@@ -599,13 +588,6 @@ async function loginWithPassKey(isConditional = false) {
   )
 }
 
-// 切换语言
-async function switchLanguage(locale: SupportedLocale) {
-  await setI18nLanguage(locale)
-  currentLocale.value = locale
-  langMenu.value = false
-}
-
 /** 登录完成后恢复目标路由；应用级初始化由 App 统一处理。 */
 async function afterLogin(filteredMenus: NavMenu[]) {
   const originalPath = authStore.originalPath
@@ -830,33 +812,6 @@ onUnmounted(() => {
 <template>
   <!-- 登录页面容器 -->
   <div class="login-root">
-    <!-- 顶部漂浮语言切换 -->
-    <VMenu v-model="langMenu" :close-on-content-click="false">
-      <template #activator="{ props }">
-        <VBtn variant="text" size="small" v-bind="props" class="lang-switch-btn">
-          <span v-if="SUPPORTED_LOCALES[currentLocale].flag">{{ SUPPORTED_LOCALES[currentLocale].flag }}</span>
-          <VIcon v-else icon="mdi-translate" />
-          <span class="ms-1">{{ SUPPORTED_LOCALES[currentLocale].title }}</span>
-        </VBtn>
-      </template>
-      <VCard min-width="180" class="lang-menu-card">
-        <VList>
-          <VListItem
-            v-for="locale in locales"
-            :key="locale.name"
-            :value="locale.name"
-            @click="switchLanguage(locale.name as SupportedLocale)"
-          >
-            <template #prepend>
-              <span v-if="locale.flag" class="mr-2">{{ locale.flag }}</span>
-              <VIcon v-else icon="mdi-translate" size="small" />
-            </template>
-            <VListItemTitle>{{ locale.title }}</VListItemTitle>
-          </VListItem>
-        </VList>
-      </VCard>
-    </VMenu>
-
     <!-- 登录表单 -->
     <div class="auth-wrapper d-flex align-center justify-center">
       <VCard class="auth-card login-card pa-7 pa-sm-9 w-full h-full login-card--enter" max-width="24rem" flat>
@@ -864,7 +819,7 @@ onUnmounted(() => {
 
         <!-- 卡片头部：Logo + 标题 + 欢迎语 -->
         <div class="login-head">
-          <OpticalLogoLab class="login-logo" :locale="currentLocale" @logo-click="handleLabTap('logo')">
+          <OpticalLogoLab class="login-logo" @logo-click="handleLabTap('logo')">
             <h1 class="login-title moviepilot-wordmark" @click="handleLabTap('title')">MoviePilot</h1>
             <p class="login-subtitle">{{ t('login.welcomeBack') || 'Welcome Back' }}</p>
           </OpticalLogoLab>
@@ -1051,25 +1006,6 @@ onUnmounted(() => {
   min-block-size: 100vh;
   min-block-size: 100dvh;
   padding-block: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-bottom, 0px) + 24px);
-}
-
-/* ===================== 浮动语言切换 ===================== */
-.lang-switch-btn {
-  position: absolute;
-  z-index: 3;
-  border: 1px solid rgba(var(--v-border-color), calc(var(--v-border-opacity) * 0.6));
-  border-radius: 999px;
-  background: rgba(var(--v-theme-surface), 0.6);
-  inset-block-start: calc(env(safe-area-inset-top, 0px) + 16px);
-  inset-inline-end: calc(env(safe-area-inset-right, 0px) + 16px);
-  transition:
-    background 200ms ease,
-    border-color 200ms ease;
-
-  &:hover {
-    border-color: rgba(var(--v-theme-primary), 0.3);
-    background: rgba(var(--v-theme-surface), 0.85);
-  }
 }
 
 /* ===================== 表单容器 ===================== */
@@ -1481,10 +1417,6 @@ onUnmounted(() => {
 }
 
 @media (width <= 480px) and (height <= 600px) {
-  .lang-switch-btn {
-    inset-block-start: calc(env(safe-area-inset-top, 0px) + 4px);
-  }
-
   .login-card {
     padding-block: 0.75rem !important;
   }

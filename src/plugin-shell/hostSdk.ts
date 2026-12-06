@@ -73,7 +73,6 @@ export interface PluginShellRuntimeState {
   pluginId: string
   sourcePluginId?: string
   surface: PluginShellSurface
-  locale: string
   theme: 'light' | 'dark'
   user: PluginUserSnapshot
 }
@@ -201,7 +200,8 @@ export function providePluginShellSDK(options: {
     const perms = s.user.permissions
     const isCompactViewport = typeof window === 'undefined' ? true : window.innerWidth < 960
     return Object.freeze({
-      locale: s.locale || 'zh-CN',
+      // 界面只提供简体中文；壳层不引入主站 vue-i18n，直接写死与主站 APP_LOCALE 相同的值。
+      locale: 'zh-CN',
       theme: s.theme,
       isMobile: isCompactViewport,
       online: typeof navigator === 'undefined' ? true : navigator.onLine !== false,

@@ -28,7 +28,7 @@ vi.mock('@/stores', async () => {
 })
 
 vi.mock('@/plugins/i18n', () => ({
-  getCurrentLocale: () => 'zh-CN',
+  APP_LOCALE: 'zh-CN',
 }))
 
 vi.mock('@/api', () => {

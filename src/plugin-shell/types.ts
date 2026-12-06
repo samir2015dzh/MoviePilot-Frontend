@@ -80,7 +80,6 @@ export interface PluginMountPayload {
   props?: Record<string, unknown>
   user?: PluginUserSnapshot
   visualTokens: NativeVisualTokens
-  locale?: string
   safeArea?: SafeAreaInsets
 }
 
@@ -130,7 +129,6 @@ export interface HostToWebEnvelope {
     | 'plugin.mount'
     | 'plugin.unmount'
     | 'theme.update'
-    | 'locale.update'
     | 'safeArea.update'
     | 'nav.back'
     | 'host.action'

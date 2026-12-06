@@ -6,8 +6,6 @@ import api from '@/api'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useAuthStore, useUserStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
-import { SUPPORTED_LOCALES, SupportedLocale } from '@/types/i18n'
-import { getCurrentLocale, setI18nLanguage } from '@/plugins/i18n'
 import { useConfirm } from '@/composables/useConfirm'
 import { usePWA, type UIMode } from '@/composables/usePWA'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
@@ -48,9 +46,6 @@ useNativeGlobalAction({
     showUserMenu.value = true
   },
 })
-
-// 语言菜单是否显示
-const showLanguageMenu = ref(false)
 
 // 重启轮询控制标识
 const restartPollingId = ref<number | null>(null)
@@ -313,32 +308,6 @@ const getUIModeIcon = computed(() => {
   return mode?.icon || 'mdi-devices'
 })
 
-// 语言相关功能
-const currentLocale = ref<SupportedLocale>(getCurrentLocale())
-
-// 支持的语言列表
-const locales = computed(() => {
-  return Object.entries(SUPPORTED_LOCALES).map(([key, locale]) => ({
-    value: key as SupportedLocale,
-    title: locale.title,
-    flag: locale.flag,
-    icon: `flag-${key.split('-')[0]}`,
-  }))
-})
-
-/** 保存既有语言偏好并重新加载当前文档。 */
-async function changeLocale(locale: SupportedLocale) {
-  showLanguageMenu.value = false
-  try {
-    await setI18nLanguage(locale)
-    currentLocale.value = locale
-    // 刷新页面
-    window.location.reload()
-  } catch (error) {
-    console.error(error)
-  }
-}
-
 /** 原生用户菜单只投影当前权限下的项目，设置弹窗仍由现有组件处理。 */
 function nativeProfilePanel(): NativePanelSource {
   const account: NativePanelEntry[] = [
@@ -402,23 +371,6 @@ function nativeProfilePanel(): NativePanelSource {
     },
     sections: [
       { id: 'account', items: account },
-      {
-        id: 'preferences',
-        items: [
-          {
-            id: 'language',
-            title: t('common.language'),
-            icon: 'mdi-translate',
-            subtitle: locales.value.find(locale => locale.value === currentLocale.value)?.title,
-            children: locales.value.map(locale => ({
-              id: `locale-${locale.value}`,
-              title: `${locale.flag} ${locale.title}`,
-              selected: currentLocale.value === locale.value,
-              invoke: () => changeLocale(locale.value),
-            })),
-          },
-        ],
-      },
       { id: 'information', items: information },
       {
         id: 'session',
@@ -440,12 +392,6 @@ function nativeProfilePanel(): NativePanelSource {
     ],
   }
 }
-
-// 获取当前语言图标
-const getCurrentIcon = computed(() => {
-  const locale = locales.value.find(l => l.value === currentLocale.value)
-  return locale?.flag || '🌐'
-})
 
 // 组件卸载时清理轮询
 onUnmounted(() => {
@@ -565,47 +511,6 @@ onUnmounted(() => {
                 </template>
                 <VListItemTitle>{{ mode.title }}</VListItemTitle>
                 <template #append v-if="uiMode === mode.name">
-                  <VIcon icon="mdi-check" color="primary" size="small" />
-                </template>
-              </VListItem>
-            </VList>
-          </VMenu>
-
-          <!-- 👉 语言设置 - 使用嵌套菜单 -->
-          <VMenu
-            class="user-profile-menu"
-            location="end"
-            offset-x
-            width="15rem"
-            v-model="showLanguageMenu"
-            :close-on-content-click="true"
-          >
-            <template v-slot:activator="{ props: menuProps }">
-              <VListItem v-bind="menuProps" class="mb-1 rounded-lg" hover>
-                <template #prepend>
-                  <span class="me-4">{{ getCurrentIcon }}</span>
-                </template>
-                <VListItemTitle>
-                  {{ locales.find(l => l.value === currentLocale)?.title || t('common.language') }}
-                </VListItemTitle>
-                <template #append>
-                  <VIcon icon="mdi-chevron-right" size="small" />
-                </template>
-              </VListItem>
-            </template>
-            <VList>
-              <VListItem
-                v-for="locale in locales"
-                :key="locale.value"
-                @click="changeLocale(locale.value)"
-                :active="currentLocale === locale.value"
-                class="mb-1"
-              >
-                <template #prepend>
-                  <span class="text-xl me-2">{{ locale.flag }}</span>
-                </template>
-                <VListItemTitle>{{ locale.title }}</VListItemTitle>
-                <template #append v-if="currentLocale === locale.value">
                   <VIcon icon="mdi-check" color="primary" size="small" />
                 </template>
               </VListItem>

@@ -2,7 +2,6 @@ import { formatDateDifference } from '@/@core/utils/formatters'
 import type { Subscribe } from '@/api/types'
 import SubscribeCard from '@/components/cards/SubscribeCard.vue'
 import zhCN from '@/locales/zh-CN'
-import zhTW from '@/locales/zh-TW'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { createSubscribe } from '@tests/support/factories/subscribe'
 import {
@@ -969,9 +968,9 @@ describe('SubscribeCard item operations', () => {
 })
 
 describe('SubscribeCard compact execution vocabulary', () => {
-  it.each([zhCN, zhTW])('keeps every Chinese state within five characters', locale => {
-    const i18n = createI18n({ legacy: false, locale: 'test', messages: { test: locale } })
-    for (const label of Object.keys(locale.subscribe.execution.label)) {
+  it('keeps every Chinese state within five characters', () => {
+    const i18n = createI18n({ legacy: false, locale: 'test', messages: { test: zhCN } })
+    for (const label of Object.keys(zhCN.subscribe.execution.label)) {
       const text = i18n.global.t(`subscribe.execution.label.${label}`, { time: '02:20' })
       expect([...text].length).toBeLessThanOrEqual(label === 'waiting' ? 8 : 5)
     }

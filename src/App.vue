@@ -3,8 +3,6 @@ import { usePreferredReducedMotion } from '@vueuse/core'
 import { ensureRenderComplete, removeEl } from './@core/utils/dom'
 import api from '@/api'
 import { useAuthStore, useGlobalSettingsStore, useUserStore } from '@/stores'
-import { getBrowserLocale, setI18nLanguage } from './plugins/i18n'
-import { SupportedLocale } from '@/types/i18n'
 import { checkAndEmitUnreadMessages } from '@/utils/badge'
 import { preloadImage } from './@core/utils/image'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
@@ -82,10 +80,6 @@ async function waitForMinimumLaunchVisibility() {
 
 // 跟随系统明暗，切换时同步 ApexCharts 的全局外观。
 useSystemColorScheme(() => configureApexChartsTheme())
-
-// 生效语言
-const localeValue = getBrowserLocale()
-setI18nLanguage(localeValue as SupportedLocale)
 
 // 检查是否登录
 const authStore = useAuthStore()

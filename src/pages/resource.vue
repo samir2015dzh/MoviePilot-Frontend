@@ -23,7 +23,7 @@ import { useKeepAliveRefresh } from '@/composables/useKeepAliveRefresh'
 import { useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { SearchReplaceBatchCollector, isSearchReplaceBatchEvent } from '@/utils/searchStream'
-import { getCurrentLocale } from '@/plugins/i18n'
+import { APP_LOCALE } from '@/plugins/i18n'
 import { isMediaDataSource, isValidMediaSourceId } from '@/utils/mediaId'
 import { useNativePageHeader } from '@/native/page'
 import { nativeChromeActive } from '@/native/layout'
@@ -690,7 +690,7 @@ function buildSearchStreamUrl(params: SearchParams, requestToken?: string) {
   if (requestToken) {
     setSearchParam(url.searchParams, '_ts', requestToken)
   }
-  setSearchParam(url.searchParams, 'locale', getCurrentLocale())
+  setSearchParam(url.searchParams, 'locale', APP_LOCALE)
   if (params.result_type !== 'subtitle') {
     url.searchParams.set('manual_paging', 'true')
     url.searchParams.set('page', '0')

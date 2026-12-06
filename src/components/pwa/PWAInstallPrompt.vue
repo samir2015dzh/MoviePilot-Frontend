@@ -4,7 +4,7 @@ import { useAuthStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
 
-const { t, locale, messages } = useI18n()
+const { t } = useI18n()
 const { isInstalled, showInstallPrompt, getInstallInstructions } = usePWAInstall()
 
 const showBanner = ref(false)
@@ -90,7 +90,7 @@ const instructions = computed(() => {
       }
 
       steps.push(stepText)
-    } catch (error) {
+    } catch {
       // 如果出现错误，说明没有更多步骤
       break
     }

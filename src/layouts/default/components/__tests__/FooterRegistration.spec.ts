@@ -10,7 +10,7 @@ vi.mock('vue-router', async original => ({
   ...(await original<typeof import('vue-router')>()),
   useRoute: () => reactive(mocks.route),
 }))
-vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key, locale: ref('zh-CN') }) }))
+vi.mock('vue-i18n', () => ({ useI18n: () => ({ t: (key: string) => key }) }))
 vi.mock('vuetify', async original => ({
   ...(await original<typeof import('vuetify')>()),
   useDisplay: () => ({ smAndDown: ref(false) }),
