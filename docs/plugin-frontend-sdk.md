@@ -86,7 +86,6 @@ async function editSubscription(subscriptionId: number) {
 | `logs`             | 原生订阅日志                                         |
 | `files`            | 订阅下载与入库文件                                   |
 | `execution`        | 当前执行状态详情；无执行状态时返回 `INVALID_REQUEST` |
-| `share`            | 原生订阅分享弹窗                                     |
 
 成功结果为 `{success:true, status:'opened'|'completed'}`。`opened` 不等于已保存；`completed` 表示宿主调用完成，不代表异步搜索或下载完成。只有实际变更成功后才调用 `onChanged`；取消、权限不足或失败不触发刷新。
 

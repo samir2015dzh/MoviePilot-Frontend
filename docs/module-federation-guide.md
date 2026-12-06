@@ -572,7 +572,7 @@ const result = await manageSubscription?.({
 })
 ```
 
-支持 `edit`、`search`、`pause`、`resume`、`reset`、`activity`、`detail`、`delete`、`logs`、`files`、`execution` 和 `share`。编辑与订阅活动复用原生公共弹窗；媒体详情进入原生路由；搜索、状态切换、重置和取消订阅复用原生 API，重置保留清除下载记录的确认提示。
+支持 `edit`、`search`、`pause`、`resume`、`reset`、`activity`、`detail`、`delete`、`logs`、`files` 和 `execution`。编辑与订阅活动复用原生公共弹窗；媒体详情进入原生路由；搜索、状态切换、重置和取消订阅复用原生 API，重置保留清除下载记录的确认提示。
 
 入口只接收订阅 ID，宿主重新获取当前用户有权访问的完整记录，不采信插件提供的媒体身份或用户名。成功返回 `{ success:true, status:'opened'|'completed' }`；编辑弹窗打开时不会立即调用 `onChanged`，只有保存或移除后才通知刷新。失败包含稳定 `code`，取消另带 `cancelled:true`；完整语义见 SDK 文档。
 
