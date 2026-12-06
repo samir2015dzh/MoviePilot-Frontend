@@ -76,7 +76,7 @@ describe('MediaServerBindingDialog', () => {
     expect(screen.getByText('暂不支持')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '绑定' }))
-    await fireEvent.update(screen.getByLabelText('媒体服务器用户名 / 邮箱'), 'alice_emby')
+    await fireEvent.update(screen.getByLabelText('媒体服务器用户名'), 'alice_emby')
     await fireEvent.update(screen.getByLabelText('密码'), 'my-password')
     await fireEvent.click(screen.getByRole('button', { name: '验证并绑定' }))
 
@@ -140,7 +140,7 @@ describe('MediaServerBindingDialog', () => {
 
     // Emby 仅填用户名、密码留空可直接提交绑定
     await fireEvent.click(bindButtons[0])
-    await fireEvent.update(screen.getByLabelText('媒体服务器用户名 / 邮箱'), 'guest')
+    await fireEvent.update(screen.getByLabelText('媒体服务器用户名'), 'guest')
     await fireEvent.click(screen.getByRole('button', { name: '验证并绑定' }))
 
     expect(await screen.findByText(/已绑定账号：guest/)).toBeInTheDocument()
