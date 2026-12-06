@@ -59,9 +59,8 @@ const normalizedDownloaderType = computed(() =>
     .trim()
     .toLowerCase(),
 )
-const supportsTrackers = computed(() => ['qbittorrent', 'transmission'].includes(normalizedDownloaderType.value))
-const supportsCategory = computed(() => normalizedDownloaderType.value === 'qbittorrent')
-const supportsSeedingPolicy = computed(() => ['qbittorrent', 'transmission'].includes(normalizedDownloaderType.value))
+// 分类、做种策略与 Tracker 只有内置 qBittorrent 支持，插件注册的下载器只显示通用设置。
+const isQbittorrent = computed(() => normalizedDownloaderType.value === 'qbittorrent')
 
 const form = ref<DownloadTaskSettingsForm>(createInitialForm())
 
@@ -153,14 +152,14 @@ function createPayload(): DownloadTaskUpdateRequest {
   const tags = normalizeStrings(form.value.tags)
   const trackers = normalizeTrackers(form.value.trackers)
   if (tags.length) payload.tags = tags
-  if (supportsTrackers.value && trackers.length) payload.trackers = trackers
+  if (isQbittorrent.value && trackers.length) payload.trackers = trackers
 
   for (const key of ['download_limit', 'upload_limit'] as const) {
     const value = normalizeNumber(form.value[key])
     const initialValue = normalizeNumber(initial[key])
     if (value !== undefined && value !== initialValue) payload[key] = value
   }
-  if (supportsSeedingPolicy.value) {
+  if (isQbittorrent.value) {
     for (const key of ['ratio_limit', 'seeding_time_limit'] as const) {
       const value = normalizeNumber(form.value[key])
       const initialValue = normalizeNumber(initial[key])
@@ -171,7 +170,7 @@ function createPayload(): DownloadTaskUpdateRequest {
   const savePath = form.value.save_path.trim()
   if (savePath && savePath !== initial.save_path.trim()) payload.save_path = savePath
   const category = form.value.category.trim()
-  if (supportsCategory.value && category && category !== initial.category.trim()) payload.category = category
+  if (isQbittorrent.value && category && category !== initial.category.trim()) payload.category = category
   return payload
 }
 
@@ -339,7 +338,7 @@ watch(
                   prepend-inner-icon="mdi-upload-outline"
                 />
               </VCol>
-              <VCol v-if="supportsSeedingPolicy" cols="12" sm="6">
+              <VCol v-if="isQbittorrent" cols="12" sm="6">
                 <VTextField
                   v-model.number="form.ratio_limit"
                   type="number"
@@ -349,7 +348,7 @@ watch(
                   prepend-inner-icon="mdi-chart-donut"
                 />
               </VCol>
-              <VCol v-if="supportsSeedingPolicy" cols="12" sm="6">
+              <VCol v-if="isQbittorrent" cols="12" sm="6">
                 <VTextField
                   v-model.number="form.seeding_time_limit"
                   type="number"
@@ -369,14 +368,14 @@ watch(
               {{ t('downloading.settings.locationAndCategory') }}
             </div>
             <VRow>
-              <VCol cols="12" :sm="supportsCategory ? 8 : 12">
+              <VCol cols="12" :sm="isQbittorrent ? 8 : 12">
                 <VTextField
                   v-model="form.save_path"
                   :label="t('downloading.settings.savePath')"
                   prepend-inner-icon="mdi-folder-move-outline"
                 />
               </VCol>
-              <VCol v-if="supportsCategory" cols="12" sm="4">
+              <VCol v-if="isQbittorrent" cols="12" sm="4">
                 <VTextField
                   v-model="form.category"
                   :label="t('downloading.settings.category')"
@@ -466,7 +465,7 @@ watch(
                   prepend-inner-icon="mdi-tag-plus-outline"
                 />
               </VCol>
-              <VCol v-if="supportsTrackers" cols="12">
+              <VCol v-if="isQbittorrent" cols="12">
                 <VTextarea
                   v-model="form.trackers"
                   rows="3"

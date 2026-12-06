@@ -7,8 +7,6 @@ import { getActivePinia } from 'pinia'
 
 // 导入所有 logo 图标
 import qbittorrentLogo from '@/assets/images/logos/qbittorrent.png'
-import transmissionLogo from '@/assets/images/logos/transmission.png'
-import rtorrentLogo from '@/assets/images/logos/rtorrent.png'
 import embyLogo from '@/assets/images/logos/emby.png'
 import wechatLogo from '@/assets/images/logos/wechat.png'
 import clawbotLogo from '@/assets/images/logos/clawbot.png'
@@ -33,8 +31,6 @@ import { useGlobalSettingsStore } from '@/stores'
 // 图标映射表
 const logoMap: Record<string, string> = {
   qbittorrent: qbittorrentLogo,
-  transmission: transmissionLogo,
-  rtorrent: rtorrentLogo,
   emby: embyLogo,
   wechat: wechatLogo,
   wechatclawbot: clawbotLogo,

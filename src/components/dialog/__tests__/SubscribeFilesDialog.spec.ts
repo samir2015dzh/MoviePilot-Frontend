@@ -71,7 +71,7 @@ function createTvFilesInfo(): SubscrbieInfo {
         description: '第二集简介',
         download: [
           {
-            downloader: 'Transmission',
+            downloader: 'qb-backup',
             file_path: '/downloads/show.S01E02.1080p.mkv',
             hash: 'hash-episode-2',
             site_name: '站点二',

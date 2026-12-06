@@ -153,7 +153,7 @@ let githubStatus: GithubTokenStatus
 
 const downloadersFixture = [
   { name: '下载器1', type: 'qbittorrent', default: false, enabled: true, config: { host: 'qb.example' } },
-  { name: '下载器3', type: 'transmission', default: false, enabled: false, config: { host: 'tr.example' } },
+  { name: '下载器3', type: 'qbittorrent', default: false, enabled: false, config: { host: 'qb2.example' } },
 ]
 
 const mediaServersFixture = [
@@ -206,16 +206,6 @@ function mockLoadedSettings() {
               type: 'downloader',
               subtype: 'Qbittorrent',
               option_value: 'qbittorrent',
-              enabled: true,
-              active: true,
-            },
-            {
-              id: 'TransmissionModule',
-              name: 'Transmission',
-              name_i18n: 'Transmission',
-              type: 'downloader',
-              subtype: 'Transmission',
-              option_value: 'transmission',
               enabled: true,
               active: true,
             },
@@ -572,18 +562,18 @@ describe('AccountSettingSystem', () => {
     await user.click(screen.getByRole('button', { name: 'reverse-下载器1' }))
     await user.click(screen.getByRole('button', { name: 'change-下载器3' }))
     await user.click(screen.getByRole('button', { name: 'remove-下载器1' }))
-    expect(screen.getByText('下载器3-edited / transmission / true')).toBeInTheDocument()
+    expect(screen.getByText('下载器3-edited / qbittorrent / true')).toBeInTheDocument()
     expect(screen.queryByLabelText('downloader-下载器1')).not.toBeInTheDocument()
 
     await user.click(card.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('下载器设置保存成功'))
     expect(findPost('system/setting/Downloaders')?.[1]).toEqual([
       expect.objectContaining({ default: false, enabled: false, name: '下载器4', type: 'qbittorrent' }),
-      expect.objectContaining({ default: true, enabled: true, name: '下载器3-edited', type: 'transmission' }),
+      expect.objectContaining({ default: true, enabled: true, name: '下载器3-edited', type: 'qbittorrent' }),
     ])
     expect(mocks.toastInfo).toHaveBeenCalledWith('未设置默认下载器，已将【下载器3-edited】作为默认下载器')
     await waitFor(() => expect(screen.getByText('下载器1 / qbittorrent / true')).toBeInTheDocument())
-    expect(screen.queryByText('下载器3-edited / transmission / true')).not.toBeInTheDocument()
+    expect(screen.queryByText('下载器3-edited / qbittorrent / true')).not.toBeInTheDocument()
   })
 
   it('owns media server creation, card changes, removal, ordering, legacy interval, and reload', async () => {
@@ -620,10 +610,10 @@ describe('AccountSettingSystem', () => {
 
     const downloaderCard = getSettingsCard('下载器')
     await user.click(downloaderCard.getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('Transmission', { selector: '.v-list-item-title' }))
-    expect(screen.getByText('下载器4 / transmission / true')).toBeInTheDocument()
+    await user.click(await screen.findByText('Qbittorrent', { selector: '.v-list-item-title' }))
+    expect(screen.getByText('下载器4 / qbittorrent / true')).toBeInTheDocument()
     await user.click(downloaderCard.getAllByRole('button').at(-1)!)
-    expect(await screen.findByText('Transmission', { selector: '.v-list-item-title' })).toBeInTheDocument()
+    expect(await screen.findByText('Qbittorrent', { selector: '.v-list-item-title' })).toBeInTheDocument()
 
     const mediaCard = getSettingsCard('媒体服务器')
     await user.click(mediaCard.getAllByRole('button').at(-1)!)

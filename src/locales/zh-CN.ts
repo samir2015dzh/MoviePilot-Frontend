@@ -560,7 +560,7 @@ export default {
   settingTabs: {
     system: {
       title: '系统',
-      description: '基础设置、下载器（Qbittorrent、Transmission）、媒体服务器（Emby）',
+      description: '基础设置、下载器（Qbittorrent）、媒体服务器（Emby）',
     },
     directory: {
       title: '存储 & 目录',
@@ -2248,8 +2248,6 @@ export default {
       copyError: '复制失败！',
       reloading: '正在应用配置...',
       qbittorrent: 'Qbittorrent',
-      transmission: 'Transmission',
-      rtorrent: 'rTorrent',
       emby: 'Emby',
       reloadSuccess: '系统配置已生效',
       reloadFailed: '重载系统失败！',
@@ -4359,7 +4357,6 @@ export default {
     type: '类型',
     enabled: '启用',
     customTypeHint: '自定义下载器类型，用于插件等场景',
-    rtorrentHostHint: 'HTTP: http://ip:port/RPC2 或 SCGI: scgi://ip:port',
     default: '默认',
     host: '地址',
     apiKey: 'API Key',
@@ -4372,8 +4369,6 @@ export default {
     first_last_piece: '优先首尾文件',
     incomplete_files_ext: '未完成文件后缀',
     incomplete_files_extHint: '下载未完成时追加 .!qB 后缀，完成后自动移除',
-    rename_partial_files: '未完成文件后缀',
-    rename_partial_filesHint: '下载未完成时追加 .part 后缀，完成后自动移除',
     saveSuccess: '下载器设置保存成功',
     saveFailed: '下载器设置保存失败',
     nameRequired: '不能为空，且不能重名',
