@@ -118,6 +118,9 @@ const systemSettingsDefaults = {
     TRANSFER_FAILURE_NOTIFICATION_AGGREGATION: false,
     TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION: true,
     TRANSFER_COPY_TRY_REFLINK: true,
+    TRANSFER_AI_QUEUE_ENABLE: false,
+    TRANSFER_WEBHOOK_URL: null,
+    TRANSFER_WEBHOOK_SECRET: null,
     FS_PROXY_ENABLED: true,
     FS_PROXY_TIMEOUT: 30,
     FS_PROXY_STALL_TIMEOUT: 120,
@@ -209,6 +212,8 @@ const $toast = useToast()
 
 // 高级设置对话框
 const advancedDialog = ref(false)
+// Webhook 签名密钥默认以密码形式显示，仅在用户主动切换时明文展示。
+const showWebhookSecret = ref(false)
 
 interface ModuleSettingInfo {
   id: string
@@ -540,7 +545,11 @@ async function saveAdvancedSettings() {
   if (!normalizeDbBackupSettings()) return
   if (rustAccelRequired.value) SystemSettings.value.Advanced.RUST_ACCEL = true
   else if (!rustAccelAvailable.value) SystemSettings.value.Advanced.RUST_ACCEL = false
-  cleanEmptyFields(SystemSettings.value.Advanced, ['LOG_FILE_FORMAT'])
+  cleanEmptyFields(SystemSettings.value.Advanced, [
+    'LOG_FILE_FORMAT',
+    'TRANSFER_WEBHOOK_URL',
+    'TRANSFER_WEBHOOK_SECRET',
+  ])
   if (moduleSettingsLoaded.value) {
     SystemSettings.value.Advanced.MODULE_ENABLE = Object.fromEntries(
       moduleSettings.value.map(item => [item.id, item.enabled]),
@@ -1861,6 +1870,32 @@ useSilentSettingRefresh(
                     prepend-inner-icon="mdi-refresh-alert"
                   />
                 </VCol>
+                <VCol cols="12" md="6">
+                  <VTextField
+                    v-model="SystemSettings.Advanced.TRANSFER_WEBHOOK_URL"
+                    :label="t('setting.system.transferWebhookUrl')"
+                    :hint="t('setting.system.transferWebhookUrlHint')"
+                    persistent-hint
+                    clearable
+                    autocomplete="off"
+                    placeholder="https://"
+                    prepend-inner-icon="mdi-webhook"
+                  />
+                </VCol>
+                <VCol cols="12" md="6">
+                  <VTextField
+                    v-model="SystemSettings.Advanced.TRANSFER_WEBHOOK_SECRET"
+                    :label="t('setting.system.transferWebhookSecret')"
+                    :hint="t('setting.system.transferWebhookSecretHint')"
+                    persistent-hint
+                    clearable
+                    :type="showWebhookSecret ? 'text' : 'password'"
+                    autocomplete="new-password"
+                    prepend-inner-icon="mdi-key-variant"
+                    :append-inner-icon="showWebhookSecret ? 'mdi-eye-off' : 'mdi-eye'"
+                    @click:append-inner="showWebhookSecret = !showWebhookSecret"
+                  />
+                </VCol>
                 <VCol v-if="SystemSettings.Advanced.FS_PROXY_ENABLED" cols="12" md="6">
                   <VTextField
                     v-model.number="SystemSettings.Advanced.FS_PROXY_TIMEOUT"
@@ -1885,6 +1920,14 @@ useSilentSettingRefresh(
                 </VCol>
               </VRow>
               <VRow>
+                <VCol cols="12" md="6">
+                  <VSwitch
+                    v-model="SystemSettings.Advanced.TRANSFER_AI_QUEUE_ENABLE"
+                    :label="t('setting.system.transferAiQueueEnable')"
+                    :hint="t('setting.system.transferAiQueueEnableHint')"
+                    persistent-hint
+                  />
+                </VCol>
                 <VCol cols="12" md="6">
                   <VSwitch
                     v-model="SystemSettings.Advanced.TRANSFER_FAILURE_NOTIFICATION_AGGREGATION"
