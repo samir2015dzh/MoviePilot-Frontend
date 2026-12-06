@@ -53,7 +53,7 @@ async function editSubscription(subscriptionId: number) {
 | `subscription.manage` 及各动作                                            | 支持                                |
 | `media.*`、`resources.*`、`files.*`                                       | 支持                                |
 | `shell.button`                                                            | 仅 AppPage                          |
-| `shell.tabs`                                                              | 仅具备原生页签注册桥的 AppPage      |
+| `shell.tabs`                                                              | 仅具备页签注册桥的 AppPage          |
 
 `sdk.capabilities` 是只读列表，`sdk.supports(name)` 对未知能力返回 `false`。能力表示宿主已经实现接口，不代替当前用户权限或服务端授权。
 
@@ -137,7 +137,7 @@ if (selected?.success && selected.data) {
 }
 ```
 
-同类型首项由配置顺序决定；重排影响新调用，已开始的操作继续使用其固定 ID。以上是 Web 插件 SDK 的合同；原生 App 的音频和设备桥能力需要单独检测，不能据此假定原生桥实现了 `catalogs` 或 `files.select`。后端插件能力声明与事件兼容见 [存储多实例插件开发](https://github.com/jxxghp/MoviePilot-Plugins/blob/main/docs/storage-instances.md)。
+同类型首项由配置顺序决定；重排影响新调用，已开始的操作继续使用其固定 ID。后端插件能力声明与事件兼容见 [存储多实例插件开发](https://github.com/jxxghp/MoviePilot-Plugins/blob/main/docs/storage-instances.md)。
 
 `environment.getSnapshot()` 提供只读的语言（固定为 `zh-CN`）、主题、移动端、浏览器网络状态、当前用户摘要、分类权限和功能权限快照。`subscribe(listener)` 立即回调一次并返回取消函数；`hasPermission(permission, feature?)` 按主程序现有权限规则检查。权限查询仅用于界面，不代替服务端授权。
 

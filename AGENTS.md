@@ -4,13 +4,13 @@ MoviePilot v3 前端仓库（Vue 3 + Vuetify 3 + TypeScript + Vite），默认�
 
 ## 文档导航
 
-| 主题                                    | 文档                                                                                                                                                                                                               |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 代码质量工具链、ESLint 基线与按需格式化 | [docs/code-quality.md](docs/code-quality.md)                                                                                                                                                                       |
-| 单元测试架构、共享测试设施与 CI 门禁    | [docs/testing.md](docs/testing.md)                                                                                                                                                                                 |
-| 插件模块联邦开发与排障                  | [docs/module-federation-guide.md](docs/module-federation-guide.md)、[docs/federation-troubleshooting.md](docs/federation-troubleshooting.md)                                                                       |
-| 插件前端 SDK v1 宿主能力与公开类型      | [docs/plugin-frontend-sdk.md](docs/plugin-frontend-sdk.md)                                                                                                                                                         |
-| 原生菜单、小组件、通行密钥与会话隔离    | [docs/native-menus.md](docs/native-menus.md)、[docs/native-widgets.md](docs/native-widgets.md)、[docs/native-passkey.md](docs/native-passkey.md)、[docs/session-data-isolation.md](docs/session-data-isolation.md) |
+| 主题                                    | 文档                                                                                                                                         |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 代码质量工具链、ESLint 基线与按需格式化 | [docs/code-quality.md](docs/code-quality.md)                                                                                                 |
+| 单元测试架构、共享测试设施与 CI 门禁    | [docs/testing.md](docs/testing.md)                                                                                                           |
+| 插件模块联邦开发与排障                  | [docs/module-federation-guide.md](docs/module-federation-guide.md)、[docs/federation-troubleshooting.md](docs/federation-troubleshooting.md) |
+| 插件前端 SDK v1 宿主能力与公开类型      | [docs/plugin-frontend-sdk.md](docs/plugin-frontend-sdk.md)                                                                                   |
+| 会话数据隔离                            | [docs/session-data-isolation.md](docs/session-data-isolation.md)                                                                             |
 
 ## 开发与编码约定
 
