@@ -1134,6 +1134,36 @@ describe('AccountSettingSystem', () => {
     )
   })
 
+  it('loads and saves the AI queue switch and webhook destination with a masked secret', async () => {
+    Object.assign(systemEnv, {
+      TRANSFER_AI_QUEUE_ENABLE: false,
+      TRANSFER_WEBHOOK_URL: 'https://hook.example.invalid/old',
+      TRANSFER_WEBHOOK_SECRET: 'old-secret',
+    })
+    await renderSettings()
+    const dialog = await openAdvancedTab('实验室')
+    const secretInput = dialog.getByLabelText('Webhook 签名密钥') as HTMLInputElement
+    expect(secretInput.type).toBe('password')
+    expect(secretInput.value).toBe('old-secret')
+    expect((dialog.getByLabelText('整理事件 Webhook 地址') as HTMLInputElement).value).toBe(
+      'https://hook.example.invalid/old',
+    )
+
+    await fireEvent.click(dialog.getByLabelText('整理失败进入 AI 队列'))
+    await fireEvent.update(dialog.getByLabelText('整理事件 Webhook 地址'), 'https://hook.example.invalid/new')
+    await fireEvent.update(secretInput, '   ')
+    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(findPost('system/env')?.[1]).toEqual(
+      expect.objectContaining({
+        TRANSFER_AI_QUEUE_ENABLE: true,
+        TRANSFER_WEBHOOK_URL: 'https://hook.example.invalid/new',
+        TRANSFER_WEBHOOK_SECRET: null,
+      }),
+    )
+  })
+
   it.each([true, false])('loads and saves copy try reflink switch (%s)', async copyTryReflink => {
     systemEnv.TRANSFER_COPY_TRY_REFLINK = copyTryReflink
     await renderSettings()

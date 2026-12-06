@@ -2459,6 +2459,15 @@ export default {
       transferMaxFailedRetries: '整理失败重试次数',
       transferMaxFailedRetriesHint:
         '自动整理失败后允许重试的最大次数，避免一次网络或识别抖动让文件永久漏整理；次数用尽后需手动整理或删除整理记录。取值 1-10，整理成功或删除记录时计数清零，保存后即时生效',
+      transferAiQueueEnable: '整理失败进入 AI 队列',
+      transferAiQueueEnableHint:
+        '开启后，识别或规划阶段的整理失败自动进入 AI 队列，其它失败可在失败通知中点击「加入 AI 队列」；由外部 Agent 通过 MCP 认领、核实身份后重新规划、跳过或转人工复核',
+      transferWebhookUrl: '整理事件 Webhook 地址',
+      transferWebhookUrlHint:
+        '整理失败与 AI 队列事件以 JSON POST 推送到该地址，失败按指数退避重试；留空不推送。地址只保存在服务端配置中',
+      transferWebhookSecret: 'Webhook 签名密钥',
+      transferWebhookSecretHint:
+        '用于 X-MoviePilot-Signature 的 HMAC-SHA256 签名（对「时间戳.请求体」签名），接收方据此校验来源；留空则不签名',
       transferSuccessNotificationAggregation: '按批次聚合整理成功通知',
       transferSuccessNotificationAggregationHint:
         '整批任务完成后合并发送电影和电视剧的成功通知；关闭时保留原有通知方式。',
