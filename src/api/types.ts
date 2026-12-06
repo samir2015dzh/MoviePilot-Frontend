@@ -1552,11 +1552,6 @@ export interface User {
   nickname?: string
 }
 
-// 头像上传响应数据
-export interface AvatarUploadData {
-  filename: string
-}
-
 // 通行密钥
 export interface PassKey {
   id: number
@@ -1717,15 +1712,6 @@ export interface ScheduleInfo {
   progress_enable?: boolean
   // 进度详情
   progress_detail?: ScheduleProgress
-}
-
-// 消息通知
-export interface NotificationSwitch {
-  // 消息类型
-  mtype: string
-  // 开关
-  wechat: boolean
-  telegram: boolean
 }
 
 /** 文件浏览各操作共享的 HTTP 端点描述。 */

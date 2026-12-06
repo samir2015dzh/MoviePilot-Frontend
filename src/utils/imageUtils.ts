@@ -218,14 +218,6 @@ export function getDisplayImageUrl(url: string, useCache = false): string {
 }
 
 /**
- * 获取所有可用的图标名称
- * @returns 图标名称数组
- */
-export function getAvailableLogos(): string[] {
-  return Object.keys(logoMap)
-}
-
-/**
  * 检查图标是否存在
  * @param logoName 图标名称
  * @returns 是否存在
