@@ -1931,7 +1931,7 @@ a.crew-name {
 .media-episode-rating {
   border: 1px solid rgba(var(--v-theme-primary), 0.32);
   background-color: rgba(var(--v-theme-primary), 0.1);
-  color: rgb(var(--v-theme-primary));
+  color: var(--mp-primary-fg);
 }
 
 .media-status {
