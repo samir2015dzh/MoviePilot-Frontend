@@ -137,7 +137,7 @@ function createManualReview(path = '/downloads/needs-review.mkv'): TransferManua
       kind: 'materialize_target',
       intent: {
         target_path: '/media/needs-review.mkv',
-        target_storage: 'smb',
+        target_storage: 'nas',
         transfer_type: 'copy',
       },
       evidence: {
@@ -145,7 +145,7 @@ function createManualReview(path = '/downloads/needs-review.mkv'): TransferManua
         target_exists: true,
         item: { name: 'needs-review.mkv' },
       },
-      error: '上传 smb 失败',
+      error: '上传 nas 失败',
     },
     review_revision: 1,
   }
@@ -252,7 +252,7 @@ describe('TransferQueueDialog', () => {
     await user.click(screen.getByRole('button', { name: '展开待人工复核' }))
     expect(screen.getByText('needs-review.mkv')).toBeInTheDocument()
     expect(screen.getByText('/downloads/needs-review.mkv')).toBeInTheDocument()
-    expect(screen.getByText('上传 smb 失败')).toBeInTheDocument()
+    expect(screen.getByText('上传 nas 失败')).toBeInTheDocument()
     expect(mocks.apiManualReviewGet).toHaveBeenCalledWith('transfer/tasks/manual-reviews', {
       params: {
         state: 'manual_review',

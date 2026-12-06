@@ -48,25 +48,25 @@ describe('FileBrowserView initialization', () => {
     mocks.apiGet.mockReset()
   })
 
-  it.each(['smb', 'storage-second'])(
+  it.each(['nas', 'storage-second'])(
     'resolves persisted reference %s without combining same-path sibling accounts',
     async cached => {
       localStorage.setItem('fileBrowserView.activeStorage', cached)
       mockSettings(
         [
-          { id: 'storage-first', type: 'smb', name: '工作' },
-          { id: 'storage-second', type: 'smb', name: '家庭' },
+          { id: 'storage-first', type: 'nas', name: '工作' },
+          { id: 'storage-second', type: 'nas', name: '家庭' },
         ],
         [
-          { storage: 'smb', download_path: '/same/first/' },
+          { storage: 'nas', download_path: '/same/first/' },
           { storage: 'storage-second', download_path: '/same/second/' },
         ],
       )
       const browser = (await mountView()).getComponent(FileBrowserStub)
-      const reference = cached === 'smb' ? 'storage-first' : cached
+      const reference = cached === 'nas' ? 'storage-first' : cached
       expect(browser.props('item')).toMatchObject({
         storage: reference,
-        path: cached === 'smb' ? '/same/first/' : '/same/second/',
+        path: cached === 'nas' ? '/same/first/' : '/same/second/',
       })
       expect(browser.props('itemstack').every((item: { storage: string }) => item.storage === reference)).toBe(true)
       browser.vm.$emit('pathchanged', {
@@ -120,15 +120,15 @@ describe('FileBrowserView initialization', () => {
   })
 
   it('uses the cached available storage and the common configured path', async () => {
-    localStorage.setItem('fileBrowserView.activeStorage', 'rclone')
+    localStorage.setItem('fileBrowserView.activeStorage', 'remote')
     mockSettings(
       [
         { name: '本地', type: 'local' },
-        { name: '网盘', type: 'rclone' },
+        { name: '远程存储', type: 'remote' },
       ],
       [
-        { download_path: '/media/movies', storage: 'rclone' },
-        { download_path: '/media/tv', storage: 'rclone' },
+        { download_path: '/media/movies', storage: 'remote' },
+        { download_path: '/media/tv', storage: 'remote' },
         { download_path: '/downloads', storage: 'local' },
       ],
     )
@@ -138,7 +138,7 @@ describe('FileBrowserView initialization', () => {
     expect(browser.props('item')).toMatchObject({
       name: 'media',
       path: '/media/',
-      storage: 'rclone',
+      storage: 'remote',
     })
     expect(browser.props('itemstack')).toHaveLength(2)
   })
@@ -147,14 +147,14 @@ describe('FileBrowserView initialization', () => {
     mockSettings(
       [
         { name: '本地', type: 'local' },
-        { name: '115', type: 'u115' },
+        { name: '云存储', type: 'cloud' },
       ],
       [
         { download_path: '/ignored', storage: 'missing' },
         { download_path: '/one', storage: 'local' },
-        { download_path: '/shows/a', storage: 'u115' },
-        { download_path: '/shows/b', storage: 'u115' },
-        { storage: 'u115' },
+        { download_path: '/shows/a', storage: 'cloud' },
+        { download_path: '/shows/b', storage: 'cloud' },
+        { storage: 'cloud' },
       ],
     )
 
@@ -163,7 +163,7 @@ describe('FileBrowserView initialization', () => {
     expect(browser.props('item')).toMatchObject({
       name: 'shows',
       path: '/shows/',
-      storage: 'u115',
+      storage: 'cloud',
     })
   })
 
@@ -171,7 +171,7 @@ describe('FileBrowserView initialization', () => {
     mockSettings(
       [
         { name: '本地', type: 'local' },
-        { name: '网盘', type: 'rclone' },
+        { name: '远程存储', type: 'remote' },
       ],
       [{ download_path: '/downloads/tv', storage: 'local' }],
     )
@@ -181,19 +181,19 @@ describe('FileBrowserView initialization', () => {
       fileid: 'remote-root',
       name: '/',
       path: '/',
-      storage: 'rclone',
+      storage: 'remote',
       type: 'dir',
     })
     await flushPromises()
 
-    expect(localStorage.getItem('fileBrowserView.activeStorage')).toBe('rclone')
-    expect(browser.props('item')).toMatchObject({ path: '/', storage: 'rclone' })
+    expect(localStorage.getItem('fileBrowserView.activeStorage')).toBe('remote')
+    expect(browser.props('item')).toMatchObject({ path: '/', storage: 'remote' })
     expect(browser.props('itemstack')).toEqual([
       {
         fileid: 'remote-root',
         name: '/',
         path: '/',
-        storage: 'rclone',
+        storage: 'remote',
         type: 'dir',
       },
     ])
@@ -244,12 +244,12 @@ describe('FileBrowserView initialization', () => {
     browser.vm.$emit('pathchanged', {
       name: 'final',
       path: '/shows/season/final/',
-      storage: 'rclone',
+      storage: 'remote',
       type: 'dir',
       fileid: 'remote-final',
     })
     await flushPromises()
-    expect(browser.props('itemstack').every((item: { storage: string }) => item.storage === 'rclone')).toBe(true)
+    expect(browser.props('itemstack').every((item: { storage: string }) => item.storage === 'remote')).toBe(true)
     expect(browser.props('itemstack')[1].fileid).toBeUndefined()
   })
 

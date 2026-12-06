@@ -51,7 +51,7 @@ const FileToolbarStub = defineComponent({
     expose({ openNewFolderDialog: mocks.openNewFolderDialog })
     return () =>
       h('div', [
-        h('button', { class: 'emit-storage', onClick: () => emit('storagechanged', 'rclone') }),
+        h('button', { class: 'emit-storage', onClick: () => emit('storagechanged', 'remote') }),
         h('button', {
           class: 'emit-path',
           onClick: () =>
@@ -140,8 +140,8 @@ describe('FileBrowser drag lifecycle', () => {
     const wrapper = mountBrowser()
     await wrapper.setProps({
       storages: [
-        { id: 'storage-first', type: 'smb', name: '工作' },
-        { id: 'storage-second', type: 'smb', name: '家庭' },
+        { id: 'storage-first', type: 'nas', name: '工作' },
+        { id: 'storage-second', type: 'nas', name: '家庭' },
       ],
     })
     expect(wrapper.getComponent(FileToolbarStub).props('storages')).toEqual([
@@ -313,7 +313,7 @@ describe('FileBrowser state and child contracts', () => {
     await wrapper.get('.emit-path').trigger('click')
 
     expect(wrapper.emitted('pathchanged')).toEqual([
-      [{ fileid: 'root', path: '/', storage: 'rclone' }],
+      [{ fileid: 'root', path: '/', storage: 'remote' }],
       [{ name: 'movies', path: '/movies/', storage: 'local', type: 'dir' }],
     ])
   })

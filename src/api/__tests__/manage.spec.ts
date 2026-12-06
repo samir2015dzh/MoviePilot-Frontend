@@ -31,12 +31,12 @@ describe('manage API adapters', () => {
     )
   })
 
-  it('为网盘存储动作补充空参数对象', async () => {
-    await manageStorage('alist', 'disconnect')
+  it('为存储管理动作补充空参数对象', async () => {
+    await manageStorage('local', 'usage')
 
     expect(mocks.apiPost).toHaveBeenCalledWith(
       'storage/manage',
-      { target: 'alist', action: 'disconnect', params: {} },
+      { target: 'local', action: 'usage', params: {} },
       undefined,
     )
   })

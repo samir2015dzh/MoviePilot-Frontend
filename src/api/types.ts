@@ -236,7 +236,7 @@ export interface TransferHistory {
   src?: string
   // 目的目录
   dest?: string
-  // 转移模式link/copy/move/softlink/reflink/rclone_copy/rclone_move
+  // 转移模式link/copy/move/softlink/reflink
   mode?: string
   // 类型：电影、电视剧
   type?: string
@@ -1928,7 +1928,7 @@ export interface StorageConf {
   id?: string
   // 名称
   name: string
-  // 类型 local/alipan/u115/rclone
+  // 类型：local，或插件注册的自定义类型
   type: string
   // 配置
   config?: Record<string, unknown>
@@ -1940,7 +1940,7 @@ export interface StorageOption {
   id?: string
   // 名称
   name: string
-  // 类型 local/alipan/u115/rclone
+  // 类型：local，或插件注册的自定义类型
   type: string
 }
 

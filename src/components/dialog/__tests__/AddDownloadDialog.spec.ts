@@ -280,10 +280,10 @@ describe('AddDownloadDialog directories', () => {
         createDirectory({
           download_path: '/downloads/remote',
           name: '远程目录',
-          save_path: 'rclone:/downloads/remote',
-          storage: 'rclone',
+          save_path: 'remote:/downloads/remote',
+          storage: 'remote',
         }),
-        createDirectory({ download_path: '/downloads/remote', name: '重复目录', storage: 'rclone' }),
+        createDirectory({ download_path: '/downloads/remote', name: '重复目录', storage: 'remote' }),
         createDirectory({ download_path: undefined, name: '无下载路径', save_path: undefined }),
         createDirectory({ download_path: '/downloads/plain', name: '', save_path: '/downloads/plain' }),
       ],
@@ -291,7 +291,7 @@ describe('AddDownloadDialog directories', () => {
     })
 
     expect(await screen.findByRole('option', { name: '下载目录 (/downloads/local)' })).toBeInTheDocument()
-    expect(screen.getAllByRole('option', { name: '远程目录 / 重复目录 (rclone:/downloads/remote)' })).toHaveLength(1)
+    expect(screen.getAllByRole('option', { name: '远程目录 / 重复目录 (remote:/downloads/remote)' })).toHaveLength(1)
     expect(screen.getByRole('option', { name: '/downloads/plain' })).toBeInTheDocument()
     expect(await screen.findByRole('option', { name: '下载器 A' })).toBeInTheDocument()
     expect(screen.getByLabelText('保存目录（自动）')).toHaveValue('')
@@ -345,16 +345,16 @@ describe('AddDownloadDialog submissions', () => {
     const torrent = createTorrent({ media_id: undefined, media_source: undefined })
     const user = userEvent.setup()
     const { events } = await renderDialog({
-      directories: [createDirectory({ download_path: '/downloads/remote', storage: 'rclone' })],
+      directories: [createDirectory({ download_path: '/downloads/remote', storage: 'remote' })],
       downloaders: [{ name: '下载器 A', type: 'qbittorrent' }],
       recognizeSource: 'douban',
       torrent,
     })
 
     await screen.findByRole('option', { name: '下载器 A' })
-    await screen.findByRole('option', { name: '下载目录 (rclone:/downloads/remote)' })
+    await screen.findByRole('option', { name: '下载目录 (remote:/downloads/remote)' })
     await user.selectOptions(screen.getByLabelText('下载器（默认）'), '下载器 A')
-    await user.selectOptions(screen.getByLabelText('保存目录（自动）'), 'rclone:/downloads/remote')
+    await user.selectOptions(screen.getByLabelText('保存目录（自动）'), 'remote:/downloads/remote')
     await user.click(screen.getByRole('button', { name: '显示高级选项' }))
     await user.click(screen.getByRole('button', { name: '查询媒体编号' }))
     await user.click(screen.getByRole('button', { name: '选择媒体编号' }))
@@ -366,7 +366,7 @@ describe('AddDownloadDialog submissions', () => {
       downloader: '下载器 A',
       media_id: '1295644',
       media_source: 'douban',
-      save_path: 'rclone:/downloads/remote',
+      save_path: 'remote:/downloads/remote',
       torrent_in: torrent,
     })
     expect(submitButton).toBeDisabled()

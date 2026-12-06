@@ -445,8 +445,6 @@ const TransferDict: { [key: string]: string } = {
   link: t('transferHistory.transferMode.link'),
   softlink: t('transferHistory.transferMode.softlink'),
   reflink: t('transferHistory.transferMode.reflink'),
-  rclone_copy: t('transferHistory.transferMode.rclone_copy'),
-  rclone_move: t('transferHistory.transferMode.rclone_move'),
 }
 
 // 分页提示
@@ -1307,7 +1305,6 @@ function getHistoryStorageName(storage?: string) {
     local: '本地',
     downloads: '下载',
     library: '媒体库',
-    smb: 'SMB',
   }
 
   return storageDict.value.get(storage) || fallbackNames[storage] || storage

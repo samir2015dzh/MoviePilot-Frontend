@@ -94,20 +94,20 @@ beforeEach(() => {
 describe('插件 SDK 数据、环境及流', () => {
   it('默认目录按类型取首实例，显式多实例查询返回完整身份与提供方且不泄露配置', async () => {
     const { services, unmount } = await harness()
-    const first = { id: 'storage-first', type: 'smb', name: '工作', config: { private: true } }
-    const second = { id: 'storage-second', type: 'smb', name: '家庭', config: { private: true } }
+    const first = { id: 'storage-first', type: 'nas', name: '工作', config: { private: true } }
+    const second = { id: 'storage-second', type: 'nas', name: '家庭', config: { private: true } }
     mocks.storage.mockResolvedValue([first, second, { type: 'local', name: '本地' }])
     expect(await services.catalogs.storages()).toEqual([
-      { id: 'smb', name: '工作' },
+      { id: 'nas', name: '工作' },
       { id: 'local', name: '本地' },
     ])
     expect(await services.catalogs.storages({ instances: true })).toEqual([
-      { id: 'storage-first', type: 'smb', name: '工作' },
-      { id: 'storage-second', type: 'smb', name: '家庭' },
+      { id: 'storage-first', type: 'nas', name: '工作' },
+      { id: 'storage-second', type: 'nas', name: '家庭' },
       { id: 'local', type: 'local', name: '本地' },
     ])
     mocks.storage.mockResolvedValue([second, first])
-    expect(await services.catalogs.storages()).toEqual([{ id: 'smb', name: '家庭' }])
+    expect(await services.catalogs.storages()).toEqual([{ id: 'nas', name: '家庭' }])
     mocks.directories.mockResolvedValue([
       { name: '整理', storage: 'storage-first', library_storage: 'storage-second', library_path: '/same/' },
     ])
@@ -256,7 +256,7 @@ describe('插件 SDK 原生业务入口', () => {
   it('资源和文件入口复用原生弹窗并保留云盘身份', async () => {
     const { services, unmount } = await harness()
     const item = {
-      storage: 'u115',
+      storage: 'cloud',
       path: '/movie.mkv',
       name: 'movie.mkv',
       type: 'file',
