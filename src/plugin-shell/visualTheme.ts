@@ -30,7 +30,8 @@ const DEFAULT_DARK_TOKENS: NativeVisualTokens = {
     info: '#75C7FF',
     brand: '#D6BDFF',
   },
-  fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif",
+  fontFamily:
+    "-apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'Source Han Sans SC', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol'",
 }
 
 export function getDefaultVisualTokens(): NativeVisualTokens {

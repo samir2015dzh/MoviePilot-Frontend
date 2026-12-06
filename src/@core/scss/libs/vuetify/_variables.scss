@@ -1,21 +1,13 @@
 $shadow-key-umbra-opacity-custom: var(--v-shadow-key-umbra-opacity);
 $shadow-key-penumbra-opacity-custom: var(--v-shadow-key-penumbra-opacity);
 $shadow-key-ambient-opacity-custom: var(--v-shadow-key-ambient-opacity);
-/* stylelint-disable-next-line max-line-length */
+// 界面只使用系统字体，不加载网页字体：先系统 UI 字体，再按平台列出简体中文字体，
+// 最后是通用 sans-serif 与彩色表情字体。index.html、public/offline.html、native-passkey.html、
+// tailwind.config.js 与插件外壳（plugin-shell.scss、visualTheme.ts）使用同一字体栈，修改时需同步。
 $font-family-custom:
-  'Inter',
-  'Noto Sans SC',
-  sans-serif,
-  -apple-system,
-  blinkmacsystemfont,
-  'Segoe UI',
-  roboto,
-  'Helvetica Neue',
-  arial,
-  sans-serif,
-  'Apple Color Emoji',
-  'Segoe UI Emoji',
-  'Segoe UI Symbol';
+  -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC',
+  'Noto Sans CJK SC', 'Source Han Sans SC', Roboto, 'Helvetica Neue', Arial, sans-serif, 'Apple Color Emoji',
+  'Segoe UI Emoji', 'Segoe UI Symbol';
 
 // 👉 Card transition properties
 $card-transition-property-custom: box-shadow, opacity;
