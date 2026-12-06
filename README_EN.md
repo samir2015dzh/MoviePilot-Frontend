@@ -9,7 +9,7 @@ Frontend project for [MoviePilot](https://github.com/jxxghp/MoviePilot). The min
 
 - Modern interface built with Vue 3 and Vuetify 3
 - Fast development experience with Vite build tool
-- Multi-language support (Chinese/English)
+- Interface language: Simplified Chinese only
 - Complete plugin system with dynamic remote component loading
 
 ## Development
