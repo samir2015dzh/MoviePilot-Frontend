@@ -2,7 +2,6 @@
 import type { MediaServerLibrary } from '@/api/types'
 import emby from '@images/misc/emby.png'
 import { getProxyImageUrl } from '@/utils/imageUtils'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import { useGlobalSettingsStore } from '@/stores'
 
 const props = defineProps({
@@ -86,15 +85,6 @@ function imageErrorHandler() {
  */
 function getDefaultImage() {
   return emby
-}
-
-/**
- * 跳转到媒体服务器媒体库页面。
- */
-async function goPlay() {
-  if (props.media) {
-    await openMediaServerItem(props.media)
-  }
 }
 
 /**
@@ -239,7 +229,6 @@ onBeforeUnmount(() => {
           :class="{
             'app-hover-lift-card--hovering': hover.isHovering,
           }"
-          @click="goPlay"
         >
           <template #image>
             <canvas ref="canvasRef" width="640" height="360" class="w-full h-full hidden" />

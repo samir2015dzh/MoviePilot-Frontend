@@ -1,12 +1,10 @@
 import type { MediaServerLibrary } from '@/api/types'
 import LibraryCard from '@/components/cards/LibraryCard.vue'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import emby from '@images/misc/emby.png'
 import { flushPromises, mount } from '@vue/test-utils'
 import { defineComponent, h, KeepAlive, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/utils/appDeepLink', () => ({ openMediaServerItem: vi.fn() }))
 vi.mock('@/stores', () => ({
   useGlobalSettingsStore: () => ({ globalSettings: { GLOBAL_IMAGE_CACHE: true } }),
 }))
@@ -144,8 +142,7 @@ describe('LibraryCard composite image lifecycle', () => {
     expect(wrapper!.find('img').attributes('src')).toBe('blob:library-cover')
     await wrapper!.find('img').trigger('load')
     expect(revokeObjectURL).not.toHaveBeenCalled()
-    await wrapper!.find('.v-card').trigger('click')
-    expect(openMediaServerItem).toHaveBeenCalledWith(media)
+    expect(wrapper!.find('.v-card').classes()).not.toContain('v-card--link')
     wrapper!.unmount()
     wrapper = undefined
     expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith('blob:library-cover')

@@ -133,13 +133,6 @@ function resolveLibraryStorageLabel(file: SubscribeLibraryFileInfo) {
 }
 
 /**
- * 判断路径是否为可打开的详情链接。
- */
-function isDetailUrl(path?: string) {
-  return !!path && /^https?:\/\//i.test(path)
-}
-
-/**
  * 入库条目路径展示文案。
  */
 function resolveLibraryPathText(file: SubscribeLibraryFileInfo) {
@@ -224,20 +217,11 @@ function calcPercent(value: number, total: number) {
 
 /**
  * 从种子标题或文件路径中提取分辨率标签。
- * 媒体服务器详情 URL 不参与解析。
  */
 function resolveResolutionLabel(file?: SubscribeDownloadFileInfo | SubscribeLibraryFileInfo) {
   if (!file) return undefined
 
   const path = file.file_path || ''
-  if (isDetailUrl(path)) {
-    if ('torrent_title' in file) {
-      const matched = ((file as SubscribeDownloadFileInfo).torrent_title || '').match(/(?:2160|1080|720|480)p|4k|8k/i)
-      return matched?.[0]?.toUpperCase()
-    }
-    return undefined
-  }
-
   const text = 'torrent_title' in file ? `${(file as SubscribeDownloadFileInfo).torrent_title || ''} ${path}` : path
   const matched = text.match(/(?:2160|1080|720|480)p|4k|8k/i)
   return matched?.[0]?.toUpperCase()
@@ -646,26 +630,10 @@ onBeforeMount(() => {
                           <div class="subscribe-files-path-block">
                             <div class="subscribe-files-path-block__main">
                               <span class="subscribe-files-path-block__label">
-                                <VIcon
-                                  :icon="
-                                    activeTab === 'library' && isDetailUrl(file.file_path)
-                                      ? 'mdi-open-in-new'
-                                      : 'mdi-folder-outline'
-                                  "
-                                  size="14"
-                                />
+                                <VIcon icon="mdi-folder-outline" size="14" />
                                 {{ t('dialog.subscribeFiles.filePath') }}
                               </span>
-                              <a
-                                v-if="activeTab === 'library' && isDetailUrl(file.file_path)"
-                                class="subscribe-files-path-link"
-                                :href="file.file_path"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {{ file.file_path }}
-                              </a>
-                              <code v-else>
+                              <code>
                                 {{
                                   activeTab === 'library'
                                     ? resolveLibraryPathText(file as SubscribeLibraryFileInfo)
@@ -769,16 +737,7 @@ onBeforeMount(() => {
                       </div>
                       <div class="subscribe-files-path-block subscribe-files-path-block--mobile">
                         <div class="subscribe-files-path-block__main">
-                          <a
-                            v-if="activeTab === 'library' && isDetailUrl(file.file_path)"
-                            class="subscribe-files-path-link"
-                            :href="file.file_path"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {{ file.file_path }}
-                          </a>
-                          <code v-else>
+                          <code>
                             {{
                               activeTab === 'library'
                                 ? resolveLibraryPathText(file as SubscribeLibraryFileInfo)
@@ -1360,8 +1319,7 @@ onBeforeMount(() => {
   gap: 0.25rem;
 }
 
-.subscribe-files-path-block code,
-.subscribe-files-path-link {
+.subscribe-files-path-block code {
   display: block;
   min-inline-size: 0;
   color: var(--mp-fg);
@@ -1371,16 +1329,6 @@ onBeforeMount(() => {
   overflow-wrap: anywhere;
   white-space: normal;
   word-break: break-all;
-}
-
-.subscribe-files-path-link {
-  color: var(--mp-primary-fg);
-  text-decoration: underline;
-  text-underline-offset: 0.15em;
-}
-
-.subscribe-files-path-link:hover {
-  opacity: 0.85;
 }
 
 .subscribe-files-copy-btn {

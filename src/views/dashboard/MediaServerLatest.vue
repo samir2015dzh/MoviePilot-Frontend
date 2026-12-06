@@ -176,7 +176,7 @@ onActivated(() => {
         <ProgressiveCardGrid
           class="dashboard-media-grid"
           :items="data.slice(0, latestItemCount)"
-          :get-item-key="item => item.id || item.link || item.title"
+          :get-item-key="item => item.id || item.title"
           :min-item-width="LATEST_CARD_MIN_WIDTH"
           :item-aspect-ratio="1.5"
           tabindex="0"

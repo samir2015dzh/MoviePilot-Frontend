@@ -1,6 +1,5 @@
 <script lang="ts" setup>
 import type { MediaServerPlayItem } from '@/api/types'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import { useGlobalSettingsStore } from '@/stores'
 import { getProxyImageUrl } from '@/utils/imageUtils'
 
@@ -91,15 +90,6 @@ function imageErrorHandler() {
   imageLoaded.value = false
   imageLoadError.value = true
 }
-
-/**
- * 跳转到媒体服务器播放页面。
- */
-async function goPlay() {
-  if (props.media) {
-    await openMediaServerItem(props.media)
-  }
-}
 </script>
 
 <template>
@@ -116,11 +106,6 @@ async function goPlay() {
             'playing-card--loaded': imageLoaded,
             'playing-card--has-image': hasRealImage,
           }"
-          role="button"
-          tabindex="0"
-          @click="goPlay"
-          @keyup.enter="goPlay"
-          @keyup.space="goPlay"
         >
           <!-- 无剧照或加载前渲染独立语义降级底面，避免嵌套 VCard 透明规则抹掉卡面对比度。 -->
           <div v-if="!hasRealImage" class="playing-card__fallback" aria-hidden="true">
@@ -150,10 +135,6 @@ async function goPlay() {
 
           <div class="playing-card__percent num">
             {{ progressLabel }}
-          </div>
-
-          <div class="playing-card__play" aria-hidden="true">
-            <VIcon icon="mdi-play" size="26" />
           </div>
 
           <div class="playing-card__content">
@@ -206,7 +187,6 @@ async function goPlay() {
   border: 1px solid var(--mp-border);
   background: var(--mp-card);
   color: var(--mp-fg);
-  cursor: pointer;
   isolation: isolate;
 }
 
@@ -279,7 +259,6 @@ async function goPlay() {
 }
 
 .playing-card__percent,
-.playing-card__play,
 .playing-card__content,
 .playing-card__progress {
   position: absolute;
@@ -309,41 +288,9 @@ async function goPlay() {
   color: var(--mp-on-media);
 }
 
-.playing-card__play {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--mp-primary-border);
-  border-radius: 50%;
-  background: var(--mp-primary-soft);
-  block-size: 40px;
-  color: var(--mp-primary-fg);
-  inline-size: 40px;
-  inset-block-end: 46px;
-  inset-inline-end: 18px;
-  transition:
-    background-color 0.2s ease,
-    transform 0.2s ease;
-}
-
-.playing-card--hovering .playing-card__play {
-  transform: scale(1.06);
-}
-
-.playing-card--has-image .playing-card__play {
-  border-color: transparent;
-  background: rgba(248, 250, 252, 0.92);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.24);
-  color: rgb(11, 15, 20);
-}
-
-.playing-card--has-image.playing-card--hovering .playing-card__play {
-  background: var(--mp-on-media);
-}
-
 .playing-card__content {
   inset-block-end: 18px;
-  inset-inline: 16px 66px;
+  inset-inline: 16px;
   min-inline-size: 0;
 }
 
@@ -434,30 +381,18 @@ async function goPlay() {
 }
 
 @media (max-width: 600px) {
-  .playing-card__content {
-    inset-inline-end: 58px;
-  }
-
   .playing-card__title {
     font-size: 1rem;
-  }
-
-  .playing-card__play {
-    block-size: 36px;
-    inline-size: 36px;
-    inset-inline-end: 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .playing-card__image :deep(.v-img__img),
-  .playing-card__play,
   .playing-card__progress-bar {
     transition: none;
   }
 
-  .playing-card--hovering .playing-card__image :deep(.v-img__img),
-  .playing-card--hovering .playing-card__play {
+  .playing-card--hovering .playing-card__image :deep(.v-img__img) {
     transform: none;
   }
 }

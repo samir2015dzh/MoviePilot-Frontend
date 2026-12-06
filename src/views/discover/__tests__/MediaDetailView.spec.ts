@@ -18,7 +18,6 @@ import {
   mediaExistsHandler,
   mediaGroupSeasonsHandler,
   mediaNotExistsHandler,
-  mediaPlayHandler,
   mediaRemoteExistsHandler,
   tmdbSeasonEpisodesHandler,
 } from '@tests/support/msw/handlers/media'
@@ -47,7 +46,6 @@ beforeEach(() => {
 
 const mocks = vi.hoisted(() => ({
   openDoubanApp: vi.fn(),
-  openMediaServerItem: vi.fn(),
   openSharedDialog: vi.fn(),
   routerPush: vi.fn(),
   toastError: vi.fn(),
@@ -70,7 +68,6 @@ vi.mock('@/composables/useSharedDialog', () => ({
 
 vi.mock('@/utils/appDeepLink', () => ({
   openDoubanApp: (...args: unknown[]) => mocks.openDoubanApp(...args),
-  openMediaServerItem: (...args: unknown[]) => mocks.openMediaServerItem(...args),
 }))
 
 const API_BASE_URL = 'http://localhost/api/v1/'
@@ -513,7 +510,7 @@ describe('MediaDetailView detail and actions', () => {
     expect(container.querySelector('.media-actions')).toBeNull()
   })
 
-  it('places subscription first above three auxiliary actions', async () => {
+  it('places subscription first above two auxiliary actions for library items', async () => {
     const { container } = await renderDetail({
       existsResponse: { data: { item: { id: 'library-actions' } }, success: true },
     })
@@ -523,12 +520,11 @@ describe('MediaDetailView detail and actions', () => {
     expect(actions?.firstElementChild).toHaveClass('media-action-button--primary')
     expect(actions?.querySelector('.media-action-button--primary')).not.toHaveClass('v-btn--size-large')
     expect(screen.getByRole('button', { name: /^订阅$/ })).toBeVisible()
-    expect(secondary?.children).toHaveLength(3)
-    expect(secondary).toHaveClass('media-action-secondary--3')
+    expect(secondary?.children).toHaveLength(2)
     expect(secondary?.querySelector('.media-action-button')).not.toHaveClass('v-btn--size-large')
     expect(secondary?.textContent).toContain('搜索资源')
     expect(secondary?.textContent).toContain('搜索字幕')
-    expect(secondary?.textContent).toContain('在线播放')
+    expect(secondary?.textContent).not.toContain('播放')
   })
 
   it('keeps two available auxiliary actions in a compact group without a subscribe permission', async () => {
@@ -540,23 +536,19 @@ describe('MediaDetailView detail and actions', () => {
 
     expect(actions?.querySelector('.media-action-button--primary')).toBeNull()
     expect(secondary?.children).toHaveLength(2)
-    expect(secondary).toHaveClass('media-action-secondary--2')
     expect(secondary?.textContent).toContain('搜索资源')
     expect(secondary?.textContent).toContain('搜索字幕')
   })
 
-  it('renders one auxiliary action when search and subscription are unavailable', async () => {
+  it('shows library status without a play action when search and subscription are unavailable', async () => {
     const { container } = await renderDetail({
-      existsResponse: { data: { item: { id: 'library-playback' } }, success: true },
+      existsResponse: { data: { item: { id: 'library-item' } }, success: true },
       permissions: { manage: false, search: false, subscribe: false },
     })
-    const actions = container.querySelector('.media-actions')
-    const secondary = actions?.querySelector('.media-action-secondary')
 
-    expect(actions?.querySelector('.media-action-button--primary')).toBeNull()
-    expect(secondary?.children).toHaveLength(1)
-    expect(secondary).toHaveClass('media-action-secondary--1')
-    expect(screen.getByRole('button', { name: /在线播放/ })).toBeVisible()
+    expect(await screen.findByText('已入库')).toBeVisible()
+    expect(container.querySelector('.media-actions')).toBeNull()
+    expect(screen.queryByRole('button', { name: /在线播放/ })).not.toBeInTheDocument()
   })
 
   it('routes subtitle searches directly when no sites are enabled', async () => {
@@ -657,54 +649,6 @@ describe('MediaDetailView detail and actions', () => {
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     const [, props] = mocks.openSharedDialog.mock.calls[0] as [unknown, { selected: number[]; sites: Site[] }]
     expect(props).toEqual(expect.objectContaining({ selected: [], sites: [site] }))
-  })
-
-  it('opens the media server only for a successful play response', async () => {
-    const user = userEvent.setup()
-    server.use(
-      mediaPlayHandler('library-8601', {
-        data: {
-          item_id: 'item-8601',
-          server_id: 'server-1',
-          server_type: 'emby',
-          url: 'https://media.example.com/play/8601',
-        },
-        success: true,
-      }),
-    )
-    await renderDetail({ existsResponse: { data: { item: { id: 'library-8601' } }, success: true } })
-
-    await user.click(await screen.findByRole('button', { name: /在线播放/ }))
-
-    await waitFor(() =>
-      expect(mocks.openMediaServerItem).toHaveBeenCalledWith({
-        item_id: 'item-8601',
-        link: 'https://media.example.com/play/8601',
-        server_id: 'server-1',
-        server_type: 'emby',
-      }),
-    )
-    expect(mocks.toastError).not.toHaveBeenCalled()
-  })
-
-  it('shows the backend message for a rejected play response', async () => {
-    server.use(mediaPlayHandler('library-8602', { message: '未找到播放地址', success: false }))
-    await renderDetail({ existsResponse: { data: { item: { id: 'library-8602' } }, success: true } })
-
-    await fireEvent.click(await screen.findByRole('button', { name: /在线播放/ }))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('获取播放链接失败：未找到播放地址！'))
-    expect(mocks.openMediaServerItem).not.toHaveBeenCalled()
-  })
-
-  it('shows a user-visible error when the play request fails over HTTP', async () => {
-    server.use(mediaPlayHandler('library-8603', { message: '服务异常', success: false }, 500))
-    await renderDetail({ existsResponse: { data: { item: { id: 'library-8603' } }, success: true } })
-
-    await fireEvent.click(await screen.findByRole('button', { name: /在线播放/ }))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('获取播放链接失败！'))
-    expect(mocks.openMediaServerItem).not.toHaveBeenCalled()
   })
 })
 
