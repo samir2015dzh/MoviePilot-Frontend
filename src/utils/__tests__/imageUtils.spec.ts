@@ -70,4 +70,10 @@ describe('image URL helpers', () => {
     for (const channel of ['feishu', 'dingtalk', 'slack', 'discord', 'qq', 'apppush', 'chrome'])
       expect(hasLogo(channel)).toBe(false)
   })
+
+  it('only maps the Emby media server logo', () => {
+    expect(hasLogo('emby')).toBe(true)
+    for (const server of ['jellyfin', 'plex', 'trimemedia', 'ugreen', 'mediavault', 'zspace'])
+      expect(hasLogo(server)).toBe(false)
+  })
 })

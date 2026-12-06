@@ -31,18 +31,7 @@ export function createNativeDashboardMediaCardMenu(
       const currentServer = getServer() || current?.dashboardServer || current?.server
       const serverType = current?.server_type?.toLowerCase()
       const serverLabel =
-        {
-          plex: 'Plex',
-          jellyfin: 'Jellyfin',
-          emby: 'Emby',
-          zspace: '极影视',
-          trimemedia: '飞牛影视',
-          ugreen: 'UGREEN',
-          mediavault: 'MediaVault',
-        }[serverType || ''] ||
-        currentServer ||
-        current?.server_type ||
-        labels.mediaServer
+        (serverType === 'emby' ? 'Emby' : '') || currentServer || current?.server_type || labels.mediaServer
       return [
         nativeCardAction('play', {
           title: labels.play,

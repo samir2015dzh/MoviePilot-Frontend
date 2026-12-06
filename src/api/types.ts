@@ -2001,7 +2001,7 @@ export interface StorageCatalogOption {
 export interface MediaServerConf {
   // 名称
   name: string
-  // 类型 emby/zspace/jellyfin/plex/trimemedia/ugreen/mediavault
+  // 类型 emby
   type: string
   // 配置
   config: Record<string, unknown>
@@ -2017,7 +2017,7 @@ export interface MediaServerConf {
 export interface MediaServerClient {
   // 实例名称
   name: string
-  // 类型 emby/zspace/jellyfin/plex/trimemedia/ugreen/mediavault
+  // 类型 emby
   type: string
 }
 
@@ -2159,7 +2159,7 @@ export interface SubscribeLibraryFileInfo {
   file_path?: string
   // 媒体服务器名称
   server?: string
-  // 媒体服务器类型：emby、jellyfin、plex 等
+  // 媒体服务器类型：emby
   server_type?: string
   // 媒体服务器条目 ID
   itemid?: string

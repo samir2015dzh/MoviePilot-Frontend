@@ -18,12 +18,6 @@ const { accentRgb, imageRef, updateAccentColor } = useCardAccentColor('#56CA00')
 // 媒体服务器内置类型回退展示名，避免模块目录尚未返回时只显示英文标识。
 const MEDIA_SERVER_TYPE_LABELS: Record<string, string> = {
   emby: 'Emby',
-  jellyfin: 'Jellyfin',
-  plex: 'Plex',
-  zspace: '极空间',
-  trimemedia: '飞牛影视',
-  ugreen: '绿联影视',
-  mediavault: 'MediaVault',
 }
 
 // 定义输入
@@ -96,18 +90,6 @@ const getIcon = computed(() => {
   switch (props.mediaserver.type) {
     case 'emby':
       return getLogoUrl('emby')
-    case 'zspace':
-      return getLogoUrl('zspace')
-    case 'jellyfin':
-      return getLogoUrl('jellyfin')
-    case 'trimemedia':
-      return getLogoUrl('trimemedia')
-    case 'ugreen':
-      return getLogoUrl('ugreen')
-    case 'plex':
-      return getLogoUrl('plex')
-    case 'mediavault':
-      return getLogoUrl('mediavault')
     default:
       // 未内置图标的服务器统一回退到通用媒体服务器图标
       return getLogoUrl('mediaserver')

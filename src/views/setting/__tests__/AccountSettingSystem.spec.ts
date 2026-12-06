@@ -158,7 +158,7 @@ const downloadersFixture = [
 
 const mediaServersFixture = [
   { name: '服务器1', type: 'emby', enabled: true, config: { host: 'emby.example' } },
-  { name: '服务器3', type: 'plex', enabled: false, config: { host: 'plex.example' } },
+  { name: '服务器3', type: 'emby', enabled: false, config: { host: 'emby2.example' } },
 ]
 
 let downloadersSetting: Array<Record<string, unknown>>
@@ -226,26 +226,6 @@ function mockLoadedSettings() {
               type: 'mediaserver',
               subtype: 'Emby',
               option_value: 'emby',
-              enabled: true,
-              active: true,
-            },
-            {
-              id: 'JellyfinModule',
-              name: 'Jellyfin',
-              name_i18n: 'Jellyfin',
-              type: 'mediaserver',
-              subtype: 'Jellyfin',
-              option_value: 'jellyfin',
-              enabled: true,
-              active: true,
-            },
-            {
-              id: 'PlexModule',
-              name: 'Plex',
-              name_i18n: 'Plex',
-              type: 'mediaserver',
-              subtype: 'Plex',
-              option_value: 'plex',
               enabled: true,
               active: true,
             },
@@ -620,16 +600,16 @@ describe('AccountSettingSystem', () => {
     await user.click(screen.getByRole('button', { name: 'reverse-服务器1' }))
     await user.click(screen.getByRole('button', { name: 'change-服务器3' }))
     await user.click(screen.getByRole('button', { name: 'remove-服务器1' }))
-    expect(screen.getByText('服务器3-edited / plex / 12')).toBeInTheDocument()
+    expect(screen.getByText('服务器3-edited / emby / 12')).toBeInTheDocument()
 
     await user.click(card.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('媒体服务器设置保存成功'))
     expect(findPost('system/setting/MediaServers')?.[1]).toEqual([
       expect.objectContaining({ enabled: false, name: '服务器4', type: 'emby' }),
-      expect.objectContaining({ enabled: true, name: '服务器3-edited', type: 'plex' }),
+      expect.objectContaining({ enabled: true, name: '服务器3-edited', type: 'emby' }),
     ])
     await waitFor(() => expect(screen.getByText('服务器1 / emby / 12')).toBeInTheDocument())
-    expect(screen.queryByText('服务器3-edited / plex / 12')).not.toBeInTheDocument()
+    expect(screen.queryByText('服务器3-edited / emby / 12')).not.toBeInTheDocument()
   })
 
   it('keeps disabled and newly added service types available for another configuration', async () => {
@@ -647,11 +627,11 @@ describe('AccountSettingSystem', () => {
 
     const mediaCard = getSettingsCard('媒体服务器')
     await user.click(mediaCard.getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('Jellyfin', { selector: '.v-list-item-title' }))
-    expect(screen.getByText('服务器4 / jellyfin / 12')).toBeInTheDocument()
+    await user.click(await screen.findByText('Emby', { selector: '.v-list-item-title' }))
+    expect(screen.getByText('服务器4 / emby / 12')).toBeInTheDocument()
     await user.click(mediaCard.getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('Jellyfin', { selector: '.v-list-item-title' }))
-    expect(screen.getByText('服务器5 / jellyfin / 12')).toBeInTheDocument()
+    await user.click(await screen.findByText('Emby', { selector: '.v-list-item-title' }))
+    expect(screen.getByText('服务器5 / emby / 12')).toBeInTheDocument()
   })
 
   it('prevents duplicate media server saves while the request is pending', async () => {

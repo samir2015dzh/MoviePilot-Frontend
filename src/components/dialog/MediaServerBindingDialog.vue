@@ -27,10 +27,8 @@ const bindings = ref<MediaServerAccountBinding[]>([])
 
 // 当前展开绑定表单的目标服务器名称
 const activeServer = ref<string | null>(null)
-const authMode = ref<'password' | 'token'>('password')
 const username = ref('')
 const password = ref('')
-const directToken = ref('')
 const showPassword = ref(false)
 
 let controller: AbortController | null = null
@@ -49,10 +47,8 @@ const activeBinding = computed(() => bindings.value.find(item => item.server ===
 
 function resetForm() {
   activeServer.value = null
-  authMode.value = 'password'
   username.value = ''
   password.value = ''
-  directToken.value = ''
   showPassword.value = false
   formError.value = ''
 }
@@ -89,10 +85,8 @@ async function loadBindings() {
 
 function openBindForm(item: MediaServerAccountBinding) {
   activeServer.value = item.server
-  authMode.value = 'password'
   username.value = item.remote_username ?? ''
   password.value = ''
-  directToken.value = ''
   showPassword.value = false
   formError.value = ''
 }
@@ -101,35 +95,18 @@ async function submitBinding() {
   const target = activeBinding.value
   if (!target || submitting.value) return
   formError.value = ''
-  const useToken = target.server_type === 'plex' && authMode.value === 'token'
-  if (useToken) {
-    if (!directToken.value.trim()) {
-      formError.value = t('mediaServerBinding.tokenRequired')
-      return
-    }
-  } else if (!username.value.trim()) {
+  if (!username.value.trim()) {
     formError.value = t('mediaServerBinding.usernameRequired')
-    return
-  } else if (target.server_type === 'plex' && !password.value) {
-    formError.value = t('mediaServerBinding.credentialsRequired')
     return
   }
 
   submitting.value = true
   try {
-    const updated = await bindMediaServerAccount(
-      useToken
-        ? {
-            server: target.server,
-            username: username.value.trim() || undefined,
-            token: directToken.value.trim(),
-          }
-        : {
-            server: target.server,
-            username: username.value.trim(),
-            password: password.value,
-          },
-    )
+    const updated = await bindMediaServerAccount({
+      server: target.server,
+      username: username.value.trim(),
+      password: password.value,
+    })
     bindings.value = bindings.value.map(entry => (entry.server === updated.server ? updated : entry))
     toast.success(t('mediaServerBinding.bindSuccess', { server: updated.server }))
     resetForm()
@@ -286,24 +263,12 @@ onBeforeUnmount(() => {
 
               <VExpandTransition>
                 <div v-if="activeServer === item.server" class="mt-4 pt-4 border-t">
-                  <VBtnToggle
-                    v-if="item.server_type === 'plex'"
-                    v-model="authMode"
-                    mandatory
-                    density="compact"
-                    color="primary"
-                    class="mb-3"
-                  >
-                    <VBtn value="password" size="small">{{ t('mediaServerBinding.modePasswordAuth') }}</VBtn>
-                    <VBtn value="token" size="small">{{ t('mediaServerBinding.modeTokenAuth') }}</VBtn>
-                  </VBtnToggle>
-
                   <VAlert v-if="formError" type="error" variant="tonal" density="compact" class="mb-3" role="alert">
                     {{ formError }}
                   </VAlert>
 
                   <VRow dense>
-                    <VCol v-if="!(item.server_type === 'plex' && authMode === 'token')" cols="12" sm="6">
+                    <VCol cols="12" sm="6">
                       <VTextField
                         v-model="username"
                         density="compact"
@@ -312,30 +277,17 @@ onBeforeUnmount(() => {
                         hide-details="auto"
                       />
                     </VCol>
-                    <VCol v-if="!(item.server_type === 'plex' && authMode === 'token')" cols="12" sm="6">
+                    <VCol cols="12" sm="6">
                       <VTextField
                         v-model="password"
                         density="compact"
                         :type="showPassword ? 'text' : 'password'"
                         :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
                         :label="t('mediaServerBinding.password')"
-                        :placeholder="
-                          item.server_type === 'plex' ? undefined : t('mediaServerBinding.passwordOptionalPlaceholder')
-                        "
+                        :placeholder="t('mediaServerBinding.passwordOptionalPlaceholder')"
                         autocomplete="current-password"
                         hide-details="auto"
                         @click:append-inner="showPassword = !showPassword"
-                      />
-                    </VCol>
-                    <VCol v-else cols="12">
-                      <VTextField
-                        v-model="directToken"
-                        density="compact"
-                        type="password"
-                        :label="t('mediaServerBinding.plexToken')"
-                        :placeholder="t('mediaServerBinding.plexTokenPlaceholder')"
-                        autocomplete="off"
-                        hide-details="auto"
                       />
                     </VCol>
                   </VRow>

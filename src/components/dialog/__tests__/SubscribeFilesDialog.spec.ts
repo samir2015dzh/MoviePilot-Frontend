@@ -284,7 +284,7 @@ describe('SubscribeFilesDialog', () => {
 
   it('renders local library paths and safe HTTP(S) media-server links', async () => {
     const httpUrl = 'http://media.example.com/items/emby-1'
-    const httpsUrl = 'https://media.example.com/items/jellyfin-2'
+    const httpsUrl = 'https://media.example.com/items/emby-2'
     const info = createFilesInfo({
       episodes: {
         1: {
@@ -292,7 +292,7 @@ describe('SubscribeFilesDialog', () => {
           library: [
             { file_path: '/media/show.S01E01.1080p.mkv', storage: '本地存储' },
             { file_path: httpUrl, itemid: 'emby-1', server: '家庭 Emby', server_type: 'emby' },
-            { file_path: httpsUrl, itemid: 'jellyfin-2', server: '家庭 Jellyfin', server_type: 'jellyfin' },
+            { file_path: httpsUrl, itemid: 'emby-2', server: '书房 Emby', server_type: 'emby' },
             {},
           ],
           title: '媒体库详情集',
@@ -313,7 +313,7 @@ describe('SubscribeFilesDialog', () => {
     expect(screen.getByText('本地存储')).toBeInTheDocument()
     expect(screen.getByText('local')).toBeInTheDocument()
     expect(screen.getByText('家庭 Emby')).toBeInTheDocument()
-    expect(screen.getByText('家庭 Jellyfin')).toBeInTheDocument()
+    expect(screen.getByText('书房 Emby')).toBeInTheDocument()
 
     for (const url of [httpUrl, httpsUrl]) {
       const link = screen.getByRole('link', { name: url })
