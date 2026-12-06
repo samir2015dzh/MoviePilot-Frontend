@@ -38,7 +38,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报与
 - 应用只有浅色与深色两套 Vuetify 主题（定义在 `src/utils/themePalette.ts`），没有主题选择、材质开关、自定义主色、圆角档位、布局切换或附加 CSS。首帧由 `src/plugins/vuetify/theme.ts` 按系统明暗选定主题，运行时由 `useSystemColorScheme` 监听 `prefers-color-scheme` 实时切换，并在根节点同步 `data-color-scheme` 与 `color-scheme`。`index.html` 的启动层用同一媒体查询决定首屏底色。
 - 原生套壳与插件外壳只跟随宿主或系统下发的明暗，插件 SDK 快照里的 `theme` 是只读的 `'light' | 'dark'`。
 - 所有表面不透明，不使用 `backdrop-filter`、半透明玻璃材质或背景模糊；需要按明暗区分的 html 级样式统一挂在 `html[data-color-scheme='light' | 'dark']` 上。
-- 登录页没有背景图片，画布使用主题 `background` 纯色并跟随明暗切换，登录卡片与表单使用不透明 `surface` 表面。
+- 登录页没有背景图片，画布使用主题 `background` 纯色并跟随明暗切换，登录卡片与表单使用不透明 `surface` 表面；品牌标识使用与侧栏相同的静态 `LogoMark` SVG，不加载 WebGL 或动画库。
 - **三档填充-前景对比契约**：
   1. **柔底控件**（`tonal` / `outlined`，填充透明度 `≤ 15%`）：色相落在前景，文字与图标一律使用明度自适应语义前景（`--mp-primary-fg`、`--mp-success-fg`、`--mp-warning-fg`、`--mp-info-fg`、`--mp-destructive-fg`），禁止直接写原始 `color: rgb(var(--v-theme-*))`。
   2. **有色半透填充**（填充透明度 `20%~50%`）：色相由填充承担，文字统一使用高对比中性前景 `rgb(var(--v-theme-on-surface))`。
@@ -46,7 +46,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报与
 
 ## 字体与数字
 
-- 界面字体使用 `Inter`，中文依次回落到苹方、冬青黑、思源黑体与微软雅黑。正文开启 `text-wrap: pretty`，标题开启 `text-wrap: balance`。
+- 界面只使用系统字体，不加载任何网页字体：依次为系统 UI 字体（`-apple-system`、`BlinkMacSystemFont`、`Segoe UI`）、简体中文字体（苹方、冬青黑、微软雅黑、Noto Sans SC / 思源黑体）、`Roboto`、`Helvetica Neue`、`Arial`、`sans-serif` 与彩色表情字体。字体栈定义在 `src/@core/scss/libs/vuetify/_variables.scss` 的 `$font-family-custom`，`tailwind.config.js`、启动层、离线页、原生通行密钥页与插件外壳保持一致。正文开启 `text-wrap: pretty`，标题开启 `text-wrap: balance`。
 - 字重控制在 `400`（正文）、`500`（标签与次级操作）、`600`（卡片标题与核心指标），不用粗重字重堆砌层级，字间距保持 `0`。
 - 常用字号固定为四档，卡片主标题 `16px~17px`，表格与卡片正文 `14px`，紧凑副信息与胶囊标签 `12px~13px`，最弱角标不低于 `11px`。
 - 所有版本号、下载次数、评分、速率、文件体积与统计计数一律挂载 `.num`（`font-variant-numeric: tabular-nums`），保证上下对齐且刷新不跳动。
