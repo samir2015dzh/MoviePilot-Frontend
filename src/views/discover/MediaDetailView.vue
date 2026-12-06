@@ -2,14 +2,11 @@
 import { getSharedConfiguration } from '@/api/configuration'
 import { getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
 import { getSharedData, invalidateSharedData, invalidateSharedDataKey } from '@/utils/sharedDataCache'
-import { useToast } from 'vue-toastification'
 import PersonCardSlideView from './PersonCardSlideView.vue'
 import MediaCardSlideView from './MediaCardSlideView.vue'
 import MediaCommentView from './MediaCommentView.vue'
 import api from '@/api'
-import MediaEpisodePickerDialog from '@/components/dialog/MediaEpisodePickerDialog.vue'
-import type { PlayableEpisode } from '@/types/playback'
-import { ApiRequestError, getApiBusinessErrorMessage, isApiRequestCancellation } from '@/api/client'
+import { ApiRequestError, isApiRequestCancellation } from '@/api/client'
 import type {
   MediaDataSource,
   MediaInfo,
@@ -29,7 +26,7 @@ import { useUserStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { useGlobalSettingsStore } from '@/stores'
-import { openMediaServerItem, openDoubanApp } from '@/utils/appDeepLink'
+import { openDoubanApp } from '@/utils/appDeepLink'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import {
@@ -44,8 +41,6 @@ const SearchSiteDialog = defineAsyncComponent(() => import('@/components/dialog/
 
 // 国际化
 const { t } = useI18n()
-
-const $toast = useToast()
 
 // 输入参数
 const mediaProps = defineProps<{
@@ -225,14 +220,11 @@ async function lookupTmdbMapping() {
 
 // 本地是否存在，存在则包括Item信息
 const existsItemId = ref('')
-const existsServer = ref('')
 
-// 详情与媒体库状态是异步加载的，按当前可用操作数固定辅助按钮列数，避免初始化视口变化导致换行。
 const hasSubscribeAction = computed(
   () => canSubscribe.value && (mediaDetail.value.type === '电影' || hasMediaIdentity()),
 )
 const hasSearchActions = computed(() => hasMediaIdentity() && canSearch.value)
-const secondaryActionCount = computed(() => (hasSearchActions.value ? 2 : 0) + (existsItemId.value ? 1 : 0))
 
 // 是否已订阅
 const isSubscribed = ref(false)
@@ -248,14 +240,6 @@ const seasonEpisodesInfo = ref({} as { [key: number]: TmdbEpisode[] })
 
 // 存储存在的季集
 const existsEpisodes = ref({} as { [key: number]: number[] })
-
-// 电视剧播放选择状态
-const playEpisodeDialog = ref(false)
-const playEpisodeSeason = ref<number | null>(null)
-const playEpisodeIds = ref<Record<number, Record<number, string>>>({})
-const playEpisodeIdsLoading = ref(false)
-const playEpisodeIdsFailed = ref(false)
-let playEpisodeIdsRequestId = 0
 
 // 各季缺失状态：0-已入库 1-部分缺失 2-全部缺失，没有数据也是已入库
 const seasonsNotExisted = ref<{ [key: number]: number }>({})
@@ -475,7 +459,6 @@ async function checkExists() {
     const result = await getMediaStatus(mediaDetail.value)
     if (result.legacyFailures?.exists) throw new Error(result.legacyFailures.exists)
     existsItemId.value = result.item_id || ''
-    existsServer.value = result.server || ''
   } catch (error) {
     console.error(error)
   }
@@ -564,45 +547,6 @@ const getMediaSeasons = computed(() => {
     if (b.season_number === 0) return -1
     return (a.season_number || 0) - (b.season_number || 0)
   })
-})
-
-// 播放选择器只列出媒体服务器报告可播放单集的季。
-const playEpisodeSeasonOptions = computed(() => {
-  return Object.entries(playEpisodeIds.value)
-    .filter(([, episodes]) => Object.keys(episodes).length > 0)
-    .map(([key]) => Number(key))
-    .sort((left, right) => (left === 0 ? 1 : right === 0 ? -1 : left - right))
-    .map(season => ({
-      value: season,
-      title:
-        mediaDetail.value?.season_info?.find(item => item.season_number === season)?.name ||
-        (season === 0 ? t('media.specials') : t('media.seasonNumber', { number: season })),
-    }))
-})
-
-// 按媒体服务器原生集号排序，并保留后端返回的实际单集条目标识。
-const playEpisodeOptions = computed<PlayableEpisode[]>(() => {
-  const season = playEpisodeSeason.value
-  if (season === null) return []
-  return Object.entries(playEpisodeIds.value[season] || {})
-    .map(([episode, itemId]) => ({ episode: Number(episode), itemId }))
-    .filter(item => Boolean(item.itemId))
-    .sort((left, right) => left.episode - right.episode)
-    .map(item => ({
-      ...item,
-      ...(() => {
-        const metadata = selectedEpisodeGroup.value
-          ? undefined
-          : seasonEpisodesInfo.value[season]?.find(episode => episode.episode_number === item.episode)
-        return {
-          name: metadata?.name,
-          stillPath: metadata?.still_path,
-          overview: metadata?.overview,
-          airDate: metadata?.air_date,
-          runtime: metadata?.runtime,
-        }
-      })(),
-    }))
 })
 
 // 查询当前媒体可用的剧集组
@@ -936,91 +880,6 @@ function handleSearch(resultType: 'torrent' | 'subtitle' = 'torrent', options: M
   })
 }
 
-// 打开电影或单集对应的媒体服务器播放页面。
-async function playMediaServerItem(itemId: string) {
-  try {
-    const result = await api.get<{ item_id: string; server_id: string; server_type: string; url: string }>(
-      `mediaserver/play/${encodeURIComponent(itemId)}`,
-      { feedback: 'silent' },
-    )
-    // 使用深度链接工具，优先跳转到APP，失败后跳转到网页
-    await openMediaServerItem({
-      link: result.url,
-      item_id: result.item_id,
-      server_id: result.server_id,
-      server_type: result.server_type,
-    })
-  } catch (error) {
-    console.error(error)
-    const message = getApiBusinessErrorMessage(error)
-    $toast.error(message ? `获取播放链接失败：${message}！` : '获取播放链接失败！')
-  }
-}
-
-// 打开电视剧单集选择器，并加载媒体服务器实际可播放的季集条目。
-async function openPlayEpisodePicker() {
-  playEpisodeDialog.value = true
-  if (isNullOrEmptyObject(playEpisodeIds.value)) await loadPlayableEpisodeIds()
-  const seasons = Object.entries(playEpisodeIds.value)
-    .filter(([, episodes]) => Object.keys(episodes).length > 0)
-    .map(([season]) => Number(season))
-    .sort((left, right) => (left === 0 ? 1 : right === 0 ? -1 : left - right))
-  if (!seasons.length) {
-    playEpisodeIdsFailed.value = true
-    return
-  }
-  const preferredSeason = mediaDetail.value.season
-  const season = preferredSeason !== undefined && seasons.includes(preferredSeason) ? preferredSeason : seasons[0]
-  playEpisodeSeason.value = season
-  if (!selectedEpisodeGroup.value) void loadSeasonEpisodes(season)
-}
-
-// 一次读取媒体服务器原生季集号和对应单集 ID，避免剧集组排序造成错配。
-async function loadPlayableEpisodeIds() {
-  if (!existsItemId.value) return
-  const requestId = ++playEpisodeIdsRequestId
-  playEpisodeIdsLoading.value = true
-  playEpisodeIdsFailed.value = false
-  try {
-    const result: Record<number, Record<number, string>> = await api.get('mediaserver/episodes', {
-      feedback: 'silent',
-      params: { itemid: existsItemId.value, ...(existsServer.value ? { server: existsServer.value } : {}) },
-    })
-    if (requestId === playEpisodeIdsRequestId) {
-      playEpisodeIds.value = result || {}
-      playEpisodeIdsFailed.value = !Object.keys(result || {}).length
-    }
-  } catch (error) {
-    console.error(error)
-    if (requestId === playEpisodeIdsRequestId) playEpisodeIdsFailed.value = true
-  } finally {
-    if (requestId === playEpisodeIdsRequestId) playEpisodeIdsLoading.value = false
-  }
-}
-
-// 更换选择季时加载该季的 TMDB 集名（仅默认排序能与媒体服务器季号对应）。
-function changePlayEpisodeSeason(season: number | null) {
-  playEpisodeSeason.value = season
-  if (season === null || selectedEpisodeGroup.value) return
-  void loadSeasonEpisodes(season)
-}
-
-// 按所选单集的条目标识开始播放。
-async function playSelectedEpisode(item: PlayableEpisode) {
-  if (playEpisodeSeason.value === null) return
-  playEpisodeDialog.value = false
-  await playMediaServerItem(item.itemId)
-}
-
-// 电影直接播放；电视剧必须先明确选择已入库的单集。
-async function handlePlay() {
-  if (mediaDetail.value.type === '电视剧') {
-    await openPlayEpisodePicker()
-    return
-  }
-  await playMediaServerItem(existsItemId.value)
-}
-
 // 删除订阅处理
 function onSubscribeEditRemove() {
   invalidateSharedData('media-status')
@@ -1131,7 +990,7 @@ onUnmounted(() => {
             <span v-if="mediaDetail.genres">{{ getGenresName(mediaDetail.genres || []) }}</span>
           </span>
         </div>
-        <div v-if="hasSubscribeAction || secondaryActionCount > 0" class="media-actions">
+        <div v-if="hasSubscribeAction || hasSearchActions" class="media-actions">
           <VBtn
             v-if="hasSubscribeAction"
             class="media-action-button media-action-button--primary"
@@ -1145,12 +1004,8 @@ onUnmounted(() => {
             </template>
             {{ getSubscribeText }}
           </VBtn>
-          <div
-            v-if="secondaryActionCount > 0"
-            class="media-action-secondary"
-            :class="`media-action-secondary--${secondaryActionCount}`"
-          >
-            <VBtn v-if="hasSearchActions" variant="tonal" color="primary" class="media-action-button" rounded="pill">
+          <div v-if="hasSearchActions" class="media-action-secondary">
+            <VBtn variant="tonal" color="primary" class="media-action-button" rounded="pill">
               <template #prepend>
                 <VIcon icon="mdi-magnify" />
               </template>
@@ -1166,31 +1021,11 @@ onUnmounted(() => {
                 </VList>
               </VMenu>
             </VBtn>
-            <VBtn
-              v-if="hasSearchActions"
-              variant="tonal"
-              color="info"
-              class="media-action-button"
-              rounded="pill"
-              @click="handleSubtitleSearch"
-            >
+            <VBtn variant="tonal" color="info" class="media-action-button" rounded="pill" @click="handleSubtitleSearch">
               <template #prepend>
                 <VIcon icon="mdi-subtitles-outline" />
               </template>
               {{ t('media.actions.searchSubtitle') }}
-            </VBtn>
-            <VBtn
-              v-if="existsItemId"
-              class="media-action-button"
-              variant="tonal"
-              color="success"
-              rounded="pill"
-              @click="handlePlay()"
-            >
-              <template #prepend>
-                <VIcon icon="mdi-play" />
-              </template>
-              {{ t('media.actions.playOnline') }}
             </VBtn>
           </div>
         </div>
@@ -1725,17 +1560,6 @@ onUnmounted(() => {
     :error-title="t('media.error.title')"
     :error-description="t('media.error.noMediaInfo')"
   />
-  <MediaEpisodePickerDialog
-    v-model="playEpisodeDialog"
-    :season="playEpisodeSeason"
-    :seasons="playEpisodeSeasonOptions"
-    :episodes="playEpisodeOptions"
-    :loading="playEpisodeIdsLoading"
-    :failed="playEpisodeIdsFailed"
-    :image-source="getEpisodeImage"
-    @update:season="changePlayEpisodeSeason"
-    @play="playSelectedEpisode"
-  />
 </template>
 
 <style lang="scss" scoped>
@@ -1979,16 +1803,8 @@ a.crew-name {
 
 .media-action-secondary {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--media-action-gap);
-}
-
-.media-action-secondary--1 {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.media-action-secondary--2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--media-action-gap);
 }
 
 @media (width >= 1280px) {

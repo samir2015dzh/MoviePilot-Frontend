@@ -12,7 +12,6 @@ export const mediaApiUrls = {
   groupSeasons: (episodeGroup: string) => new URL(`media/group/seasons/${episodeGroup}`, API_BASE_URL).href,
   list: (sourcePath: string) => new URL(sourcePath.replace(/^\//, ''), API_BASE_URL).href,
   notExists: new URL('mediaserver/notexists', API_BASE_URL).href,
-  play: (itemId: string) => new URL(`mediaserver/play/${itemId}`, API_BASE_URL).href,
   seasons: new URL('media/seasons', API_BASE_URL).href,
 }
 
@@ -53,19 +52,6 @@ export function mediaRemoteExistsHandler(
   return http.post(mediaApiUrls.existsRemote, async ({ request }) => {
     await onRequest((await request.json()) as Record<string, unknown>)
     return dataResponse(response as JsonBodyType, status)
-  })
-}
-
-export function mediaPlayHandler(
-  itemId: string,
-  response: { data?: Record<string, unknown>; message?: string; success: boolean },
-  status = 200,
-  onRequest: () => void = () => {},
-) {
-  return http.get(mediaApiUrls.play(itemId), () => {
-    onRequest()
-    if (!response.success) return apiFailureJson(response.message ?? '', response.data ?? null, { status })
-    return apiJson(response.data ?? null, { status })
   })
 }
 

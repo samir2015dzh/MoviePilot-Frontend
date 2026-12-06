@@ -908,15 +908,6 @@ export default {
       searchResource: '搜索资源',
       searchSubtitle: '搜索字幕',
       subscribe: '订阅',
-      playOnline: '在线播放',
-      playInApp: 'APP播放',
-      playInWeb: '网页播放',
-    },
-    playback: {
-      chooseEpisode: '选择剧集播放',
-      season: '季',
-      noPlayableEpisodes: '没有可播放的已入库剧集',
-      episodesUnavailable: '暂时无法读取已入库的剧集信息',
     },
     tmdbLookup: {
       find: '查找 TMDB',
