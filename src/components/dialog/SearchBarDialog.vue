@@ -10,9 +10,6 @@ import { useDisplay } from 'vuetify'
 import { VDialog, VMenu } from 'vuetify/components'
 import { buildUserPermissionContext, hasPermission, filterMenusByPermission } from '@/utils/permission'
 import { useMediaSources } from '@/composables/useMediaSources'
-import type { NativePanelEntry, NativePanelSource } from '@/native/registry'
-import { nativePanelId } from '@/native/panel'
-import { nativeChromeActive } from '@/native/layout'
 
 // 显示器宽度
 const display = useDisplay()
@@ -20,16 +17,10 @@ const display = useDisplay()
 // 多语言支持
 const { t } = useI18n()
 
-// 定义 props，接收浮层状态及是否显示响应式入口。
-const props = withDefaults(
-  defineProps<{
-    modelValue: boolean
-    showActivator?: boolean
-  }>(),
-  {
-    showActivator: false,
-  },
-)
+// 定义 props，接收浮层状态。
+const props = defineProps<{
+  modelValue: boolean
+}>()
 
 // 路由
 const router = useRouter()
@@ -69,8 +60,6 @@ const chooseSiteDialog = ref(false)
 const selectedSites = ref<number[]>([])
 const allSites = ref<Site[]>([])
 const siteSearchType = ref<'torrent' | 'subtitle'>('torrent')
-// 原生页选择站点只更新摘要，确认后由页面的主按钮执行搜索。
-const nativeSiteSelection = ref<NativeResourceType | null>(null)
 
 // 定义事件
 const emit = defineEmits(['close', 'update:modelValue'])
@@ -102,7 +91,7 @@ const searchOverlayProps = computed(() =>
 const searchWord = ref<string | null>(null)
 
 type MediaSearchSource = MediaDataSource
-type MediaSearchType = 'media' | 'library' | 'collection' | 'person'
+type MediaSearchType = 'media' | 'collection' | 'person'
 
 interface MediaSearchSourceOption {
   label: string
@@ -120,7 +109,6 @@ interface MediaSearchAction {
 // 各类搜索的媒体数据源可多选，为空数组时由后端按“基础设置-媒体搜索数据源”全局配置执行。
 const selectedMediaSearchSources = reactive<Record<MediaSearchType, MediaSearchSource[]>>({
   media: [],
-  library: [],
   collection: [],
   person: [],
 })
@@ -158,7 +146,7 @@ let isInitializingSources = false
 function initializeMediaSearchSources() {
   isInitializingSources = true
   try {
-    ;(['media', 'library', 'collection', 'person'] as const).forEach(searchType => {
+    ;(['media', 'collection', 'person'] as const).forEach(searchType => {
       const configured = configuredMediaSearchSources.value.filter(source =>
         mediaSearchSourceOptions.value[searchType].some(option => option.value === source),
       )
@@ -189,7 +177,6 @@ const mediaSearchSourceOptions = computed<Record<MediaSearchType, MediaSearchSou
   const personSources = new Set<MediaDataSource>(['themoviedb', 'douban'])
   return {
     media: mediaSearchSources.value,
-    library: [],
     collection: mediaSearchSources.value.filter(source => source.value === 'themoviedb'),
     person: mediaSearchSources.value.filter(source => personSources.has(source.value)),
   }
@@ -213,16 +200,6 @@ const mediaSearchActions = computed(() => {
       title: t('dialog.searchBar.filmTV'),
       description: t('resource.title'),
     },
-    ...(nativeChromeActive.value && window.MoviePilotNative?.playbackVersion === 1
-      ? [
-          {
-            type: 'library' as const,
-            icon: 'mdi-database-search-outline',
-            title: t('dialog.searchBar.mediaLibrary'),
-            description: t('dialog.searchBar.librarySearch'),
-          },
-        ]
-      : []),
     {
       type: 'collection',
       icon: 'mdi-movie-filter',
@@ -390,7 +367,6 @@ async function queryAllSites() {
 
 /** 打开指定资源类型的站点选择对话框。 */
 async function openSiteDialog(type: 'torrent' | 'subtitle' = 'torrent') {
-  nativeSiteSelection.value = null
   siteSearchType.value = type
   await loadUserSitePreferences()
   await queryAllSites()
@@ -399,14 +375,6 @@ async function openSiteDialog(type: 'torrent' | 'subtitle' = 'torrent') {
 
 /** 按当前搜索类型刷新站点选择列表。 */
 async function reloadSearchSites() {
-  if (nativeSiteSelection.value) {
-    const state = nativeResourceSelections[nativeSiteSelection.value]
-    state.ready = false
-    await loadNativeResourceSites(nativeSiteSelection.value)
-    allSites.value = [...state.sites]
-    selectedSites.value = selectedSites.value.filter(id => state.sites.some(site => site.id === id))
-    return
-  }
   await queryAllSites()
 }
 
@@ -422,14 +390,9 @@ const matchedSubscribeItems = computed(() => {
   })
 })
 
-/** 原生页仅确认站点选择；原有网页弹窗继续直接搜索。 */
+/** 确认站点选择后直接搜索。 */
 function searchSites(sites: number[]) {
   chooseSiteDialog.value = false
-  if (nativeSiteSelection.value) {
-    nativeResourceSelections[nativeSiteSelection.value].selected = [...sites]
-    nativeSiteSelection.value = null
-    return
-  }
   selectedSites.value = sites
   if (siteSearchType.value === 'subtitle') {
     searchSubtitle()
@@ -476,11 +439,6 @@ function searchSubtitle() {
 function searchMedia(searchType: MediaSearchType) {
   if (!searchWord.value || !hasSearchPermission.value) return
   saveRecentSearches(searchWord.value)
-  if (searchType === 'library') {
-    router.push({ path: '/media-library/search', query: { query: searchWord.value } })
-    closeSearch()
-    return
-  }
   const query: Record<string, string> = {
     title: searchWord.value,
     type: searchType,
@@ -563,289 +521,7 @@ watch(dialog, async isOpen => {
   focusSearchInput()
 })
 
-/** 让 App 使用系统搜索框；结果、来源选择、权限与跳转均复用本组件状态。 */
-function nativePanel(): NativePanelSource {
-  const keyword = searchWord.value?.trim() || ''
-  const actions: NativePanelEntry[] = []
-  if (keyword && hasSearchPermission.value) {
-    for (const action of mediaSearchActions.value) {
-      actions.push({
-        id: `media-${action.type}`,
-        title: action.title,
-        icon: action.icon,
-        subtitle: `${t('common.search')} ${keyword}`,
-        children: [
-          {
-            id: `run-${action.type}`,
-            title: t('common.search'),
-            icon: 'search',
-            primary: true,
-            invoke: () => searchMedia(action.type),
-          },
-          ...mediaSearchSourceOptions.value[action.type].map(source => ({
-            id: `source-${action.type}-${source.value}`,
-            title: source.label,
-            selected: selectedMediaSearchSources[action.type].includes(source.value),
-            keepOpen: true,
-            invoke: () => {
-              const selected = selectedMediaSearchSources[action.type]
-              if (selected.includes(source.value)) {
-                if (selected.length > 1)
-                  selectedMediaSearchSources[action.type] = selected.filter(value => value !== source.value)
-              } else selectedMediaSearchSources[action.type] = [...selected, source.value]
-            },
-          })),
-        ],
-      })
-    }
-  }
-  if (keyword && hasSearchPermission.value) {
-    const resources = [
-      { type: 'torrent' as const, title: t('dialog.searchBar.relatedResources'), invoke: searchTorrent },
-      { type: 'subtitle' as const, title: t('dialog.searchBar.relatedSubtitles'), invoke: searchSubtitle },
-    ]
-    actions.push(
-      ...resources.map(item => ({
-        id: `resource-${item.type}`,
-        title: item.title,
-        subtitle: `${t('common.search')} ${keyword}`,
-        icon: 'search',
-        children: [
-          {
-            id: `run-resource-${item.type}`,
-            title: t('common.search'),
-            icon: 'search',
-            primary: true,
-            invoke: item.invoke,
-          },
-          {
-            id: `sites-${item.type}`,
-            title: t('dialog.searchBar.selectSites'),
-            icon: 'mdi-web',
-            invoke: () => openSiteDialog(item.type),
-          },
-        ],
-      })),
-    )
-  }
-  if (keyword && hasManagePermission.value)
-    actions.push({ id: 'history', title: t('navItems.history'), icon: 'mdi-history', invoke: searchHistory })
-  return {
-    title: t('common.search'),
-    search: { text: keyword, placeholder: t('dialog.searchBar.searchPlaceholder') },
-    emptyText: t('dialog.searchBar.emptySearchHint'),
-    onQuery: value => {
-      searchWord.value = value
-    },
-    sections: [
-      { id: 'actions', items: actions },
-      {
-        id: 'menus',
-        title: t('dialog.searchBar.functions'),
-        items: matchedMenuItems.value.slice(0, 20).map(item => ({
-          id: nativePanelId('menu', item.to),
-          title: item.title || '',
-          subtitle: item.description,
-          icon: String(item.icon || 'apps'),
-          invoke: () => goPage(String(item.to)),
-        })),
-      },
-      {
-        id: 'subscriptions',
-        title: t('dialog.searchBar.subscriptions'),
-        items: matchedSubscribeItems.value.slice(0, 10).map(item => ({
-          id: nativePanelId('subscribe', item.id),
-          title: item.name || '',
-          icon: 'mdi-rss',
-          invoke: () => goSubscribe(item),
-        })),
-      },
-      {
-        id: 'plugins',
-        title: t('dialog.searchBar.plugins'),
-        items: matchedPluginItems.value.slice(0, 10).map(item => ({
-          id: nativePanelId('plugin', item.id),
-          title: item.plugin_name || item.id || '',
-          subtitle: item.plugin_desc,
-          icon: 'mdi-puzzle-outline',
-          invoke: () => showPlugin(item.id),
-        })),
-      },
-      {
-        id: 'recent',
-        title: t('dialog.searchBar.recentSearches'),
-        items: keyword
-          ? []
-          : recentSearches.value.slice(0, 5).map(item => ({
-              id: nativePanelId('recent', item),
-              title: item,
-              icon: 'mdi-history',
-              keepOpen: true,
-              invoke: () => {
-                searchWord.value = item
-              },
-            })),
-      },
-    ],
-  }
-}
-
-type NativeResourceType = 'torrent' | 'subtitle'
-
-/** 每类资源独立保存站点和选择，互不覆盖。 */
-interface NativeResourceSelection {
-  sites: Site[]
-  selected: number[]
-  loading: boolean
-  ready: boolean
-  failed: boolean
-}
-const nativeResourceSelections = reactive<Record<NativeResourceType, NativeResourceSelection>>({
-  torrent: { sites: [], selected: [], loading: false, ready: false, failed: false },
-  subtitle: { sites: [], selected: [], loading: false, ready: false, failed: false },
-})
-
-/** 站点请求按类型隔离；失败保留显式重试，不能把失败当作无站点并搜索全部。 */
-async function loadNativeResourceSites(type: NativeResourceType) {
-  const state = nativeResourceSelections[type]
-  if (state.loading || state.ready) return
-  state.loading = true
-  state.failed = false
-  try {
-    const [sites, preferences] = await Promise.all([
-      api.get<Site[]>('site/'),
-      api.get<{ value?: number[] }>('system/setting/public/IndexerSites'),
-    ])
-    state.sites = sites.filter(site => site.is_active)
-    const available = new Set(state.sites.map(site => site.id))
-    state.selected = (preferences.value ?? []).filter(id => available.has(id))
-    if (!state.selected.length) state.selected = [...available]
-    state.ready = true
-  } catch (error) {
-    state.failed = true
-    console.error(error)
-  } finally {
-    state.loading = false
-  }
-}
-
-/** 复用站点选择弹窗；各资源类型的临时选择互不覆盖，取消不写回。 */
-function openNativeSiteSelection(type: NativeResourceType) {
-  const state = nativeResourceSelections[type]
-  nativeSiteSelection.value = type
-  siteSearchType.value = type
-  allSites.value = [...state.sites]
-  selectedSites.value = [...state.selected]
-  chooseSiteDialog.value = true
-}
-
-/** 将现有搜索状态投影为独立页面；宿主仅切换展示分组，不维护第二套业务接口。 */
-function nativeSearchPage(): NativePanelSource {
-  const keyword = searchWord.value?.trim() || ''
-  const existing = nativePanel()
-  const media: NativePanelEntry[] = hasSearchPermission.value
-    ? mediaSearchActions.value.map(action => ({
-        id: `media-${action.type}`,
-        title: action.title,
-        icon: action.icon,
-        subtitle: action.description,
-        children: [
-          {
-            id: `run-${action.type}`,
-            title: `${t('common.search')} ${action.title}`,
-            icon: 'search',
-            primary: true,
-            enabled: Boolean(keyword),
-            invoke: () => searchMedia(action.type),
-          },
-          ...mediaSearchSourceOptions.value[action.type].map(source => ({
-            id: `source-${action.type}-${source.value}`,
-            title: source.label,
-            selected: selectedMediaSearchSources[action.type].includes(source.value),
-            keepOpen: true,
-            invoke: () => {
-              const selected = selectedMediaSearchSources[action.type]
-              if (!selected.includes(source.value)) selected.push(source.value)
-              else if (selected.length > 1)
-                selectedMediaSearchSources[action.type] = selected.filter(value => value !== source.value)
-            },
-          })),
-        ],
-      }))
-    : []
-  const resources: NativePanelEntry[] = hasSearchPermission.value
-    ? (
-        [
-          ['torrent', t('dialog.searchBar.relatedResources')],
-          ['subtitle', t('dialog.searchBar.relatedSubtitles')],
-        ] as const
-      ).map(([type, title]) => {
-        const state = nativeResourceSelections[type]
-        return {
-          id: `resource-${type}`,
-          title,
-          icon: type === 'subtitle' ? 'mdi-subtitles-outline' : 'search',
-          keepOpen: true,
-          invoke: () => loadNativeResourceSites(type),
-          children: [
-            {
-              id: `run-resource-${type}`,
-              title: `${t('common.search')} ${title}`,
-              icon: 'search',
-              primary: true,
-              enabled: Boolean(keyword) && state.ready && state.selected.length > 0,
-              invoke: () => {
-                selectedSites.value = [...state.selected]
-                if (type === 'subtitle') searchSubtitle()
-                else searchTorrent()
-              },
-            },
-            ...(state.ready
-              ? [
-                  {
-                    id: `native-sites-select-${type}`,
-                    title:
-                      state.sites
-                        .filter(site => state.selected.includes(site.id))
-                        .map(site => site.name)
-                        .join('、') || t('common.noData'),
-                    keepOpen: true,
-                    invoke: () => openNativeSiteSelection(type),
-                  },
-                ]
-              : []),
-            ...(!state.ready
-              ? [
-                  {
-                    id: `native-sites-load-${type}`,
-                    title: state.loading ? t('common.loading') : t('common.retry'),
-                    subtitle: state.failed ? t('common.retry') : undefined,
-                    enabled: !state.loading,
-                    keepOpen: true,
-                    invoke: () => loadNativeResourceSites(type),
-                  },
-                ]
-              : []),
-          ],
-        }
-      })
-    : []
-  return {
-    ...existing,
-    sections: [
-      { id: 'media', title: t('common.media'), items: media },
-      { id: 'resources', title: t('resource.title'), items: resources },
-      {
-        id: 'local',
-        title: t('dialog.searchBar.functions'),
-        items: existing.sections[0].items.filter(item => item.id === 'history'),
-      },
-      ...existing.sections.slice(1),
-    ],
-  }
-}
-
-defineExpose({ focusSearchInput, nativePanel, nativeSearchPage })
+defineExpose({ focusSearchInput })
 
 onMounted(() => {
   // 搜索来源默认跟随全局媒体搜索数据源配置，保证基础设置生效
@@ -868,7 +544,7 @@ onMounted(() => {
 </script>
 <template>
   <component :is="searchOverlay" v-model="dialog" v-bind="searchOverlayProps">
-    <template v-if="showActivator" #activator="{ props: activatorProps }">
+    <template #activator="{ props: activatorProps }">
       <!-- 小屏入口保持图标形态，点击后打开全屏搜索弹窗。 -->
       <IconBtn
         v-if="!display.mdAndUp.value"
@@ -1198,7 +874,6 @@ onMounted(() => {
     v-model="chooseSiteDialog"
     :sites="allSites"
     :selected="selectedSites"
-    :selection-only="nativeSiteSelection !== null"
     @search="searchSites"
     @close="chooseSiteDialog = false"
     @reload="reloadSearchSites"

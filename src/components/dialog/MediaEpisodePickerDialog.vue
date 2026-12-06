@@ -27,19 +27,14 @@ const visible = computed({
 <template>
   <VDialog v-model="visible" max-width="760" scrollable>
     <VCard class="episode-picker">
-      <header class="episode-picker__header" data-native-dialog-header>
+      <header class="episode-picker__header">
         <span class="episode-picker__header-spacer" aria-hidden="true" />
-        <h2 data-native-dialog-title>{{ t('media.playback.chooseEpisode') }}</h2>
-        <IconBtn
-          data-native-dialog-close
-          :aria-label="t('common.close')"
-          class="episode-picker__close"
-          @click="visible = false"
-        >
+        <h2>{{ t('media.playback.chooseEpisode') }}</h2>
+        <IconBtn :aria-label="t('common.close')" class="episode-picker__close" @click="visible = false">
           <VIcon icon="mdi-close" />
         </IconBtn>
       </header>
-      <VCardText class="episode-picker__content" data-native-dialog-content>
+      <VCardText class="episode-picker__content">
         <div class="episode-picker__season-label">{{ t('media.playback.season') }}</div>
         <div class="episode-picker__seasons" role="tablist" :aria-label="t('media.playback.season')">
           <VBtn

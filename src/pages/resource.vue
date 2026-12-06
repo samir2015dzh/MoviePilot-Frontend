@@ -24,8 +24,6 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { SearchReplaceBatchCollector, isSearchReplaceBatchEvent } from '@/utils/searchStream'
 import { APP_LOCALE } from '@/plugins/i18n'
 import { isMediaDataSource, isValidMediaSourceId } from '@/utils/mediaId'
-import { useNativePageHeader } from '@/native/page'
-import { nativeChromeActive } from '@/native/layout'
 
 // 国际化
 const { t } = useI18n()
@@ -270,9 +268,8 @@ const resultType = computed(() => (activeSearchParams.value.result_type === 'sub
 // 是否为字幕搜索
 const isSubtitleSearch = computed(() => resultType.value === 'subtitle')
 
-// 原生 App 固定使用卡片；网页的持久化视图偏好保留，退出原生接管后继续恢复。
-const preferredViewType = ref<TorrentViewType>(normalizeTorrentViewType(localStorage.getItem('MPTorrentsViewType')))
-const viewType = computed<TorrentViewType>(() => (nativeChromeActive.value ? 'card' : preferredViewType.value))
+// 视图类型，从localStorage中读取上次的选择
+const viewType = ref<TorrentViewType>(normalizeTorrentViewType(localStorage.getItem('MPTorrentsViewType')))
 
 // 排序条件与方向，从localStorage中读取，让上次的选择在下次进入结果页时继续生效
 const torrentSortFieldStorageKey = 'MPTorrentsSortField'
@@ -316,7 +313,7 @@ const isRefreshed = ref(false)
 
 const viewToggleIcon = computed(() => (viewType.value === 'card' ? 'mdi-view-list-outline' : 'mdi-view-grid-outline'))
 
-/** 网页和 PWA 的视图切换复用原筛选结果；原生 App 不提供此动作。 */
+/** 视图切换复用原筛选结果。 */
 function toggleViewType() {
   changeViewType(viewType.value === 'card' ? 'row' : 'card')
 }
@@ -325,7 +322,7 @@ useDynamicButton({
   icon: viewToggleIcon,
   onClick: toggleViewType,
   permission: 'search',
-  show: computed(() => appMode.value && !nativeChromeActive.value && isRefreshed.value),
+  show: computed(() => appMode.value && isRefreshed.value),
 })
 
 // 是否正在重新搜索
@@ -432,9 +429,6 @@ watch(
   },
   { deep: true },
 )
-
-// 原生接管可能晚于缓存结果恢复；显示模式改变时重建对应分组，避免卡片列表为空。
-watch(nativeChromeActive, () => applyFilter())
 
 // 记住排序选择
 watch([() => torrentFilter.sortField.value, () => torrentFilter.sortType.value], ([field, type]) => {
@@ -1077,12 +1071,11 @@ function searchByStream(params: SearchParams, requestToken?: string, continuatio
   })
 }
 
-/** 仅允许网页切换并保存视图，原生接管期间的旧回调不能改变偏好。 */
+/** 切换并保存结果视图类型。 */
 function changeViewType(newType: TorrentViewType) {
-  if (nativeChromeActive.value) return
   if (viewType.value !== newType) {
     // 立即更新视图类型
-    preferredViewType.value = newType
+    viewType.value = newType
     localStorage.setItem('MPTorrentsViewType', newType)
 
     // 切换视图时重新应用筛选
@@ -1296,27 +1289,6 @@ onUnmounted(() => {
   clearProgressResetTimer()
   clearStreamPreviewState()
 })
-// 页面抬头的操作统一交给框架；可见性、加载和禁用状态沿用原搜索流程。
-useNativePageHeader({
-  actions: computed(() => [
-    {
-      title: t('resource.refreshSearch'),
-      icon: 'mdi-refresh',
-      show: showResultHeader.value,
-      loading: isRefreshing.value,
-      disabled: progressActive.value,
-      action: refreshSearch,
-    },
-    {
-      title: t('resource.loadNextPage'),
-      icon: 'mdi-page-next-outline',
-      show: showResultHeader.value && searchPagination.value.can_continue,
-      loading: loadingNextPage.value,
-      disabled: progressActive.value || isRefreshing.value,
-      action: loadNextPage,
-    },
-  ]),
-})
 </script>
 
 <template>
@@ -1391,11 +1363,7 @@ useNativePageHeader({
     </VFadeTransition>
 
     <!-- 结果抬头：保持和站点管理一致的页面标题结构，筛选控制交给下方工具条。 -->
-    <div
-      v-if="showResultHeader"
-      class="resource-page-header d-flex justify-space-between align-center mb-3"
-      data-native-page-heading
-    >
+    <div v-if="showResultHeader" class="resource-page-header d-flex justify-space-between align-center mb-3">
       <div class="resource-page-header__copy">
         <VPageContentTitle
           :title="isSubtitleSearch ? t('resource.subtitleSearchResults') : t('resource.searchResults')"

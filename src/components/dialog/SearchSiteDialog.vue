@@ -15,8 +15,6 @@ const props = defineProps({
     required: true,
   },
   selected: Array as PropType<number[]>,
-  // 原生独立搜索页先确认选择，再通过页面主按钮搜索。
-  selectionOnly: Boolean,
 })
 
 // 定义事件
@@ -188,10 +186,10 @@ const filteredSites = computed(() => {
           variant="flat"
           :disabled="selectedSites.length === 0"
           @click="confirmSearch"
-          :prepend-icon="selectionOnly ? 'mdi-check' : 'mdi-magnify'"
+          prepend-icon="mdi-magnify"
           class="d-flex align-center justify-center px-5"
         >
-          {{ t(selectionOnly ? 'common.confirm' : 'common.search') }}
+          {{ t('common.search') }}
         </VBtn>
       </VCardActions>
     </VCard>

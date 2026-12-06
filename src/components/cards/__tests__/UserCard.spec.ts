@@ -1,11 +1,8 @@
 import UserCard from '@/components/cards/UserCard.vue'
-import { nativeCardMenus } from '@/native/card'
-import { useUserStore } from '@/stores'
 import avatar1 from '@images/avatars/avatar-1.png'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { createUser } from '@tests/support/factories/user'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -216,48 +213,6 @@ describe('UserCard', () => {
     })
     mocks.openSharedDialog.mock.calls[0][2].save()
     expect(events.save).toHaveBeenCalledOnce()
-  })
-
-  it('projects editing and confirmed deletion through the existing native card menu', async () => {
-    mocks.apiDelete.mockResolvedValue({ success: true })
-    const { container, events } = await renderCard()
-    const root = container.querySelector('.user-card')!
-    const edit = readNativeCardMenu(root)!
-    expect(edit.title).toBe('Alice')
-    expect(edit.items).toEqual([
-      expect.objectContaining({ id: 'action-edit', title: '编辑', icon: 'mdi-pencil' }),
-      expect.objectContaining({ id: 'action-delete', title: '删除', icon: 'mdi-delete', destructive: true }),
-    ])
-    expect(await nativeCardMenus.menus.select(edit.presentationId, 'action-edit', () => {})).toBe(true)
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-    expect(mocks.openSharedDialog.mock.calls[0][1]).toMatchObject({ oper: 'edit', username: 'alice' })
-    const remove = readNativeCardMenu(root)!
-    expect(await nativeCardMenus.menus.select(remove.presentationId, 'action-delete', () => {})).toBe(true)
-    expect(mocks.confirm).toHaveBeenCalledOnce()
-    expect(mocks.apiDelete).toHaveBeenCalledWith('user/id/7')
-    expect(events.remove).toHaveBeenCalledOnce()
-  })
-
-  it.each([{ currentUserId: 7 }, { superUser: false }])('omits native deletion when forbidden (%j)', async options => {
-    const { container } = await renderCard(options)
-    const menu = readNativeCardMenu(container.querySelector('.user-card')!)!
-    expect(menu.items.map(item => item.id)).toEqual(['action-edit'])
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-delete', () => {})).toBe(false)
-    expect(mocks.confirm).not.toHaveBeenCalled()
-    expect(mocks.apiDelete).not.toHaveBeenCalled()
-  })
-
-  it('revokes deletion after permission changes and editing after the card is reused for another user', async () => {
-    const { container, rerender, user } = await renderCard()
-    const root = container.querySelector('.user-card')!
-    const remove = readNativeCardMenu(root)!
-    useUserStore().superUser = false
-    expect(await nativeCardMenus.menus.select(remove.presentationId, 'action-delete', () => {})).toBe(false)
-    expect(mocks.confirm).not.toHaveBeenCalled()
-    const edit = readNativeCardMenu(root)!
-    await rerender({ user: { ...user, id: 8, name: 'bob' } })
-    expect(await nativeCardMenus.menus.select(edit.presentationId, 'action-edit', () => {})).toBe(false)
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
   })
 
   it('does not offer deleting the current user', async () => {

@@ -8,7 +8,6 @@ import type {
   SubscrbieInfo,
 } from '@/api/types'
 import { useGlobalSettingsStore } from '@/stores'
-import { nativeChromeActive } from '@/native/layout'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
@@ -402,9 +401,8 @@ onBeforeMount(() => {
     :height="display.mdAndUp.value ? 'min(88dvh, 56rem)' : undefined"
     :fullscreen="!display.mdAndUp.value"
   >
-    <VCard class="subscribe-files-dialog" :class="{ 'subscribe-files-dialog--native': nativeChromeActive }">
+    <VCard class="subscribe-files-dialog">
       <VBtn
-        data-native-dialog-close
         class="subscribe-files-dialog__close"
         icon="mdi-close"
         variant="text"
@@ -874,14 +872,6 @@ onBeforeMount(() => {
   inset: -1.5rem;
   opacity: 0.12;
   pointer-events: none;
-}
-
-/* 原生 Sheet 已提供外框，头部作为独立卡片留白，避免沿用网页贴边的半圆角。 */
-.subscribe-files-dialog--native .subscribe-files-hero {
-  border: 1px solid var(--mp-border);
-  border-radius: var(--app-surface-radius);
-  margin-block: 0.75rem 0;
-  margin-inline: 1rem;
 }
 
 .subscribe-files-hero__content {

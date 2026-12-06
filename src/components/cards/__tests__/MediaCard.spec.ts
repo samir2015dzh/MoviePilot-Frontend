@@ -1,7 +1,5 @@
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
-import { nativeCardMenus } from '@/native/card'
-import { NativeLayoutAdapter } from '@/native/layout'
 import { clearCachedMediaSubscribeStatuses } from '@/utils/mediaStatusCache'
 import { clearMediaPosterPresentationCache, wasMediaPosterRevealed } from '@/utils/mediaPosterPresentationCache'
 import { fireEvent, waitFor } from '@testing-library/vue'
@@ -15,7 +13,7 @@ import { apiJson } from '@tests/support/msw/response'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
 import { setNavigatingState } from '@/utils/requestOptimizer'
 import { defineComponent, h, KeepAlive, nextTick, reactive, ref, type PropType } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   openSharedDialog: vi.fn(),
@@ -221,25 +219,6 @@ function installSearchHandlers(
   )
 }
 
-/** 只补充可见几何与已协商范围，菜单及回调均来自真实 MediaCard 指令。 */
-function nativeMediaMenu(container: Element) {
-  const card = getCard(container)
-  vi.spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(20, 100, 170, 255))
-  nativeCardMenus.setContext({ sessionId: 'media-card-test', routeRevision: 1 })
-  nativeCardMenus.synchronize()
-  const target = nativeCardMenus.targetFor(card)
-  return {
-    target,
-    menu: target && nativeCardMenus.menus.open(target.ownerId, target.menuId),
-  }
-}
-
-afterEach(() => {
-  nativeCardMenus.setContext(undefined)
-  new NativeLayoutAdapter(document, window).setActive(false)
-  delete window.MoviePilotNative
-})
-
 describe('MediaCard', () => {
   beforeEach(() => {
     invalidateSharedData()
@@ -253,123 +232,6 @@ describe('MediaCard', () => {
     mocks.openSharedDialog.mockReturnValue({ close: vi.fn(), id: 1, updateProps: vi.fn() })
   })
 
-  it('adds native search and subscribe actions while retaining both original buttons and search behavior', async () => {
-    const media = createMediaInfo({ tmdb_id: 9591, title: '长按媒体' })
-    installSearchHandlers([], [])
-    const { container } = await renderCard(media)
-    expect(nativeCardMenus.targetFor(getCard(container))).toBeUndefined()
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getActionButtons(container)).toHaveLength(2))
-    const buttons = getActionButtons(container)
-    expect(buttons).toHaveLength(2)
-    const { menu } = nativeMediaMenu(container)
-    expect(menu?.items.map(item => [item.title, item.icon])).toEqual([
-      ['搜索', 'mdi-magnify'],
-      ['订阅 · 未知', 'mdi-help-circle-outline'],
-    ])
-    expect(container.querySelector('[data-native-card-menu-trigger]')).toBeNull()
-    expect(getActionButtons(container)).toEqual(buttons)
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-search', vi.fn())).toBe(true)
-    await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
-    await fireEvent.click(buttons[0])
-    await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledTimes(2))
-    expect(mocks.routerPush.mock.calls[0]).toEqual(mocks.routerPush.mock.calls[1])
-    expect(mocks.routerPush.mock.calls[0][0]).toMatchObject({
-      path: '/resource',
-      query: { media_source: 'themoviedb', media_id: '9591', title: '长按媒体' },
-    })
-  })
-
-  it('adds playback to a native long-press menu only for an existing movie', async () => {
-    const adapter = new NativeLayoutAdapter(document, window)
-    adapter.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: vi.fn(),
-    }
-    server.use(mediaExistsHandler({ data: { item: { id: 'library-movie-1', server: 'Emby-客厅' } }, success: true }))
-    const media = createMediaInfo({ media_id: 'movie-1', tmdb_id: 9110, title: '可播放电影', type: '电影' })
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-
-    await waitFor(() => expect(nativeMediaMenu(container).menu?.items[0]?.title).toBe('播放'))
-    const { menu } = nativeMediaMenu(container)
-    const playbackOpen = vi.fn()
-    window.addEventListener('moviepilot:playback-open', playbackOpen, { once: true })
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-play', vi.fn())).toBe(true)
-
-    expect(playbackOpen).toHaveBeenCalledWith(
-      expect.objectContaining({
-        detail: { itemId: 'library-movie-1', server: 'Emby-客厅', title: '可播放电影' },
-      }),
-    )
-    window.removeEventListener('moviepilot:playback-open', playbackOpen)
-    adapter.setActive(false)
-  })
-
-  it('uses the original TV season subscription dialog for native and inline subscribe', async () => {
-    const media = createMediaInfo({ tmdb_id: 9592, type: '电视剧', season: 3 })
-    server.use(
-      querySubscribeByMediaHandler('9592', {}),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-      http.get(new URL('system/setting/public/DefaultTvSubscribeConfig', API_BASE_URL).href, () =>
-        apiJson({ value: {} }),
-      ),
-    )
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await waitFor(() => expect(nativeMediaMenu(container).menu?.items[1]?.enabled).toBe(true))
-    const { menu } = nativeMediaMenu(container)
-    expect(await nativeCardMenus.menus.select(menu!.presentationId, 'action-subscribe', vi.fn())).toBe(true)
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    const nativeProps = mocks.openSharedDialog.mock.calls[0][1]
-    expect(nativeProps).toMatchObject({ media, selectedSeason: undefined })
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await getSearchButton(container)
-    await fireEvent.click(getActionButtons(container)[1])
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledTimes(2))
-    expect(mocks.openSharedDialog.mock.calls[1][1]).toEqual(nativeProps)
-  })
-
-  it.each([
-    [true, false, ['搜索']],
-    [false, true, ['订阅 · 未知']],
-    [false, false, []],
-  ])('keeps original search=%s subscribe=%s permissions in the native menu', async (search, subscribe, titles) => {
-    const { container } = await renderCard(createMediaInfo({ tmdb_id: 9593 }), {
-      superUser: false,
-      permissions: { search, subscribe },
-    })
-    const { target, menu } = nativeMediaMenu(container)
-    expect(menu?.items.map(item => item.title) ?? []).toEqual(titles)
-    if (!titles.length) expect(target).toBeUndefined()
-  })
-
-  it.each([{ collection_id: 42 }, { media_id: '' }])(
-    'does not add native actions to a collection or missing identity: %j',
-    async overrides => {
-      const { container } = await renderCard(createMediaInfo({ tmdb_id: 9594, ...overrides }))
-      expect(nativeMediaMenu(container).target).toBeUndefined()
-    },
-  )
-
-  it('revokes an old selection when a reused card changes season or unmounts', async () => {
-    const media = reactive(createMediaInfo({ tmdb_id: 9595, type: '电视剧', season: 1 }))
-    const { container, unmount } = await renderCard(media)
-    const first = nativeMediaMenu(container)
-    media.season = 2
-    await nextTick()
-    nativeCardMenus.synchronize()
-    const target = nativeCardMenus.targetFor(getCard(container))!
-    expect(target.ownerId).not.toBe(first.target?.ownerId)
-    expect(await nativeCardMenus.menus.select(first.menu!.presentationId, 'action-search', vi.fn())).toBe(false)
-    const second = nativeCardMenus.menus.open(target.ownerId, target.menuId)!
-    unmount()
-    expect(await nativeCardMenus.menus.select(second.presentationId, 'action-search', vi.fn())).toBe(false)
-    expect(mocks.routerPush).not.toHaveBeenCalled()
-  })
-
   it('reflects the original subscribed heart state and unsubscribe action', async () => {
     const media = createMediaInfo({ tmdb_id: 9596, type: '电影' })
     server.use(
@@ -380,12 +242,7 @@ describe('MediaCard', () => {
     getStatusObservers()[0]?.trigger()
     await fireEvent.mouseEnter(getHoverArea(container))
     await waitFor(() => expect(getActionButtons(container)[1]).toHaveClass('text-error'))
-    expect(nativeMediaMenu(container).menu?.items[1]).toMatchObject({
-      title: '取消订阅',
-      icon: 'mdi-heart',
-      color: 'error',
-      selected: true,
-    })
+    expect(getActionButtons(container)[1]).toHaveAccessibleName('取消订阅')
   })
 
   it('loads exact subscribe and exists status only after entering the viewport', async () => {

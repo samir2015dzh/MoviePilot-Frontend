@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useToast } from 'vue-toastification'
 import api from '@/api'
 import type { NotificationConf, NotificationSwitchConf } from '@/api/types'
@@ -481,15 +480,6 @@ onMounted(() => {
 useSilentSettingRefresh(loadPageData, {
   active: computed(() => props.active && !editorDialogOpen.value),
 })
-/** 通知渠道严格复用原可用列表，不额外开放已被业务过滤的渠道。 */
-const nativeAddNotificationMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-notification',
-  title: t('setting.notification.channel'),
-  items: action =>
-    availableNotificationOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addNotification(item.value) }),
-    ),
-}))
 </script>
 
 <template>
@@ -535,7 +525,7 @@ const nativeAddNotificationMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal">
                 <VIcon icon="mdi-plus" />
-                <VMenu :activator="'parent'" :close-on-content-click="true" :native-menu="nativeAddNotificationMenu">
+                <VMenu :activator="'parent'" :close-on-content-click="true">
                   <VList>
                     <VListItem
                       v-for="item in availableNotificationOptions"

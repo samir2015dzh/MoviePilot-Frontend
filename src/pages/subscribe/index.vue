@@ -539,36 +539,6 @@ registerHeaderTab({
       color: filterButtonColor,
       class: 'settings-icon-button',
       dataAttr: 'filter-btn',
-      panel: () => ({
-        title: t('common.filter'),
-        search: { text: subscribeFilter.value, placeholder: t('subscribe.name') },
-        onQuery: value => {
-          subscribeFilter.value = value
-        },
-        sections: [
-          {
-            id: 'status',
-            title: t('common.status'),
-            items: filterOptions.value.map(option => ({
-              id: `status-${option.value}`,
-              title: option.label,
-              icon: option.icon,
-              selected: (subscribeStatusFilter.value || 'all') === option.value,
-              invoke: () => selectFilter(option.value),
-            })),
-          },
-          {
-            id: 'sort',
-            title: t('subscribe.sortTitle'),
-            items: sortOptions.value.map(option => ({
-              id: `sort-${option.value}`,
-              title: option.label,
-              selected: currentSortBy.value === option.value,
-              invoke: () => selectSubscribeSort(option.value),
-            })),
-          },
-        ],
-      }),
       permission: 'subscribe',
       action: () => {
         filterSubscribeDialog.value = true
@@ -586,7 +556,7 @@ registerHeaderTab({
     },
     {
       icon: 'mdi-checkbox-multiple-marked-outline',
-      // 注册对象保留响应式读取，进入或退出批量选择后同步原生操作名称。
+      // 注册对象保留响应式读取，进入或退出批量选择后同步操作名称。
       get title() {
         return t(subscribeBatchState.value.enabled ? 'subscribe.exitBatchMode' : 'subscribe.batchOperation')
       },

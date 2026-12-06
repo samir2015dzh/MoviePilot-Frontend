@@ -4,7 +4,6 @@ import VerticalNav from '@layouts/components/VerticalNav.vue'
 import { usePWA } from '@/composables/usePWA'
 import { useShellScrollState } from '@/composables/useShellScrollState'
 import { useFooterDockHeight } from '@/composables/useFooterDockHeight'
-import { nativeChromeActive } from '@/native/layout'
 
 export default defineComponent({
   setup(props, { slots }) {
@@ -86,8 +85,7 @@ export default defineComponent({
         {
           class: 'layout-navbar',
           'data-shell-navbar-state': shellScroll.state.value,
-          inert: nativeChromeActive.value || (appMode.value && shellScroll.state.value === 'compact') ? '' : undefined,
-          'aria-hidden': nativeChromeActive.value ? 'true' : undefined,
+          inert: appMode.value && shellScroll.state.value === 'compact' ? '' : undefined,
         },
         [
           h(

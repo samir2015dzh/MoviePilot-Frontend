@@ -115,7 +115,6 @@ describe('跨明暗可读性与表面契约守卫', () => {
   it('禁止在业务样式中新增原始 rgb(var(--v-theme-*)) 语义前景色，统一使用 --mp-*-fg 令牌', () => {
     const files = collectSourceFiles(srcDir, ['.vue', '.scss']).filter(
       file =>
-        !file.startsWith('src/native') &&
         !file.startsWith('src/styles/__tests__/') &&
         file !== 'src/styles/tokens.scss' &&
         !LEGACY_RAW_SEMANTIC_FG_ALLOWLIST.has(file),

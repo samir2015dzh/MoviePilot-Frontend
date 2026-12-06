@@ -7,7 +7,6 @@ import { globalLoadingStateManager } from '@/utils/loadingStateManager'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt.vue'
 import GithubTokenPrompt from '@/components/github/GithubTokenPrompt.vue'
 import SharedDialogHost from '@/components/dialog/SharedDialogHost.vue'
-import NativeNavigationHost from '@/components/native/NativeNavigationHost.vue'
 import { completeLaunchLoading } from '@/composables/useLaunchLoading'
 import { usePWA } from '@/composables/usePWA'
 import { useSystemColorScheme } from '@/composables/useSystemColorScheme'
@@ -19,7 +18,6 @@ import { loadMediaSources } from '@/composables/useMediaSources'
 import { loadModuleCatalog } from '@/composables/useModuleCatalog'
 import { loadStorageCatalog } from '@/composables/useStorageOptions'
 import { useAppActivityLifecycle } from '@/composables/useAppActivityLifecycle'
-const nativeTransportAvailable = typeof window !== 'undefined' && window.MoviePilotNative?.transportVersion === 1
 const LAUNCH_MIN_VISIBLE_MS = 320
 const LAUNCH_MAX_WAIT_MS = 1200
 const LAUNCH_EXIT_DURATION_MS = 180
@@ -115,12 +113,6 @@ function handlePageVisibleConnectionCheck() {
     offlineStatus.requestConnectionCheck()
   }
 }
-
-// 原生容器从后台回到前台时立即复核服务连接。
-watch(appActivityState, (state, previousState) => {
-  if (state !== 'active' || !nativeTransportAvailable || !isLogin.value) return
-  if (previousState === 'passive' || previousState === 'suspended') offlineStatus.requestConnectionCheck()
-})
 
 // 初始化登录后的全局设置和用户设置状态。
 async function initializeAuthenticatedState() {
@@ -295,11 +287,10 @@ onUnmounted(() => {
     <!-- 页面内容 -->
     <VApp>
       <RouterView />
-      <NativeNavigationHost v-if="nativeTransportAvailable" />
       <!-- 全局共享弹窗入口，列表与卡片按需在这里挂载业务弹窗。 -->
       <SharedDialogHost />
-      <!-- 原生容器已安装为 App，无需再提示安装 PWA；桥接降级时也不展示。 -->
-      <PWAInstallPrompt v-if="!nativeTransportAvailable" />
+      <!-- PWA 安装提示 -->
+      <PWAInstallPrompt />
       <!-- GitHub Token 一次性设置提示 -->
       <GithubTokenPrompt />
     </VApp>

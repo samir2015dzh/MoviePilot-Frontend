@@ -1,6 +1,5 @@
 <!-- eslint-disable sonarjs/no-duplicate-string -->
 <script lang="ts" setup>
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useToast } from 'vue-toastification'
 import api, { getApiErrorMessage } from '@/api'
 import { listTransferDirectories, saveStorageInstances } from '@/api/storage'
@@ -416,17 +415,6 @@ onMounted(() => {
 useSilentSettingRefresh(loadPageData, {
   active: computed(() => props.active),
 })
-/** 添加存储菜单保留原可用类型与末尾自定义入口的顺序。 */
-const nativeAddStorageMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-storage',
-  title: t('setting.directory.storage'),
-  items: action => [
-    ...storageOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addStorage(item.value) }),
-    ),
-    action('custom', { title: t('storage.custom'), invoke: () => addStorage('custom') }),
-  ],
-}))
 </script>
 
 <template>
@@ -471,7 +459,7 @@ const nativeAddStorageMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal" :disabled="storageSaving || !storagesLoaded">
                 <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click :native-menu="nativeAddStorageMenu">
+                <VMenu activator="parent" close-on-content-click>
                   <VList>
                     <VListItem v-for="item in storageOptions" :key="item.value" @click="addStorage(item.value)">
                       <VListItemTitle>{{ item.title }}</VListItemTitle>

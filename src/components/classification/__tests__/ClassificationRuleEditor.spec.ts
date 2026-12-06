@@ -8,8 +8,6 @@ import ClassificationRuleEditor from '@/components/classification/Classification
 import userEvent from '@testing-library/user-event'
 import { fireEvent, screen, within } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
-import { nativeCardMenus } from '@/native/card'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('vuedraggable', async () => {
@@ -156,18 +154,6 @@ describe('ClassificationRuleEditor', () => {
       'confirm',
       vi.fn(() => true),
     )
-  })
-
-  it('排序后原生菜单仍复制同一条规则，并使用最新位置', async () => {
-    const rules = ['a', 'b', 'c', 'd'].map(id => createRule({ id, name: `规则 ${id}` }))
-    const editor = await renderEditor(rules)
-    const root = editor.container.querySelectorAll('.classification-rule')[1]!
-    const menu = readNativeCardMenu(root)!
-    expect(menu.items.map(item => item.id)).toEqual(['action-up', 'action-down', 'action-copy', 'action-delete'])
-    await userEvent.click(screen.getByRole('button', { name: '模拟拖拽反转' }))
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-copy', () => {})).toBe(true)
-    expect(editor.latestRules().map(rule => rule.id)).toEqual(['d', 'c', 'b', 'b-copy', 'a'])
-    expect(editor.latestRules()[3]!.name).toContain('规则 b')
   })
 
   it('新增、复制和删除规则，并为副本生成独立稳定 ID', async () => {

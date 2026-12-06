@@ -1,7 +1,7 @@
 /* stylelint-disable no-descending-specificity */
 
 // 全局语义设计令牌定义页面画布、卡片层级、前景对比度、状态胶囊与几何间隙
-// 浅色为默认值，深色随系统配色切换，兼容网页端、独立应用与原生套壳容器
+// 浅色为默认值，深色随系统配色切换，兼容网页端与独立应用
 html {
   --mp-bg-rgb: 242, 242, 247;
   --mp-surface-rgb: 255, 255, 255;
@@ -170,11 +170,6 @@ html:where([data-color-scheme='dark']) {
   --mp-bg: rgb(var(--v-theme-background));
   --mp-surface: rgb(var(--v-theme-surface));
   --mp-card: var(--mp-surface);
-}
-
-// 原生套壳由宿主系统接管底部导航安全区，网页列表不再重复叠加悬浮按钮留白
-html[data-native-chrome='active'] {
-  --mp-bottom-clearance: 0px;
 }
 
 body {

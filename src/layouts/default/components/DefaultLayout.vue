@@ -28,8 +28,6 @@ import { usePWA } from '@/composables/usePWA'
 import { useCompactFabStackTouch } from '@/composables/useCompactFabStackTouch'
 import OfflinePage from './OfflinePage.vue'
 import SystemUpdatePrompt from '@/components/system/SystemUpdatePrompt.vue'
-import { nativeHeaderRegistration } from '@/native/registry'
-import { nativeChromeActive } from '@/native/layout'
 import type {
   DynamicHeaderTabConfig as DynamicHeaderTab,
   DynamicHeaderTabButton,
@@ -67,13 +65,13 @@ const organizeMenus = ref<NavMenu[]>([])
 const systemMenus = ref<NavMenu[]>([])
 
 const navbarExtraHeight = computed(() => {
-  const dynamicTabHeight = showDynamicHeaderTab.value ? 2.75 : 0
+  const dynamicTabHeight = hasDynamicHeaderTab.value ? 2.75 : 0
 
   return `${dynamicTabHeight}rem`
 })
 
 const mainContentPaddingTop = computed(() => {
-  const dynamicTabPadding = showDynamicHeaderTab.value ? 3.25 : 0
+  const dynamicTabPadding = hasDynamicHeaderTab.value ? 3.25 : 0
 
   return `${dynamicTabPadding}rem`
 })
@@ -87,7 +85,7 @@ type DynamicHeaderTabWindow = Window & {
 }
 
 // 提供动态标签页注册和获取的方法
-const dynamicHeaderTab = nativeHeaderRegistration
+const dynamicHeaderTab = ref<DynamicHeaderTab | null>(null)
 
 /** 注册当前页面的动态标签页。 */
 const registerDynamicHeaderTab = (tab: DynamicHeaderTab) => {
@@ -154,9 +152,6 @@ const visibleDynamicHeaderTabItems = computed(() => {
 // 当前路由是否注册了动态标签页。
 const hasDynamicHeaderTab = computed(() => visibleDynamicHeaderTabItems.value.length > 0)
 
-// 原生套壳由宿主呈现页签，网页不再重复显示标签页栏。
-const showDynamicHeaderTab = computed(() => hasDynamicHeaderTab.value && !nativeChromeActive.value)
-
 const visibleDynamicHeaderButtons = computed(() => {
   if (!hasDynamicHeaderTab.value) return []
 
@@ -211,7 +206,7 @@ function resolveHeaderButtonLoading(button: DynamicHeaderTabButton) {
   return resolveMaybeRefValue(button.loading, false)
 }
 
-/** 网页与原生保持相同的禁用状态，避免导航模式切换后执行不可用操作。 */
+/** 解析按钮禁用状态，避免导航模式切换后执行不可用操作。 */
 function resolveHeaderButtonDisabled(button: DynamicHeaderTabButton) {
   return resolveMaybeRefValue(button.disabled, false)
 }
@@ -397,7 +392,7 @@ onMounted(async () => {
 
     <!-- 👉 Dynamic Header Tab -->
     <template #dynamic-header-tab>
-      <div v-if="showDynamicHeaderTab">
+      <div v-if="hasDynamicHeaderTab">
         <HeaderTab
           :items="visibleDynamicHeaderTabItems"
           :model-value="dynamicHeaderTab!.modelValue"
@@ -435,7 +430,6 @@ onMounted(async () => {
   <!-- 👉 Plugin Quick Access -->
   <QuickAccess
     :visible="showPluginQuickAccess"
-    :native-enabled="canAdmin"
     @open="handleOpenPluginQuickAccess"
     @close="handleClosePluginQuickAccess"
     @plugin-click="handlePluginClick"

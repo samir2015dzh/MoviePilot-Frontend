@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { debounce } from 'lodash-es'
 import { useToast } from 'vue-toastification'
-import api, { getApiBusinessErrorMessage, isApiBusinessFailure } from '@/api'
+import api, { isApiBusinessFailure } from '@/api'
 import { listStorageOptions } from '@/api/storage'
 import type {
-  FileItem,
   StorageOption,
   TransferHistory,
   TransferHistoryDeleteResult,
@@ -32,9 +29,6 @@ import type { PropType } from 'vue'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import { getNameTail } from '@/components/filebrowser/tailEllipsis'
-import { useNativePageHeader } from '@/native/page'
-import { nativeChromeActive } from '@/native/layout'
-import { canUseNativeMediaPlayback, isLocalPlayableMediaFile, playLocalMediaFile } from '@/utils/mediaPlayback'
 
 const TransferHistoryDeleteDialog = defineAsyncComponent(
   () => import('@/components/dialog/TransferHistoryDeleteDialog.vue'),
@@ -1078,26 +1072,7 @@ async function transferDone() {
   await refreshDataAfterOperation()
 }
 
-/** 两种响应式记录共用原菜单；清理失败恢复项保持原位置和管理权限。 */
-function nativeHistoryMenu(item: TransferHistory): NativeCardMenuBinding {
-  return {
-    key: item.id,
-    title: getHistoryDisplayTitle(item),
-    available: () => historyViewActive && !mobileBatchMode.value,
-    items: () =>
-      getDropdownItems(item).map(menu =>
-        nativeCardAction(menu.value, {
-          title: menu.title,
-          icon: menu.props.prependIcon,
-          color: menu.props.color,
-          enabled: !menu.props.disabled,
-          invoke: menu.props.click,
-        }),
-      ),
-  }
-}
-
-/** 单条记录菜单项，网页菜单与原生卡片菜单共用。 */
+/** 单条记录菜单项。 */
 interface HistoryMenuItem {
   title: string
   value: number
@@ -1131,19 +1106,6 @@ function getDropdownItems(item: TransferHistory) {
       },
     },
   ]
-  const playbackFile = getHistoryPlaybackFile(item)
-  if (playbackFile && canUseNativeMediaPlayback()) {
-    items.unshift({
-      title: t('transferHistory.actions.play'),
-      value: 4,
-      props: {
-        prependIcon: 'mdi-play',
-        click: () => {
-          void playHistoryFile(item, playbackFile)
-        },
-      },
-    })
-  }
   if (item.cleanup_status === 'failed') {
     // 清理失败恢复项固定放在删除之前。
     items.splice(items.length - 1, 0, {
@@ -1159,31 +1121,6 @@ function getDropdownItems(item: TransferHistory) {
     })
   }
   return items
-}
-
-/** 成功记录只选择目标文件；失败记录只选择源文件，不播放目录或整季条目。 */
-function getHistoryPlaybackFile(item: TransferHistory): FileItem | undefined {
-  const storedFile = item.status ? item.dest_fileitem : item.src_fileitem
-  const path = storedFile?.path || (item.status ? item.dest : item.src)
-  if (!path) return undefined
-  const file: FileItem = {
-    ...storedFile,
-    storage: storedFile?.storage || (item.status ? item.dest_storage : item.src_storage) || 'local',
-    type: storedFile?.type || 'file',
-    name: storedFile?.name || path.split(/[\\/]/).at(-1) || path,
-    path,
-  }
-  return isLocalPlayableMediaFile(file) ? file : undefined
-}
-
-/** 为历史菜单中选中的唯一文件签发票据，并将失败反馈留在原页面。 */
-async function playHistoryFile(item: TransferHistory, file: FileItem) {
-  try {
-    await playLocalMediaFile(file, getHistoryDisplayTitle(item))
-  } catch (error) {
-    console.error(error)
-    $toast.error(getApiBusinessErrorMessage(error) || t('transferHistory.playbackFailed'))
-  }
 }
 
 // 生成历史记录页地址，确保刷新入口和分页入口使用一致的查询参数。
@@ -1787,42 +1724,6 @@ useDynamicButton({
   show: computed(() => appMode.value),
 })
 
-useNativePageHeader({
-  actions: computed(() => [
-    {
-      title: t('transferHistory.statusFilter.label'),
-      icon: 'mdi-filter-multiple-outline',
-      dataAttr: 'history-status-filter-btn',
-      panel: () => ({
-        title: t('transferHistory.statusFilter.label'),
-        sections: [
-          {
-            id: 'history-status',
-            items: statusFilterItems.value.map(option => ({
-              id: option.value,
-              title: option.title,
-              icon: option.icon,
-              selected: statusFilter.value === option.value,
-              invoke: () => selectStatusFilter(option.value),
-            })),
-          },
-        ],
-      }),
-      action: () => {
-        mobileStatusFilterMenu.value = true
-      },
-    },
-    {
-      title: mobileBatchMode.value
-        ? t('transferHistory.actions.exitBatchSelect')
-        : t('transferHistory.actions.batchSelect'),
-      icon: 'mdi-checkbox-multiple-marked-outline',
-      permission: 'manage',
-      action: toggleMobileBatchMode,
-    },
-  ]),
-})
-
 // 初始加载数据
 onMounted(() => {
   void loadStorages()
@@ -1876,65 +1777,6 @@ onUnmounted(() => {
   deactivateHistoryView()
   closeProgressDialog()
 })
-/** 桌面状态菜单与移动端既有投影共用原状态枚举和选择方法。 */
-const nativeStatusMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'history-status',
-  title: t('transferHistory.statusFilter.label'),
-  items: action =>
-    statusFilterItems.value.map(option =>
-      action(option.value, {
-        title: option.title,
-        icon: option.icon,
-        color: option.color,
-        selected: statusFilter.value === option.value,
-        invoke: () => selectStatusFilter(option.value),
-      }),
-    ),
-}))
-
-/** 整理排序沿用字段和方向，保持原菜单选择后展开的行为及分隔条。 */
-const nativeSortMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'history-sort',
-  title: t('transferHistory.desktop.sort'),
-  items: action => [
-    ...desktopSortOptions.value.map(option =>
-      action(`field:${option.value}`, {
-        title: option.title,
-        selected: (desktopSortBy.value[0]?.key || '') === option.value,
-        keepOpen: true,
-        invoke: () => setDesktopSort(option.value),
-      }),
-    ),
-    { id: 'sort-order', kind: 'separator' },
-    action('order', {
-      title: desktopSortBy.value[0]?.order === 'desc' ? t('common.ascending') : t('common.descending'),
-      icon: desktopSortBy.value[0]?.order === 'desc' ? 'mdi-sort-descending' : 'mdi-sort-ascending',
-      enabled: desktopSortBy.value.length > 0,
-      keepOpen: true,
-      invoke: toggleDesktopSortOrder,
-    }),
-  ],
-}))
-
-/** 视图布局只切换原分组状态，不改变数据查询、选中集合或业务操作。 */
-const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'history-grouping',
-  title: t('transferHistory.groupMode'),
-  items: action => [
-    action('list', {
-      title: t('transferHistory.listMode'),
-      icon: 'mdi-format-list-bulleted',
-      selected: !group.value,
-      invoke: () => setDesktopGrouping(false),
-    }),
-    action('group', {
-      title: t('transferHistory.groupMode'),
-      icon: 'mdi-format-list-group',
-      selected: group.value,
-      invoke: () => setDesktopGrouping(true),
-    }),
-  ],
-}))
 </script>
 
 <template>
@@ -1966,7 +1808,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
           hide-details
           clearable
         />
-        <VMenu location="bottom end" :native-menu="nativeStatusMenu">
+        <VMenu location="bottom end">
           <template #activator="{ props }">
             <IconBtn
               v-bind="props"
@@ -1995,7 +1837,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VListItem> </VList
           ></VCard>
         </VMenu>
-        <VMenu location="bottom end" :close-on-content-click="false" :native-menu="nativeSortMenu">
+        <VMenu location="bottom end" :close-on-content-click="false">
           <template #activator="{ props }">
             <IconBtn
               v-bind="props"
@@ -2031,7 +1873,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
             </VList></VCard
           >
         </VMenu>
-        <VMenu location="bottom end" :native-menu="nativeGroupingMenu">
+        <VMenu location="bottom end">
           <template #activator="{ props }">
             <IconBtn
               v-bind="props"
@@ -2178,7 +2020,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
         <tr :ref="itemRef" class="transfer-history-desktop-record-row" :data-history-id="item.id">
           <td :colspan="columns.length">
             <article
-              v-native-card-menu="nativeHistoryMenu(item)"
               class="transfer-history-desktop-record"
               :class="{
                 'transfer-history-desktop-record--child': group,
@@ -2269,7 +2110,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     </template>
                   </VTooltip>
                   <IconBtn
-                    data-native-card-menu-trigger
                     :aria-label="t('transferHistory.desktop.recordActions', { title: getHistoryDisplayTitle(item) })"
                   >
                     <VIcon icon="mdi-dots-vertical" />
@@ -2324,7 +2164,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
   </section>
 
   <section v-else class="transfer-history-mobile-page">
-    <div v-if="!nativeChromeActive" class="transfer-history-mobile-titlebar">
+    <div class="transfer-history-mobile-titlebar">
       <VPageContentTitle
         :title="t('navItems.mediaOrganize')"
         class="transfer-history-mobile-title my-0"
@@ -2444,7 +2284,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
       >
         <template #default="{ item }">
           <article
-            v-native-card-menu="nativeHistoryMenu(item)"
             class="transfer-history-mobile-record"
             :class="{
               'transfer-history-mobile-record--batch': mobileBatchMode,
@@ -2511,7 +2350,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
                 @update:model-value="checked => toggleHistorySelection(item, checked)"
               />
 
-              <IconBtn v-else data-native-card-menu-trigger class="transfer-history-mobile-record__menu" size="small">
+              <IconBtn v-else class="transfer-history-mobile-record__menu" size="small">
                 <VIcon icon="mdi-dots-vertical" />
                 <VMenu activator="parent" close-on-content-click>
                   <VList>
@@ -2752,7 +2591,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
 
 .transfer-history-desktop-virtual > .v-table__wrapper {
   padding-inline: 0;
-  // 队列悬浮按钮压在列表右下角，末尾留白让最后一条记录能滚到按钮上方（原生套壳下自动归零）。
+  // 队列悬浮按钮压在列表右下角，末尾留白让最后一条记录能滚到按钮上方。
   padding-block-end: var(--mp-bottom-clearance);
   border-radius: inherit;
 }
@@ -3092,7 +2931,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
   flex-direction: column;
   gap: 1rem;
   min-block-size: 100%;
-  // 列表末尾预留悬浮按钮高度：网页端在原生底部避让基础上补足队列栈抬高距离，原生套壳下随 --mp-bottom-clearance 归零。
+  // 列表末尾预留悬浮按钮高度：在底部避让基础上补足队列栈抬高距离。
   padding-block: 0.25rem calc(var(--mp-bottom-clearance) + 2rem);
   padding-inline: 0.35rem;
 }
@@ -3188,12 +3027,6 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
   grid-template-rows: auto auto;
   padding-block: 0.85rem 0.75rem;
   padding-inline: 1rem 0.85rem;
-}
-
-// 原生菜单隐藏按钮后收起菜单列；批量选择仍为复选框保留位置。
-.transfer-history-mobile-record[data-native-card-menu-ready]:not(.transfer-history-mobile-record--batch)
-  .transfer-history-mobile-record__header {
-  grid-template-columns: 3.5rem minmax(0, 1fr) auto;
 }
 
 .transfer-history-mobile-record__poster-wrapper {

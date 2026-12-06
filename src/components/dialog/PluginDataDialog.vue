@@ -185,8 +185,6 @@ onMounted(() => {
     </VCard>
     <!-- Vue 渲染模式 -->
     <VCard v-else-if="renderMode === 'vue'">
-      <!-- 原生栏始终调用宿主的关闭事件，联邦内容加载或更换标题栏时也不能丢失关闭能力。 -->
-      <button hidden aria-hidden="true" type="button" data-native-dialog-close @click="emit('close')" />
       <VCardText class="pa-0">
         <component
           :is="dynamicComponent"

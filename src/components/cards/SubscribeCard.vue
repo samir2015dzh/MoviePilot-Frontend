@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
 import { formatDateDifference } from '@/@core/utils/formatters'
@@ -279,7 +278,7 @@ const compactStateText = computed(
 // 常态分集计数使用高对比正文色突出数字，执行反馈与纯状态词保留语义强调色。
 const isCompactNumericProgress = computed(() => !executionStateDisplay.value && Boolean(subscribeProgressText.value))
 
-// 手机底座右侧辅助元信息：有进度展示百分比，无进度展示年份，平衡原生隐藏三点菜单后的留白。
+// 手机底座右侧辅助元信息：有进度展示百分比，无进度展示年份。
 const mobileTrailingMetaText = computed(() => {
   if (executionStateDisplay.value) return ''
   if (hasSubscribeProgress.value) return `${getPercentage()}%`
@@ -536,22 +535,6 @@ const dropdownItems = computed(() => [
   },
 ])
 
-/** 桌面和移动菜单共享同一订阅来源；批量选择或排序时不触发原生操作。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: props.media?.id,
-  title: props.media?.name,
-  available: () => !props.sortable && !props.batchMode,
-  items: () =>
-    dropdownItems.value.map(item =>
-      nativeCardAction(item.value, {
-        title: item.title,
-        icon: item.props.prependIcon,
-        color: item.props.color,
-        invoke: item.props.click,
-      }),
-    ),
-}))
-
 // 监听插件窗口状态变化
 watch(
   () => props.media?.page_open,
@@ -698,7 +681,6 @@ function handleCardClick() {
             }"
           >
             <VCard
-              v-native-card-menu="nativeCardMenu"
               :key="props.media?.id"
               class="subscribe-card flex flex-col h-full overflow-hidden"
               :class="{
@@ -721,7 +703,7 @@ function handleCardClick() {
                 <VIcon :icon="bestVersionBadge.icon" color="white" size="16" />
               </div>
               <div v-if="!props.sortable && display.smAndUp.value" class="me-n3 absolute top-1 right-4">
-                <IconBtn data-native-card-menu-trigger :aria-label="t('nav.more')" @click.stop>
+                <IconBtn :aria-label="t('nav.more')" @click.stop>
                   <VIcon icon="mdi-dots-vertical" color="white" />
                   <VMenu activator="parent" close-on-content-click>
                     <VList>
@@ -857,7 +839,6 @@ function handleCardClick() {
                       </span>
 
                       <IconBtn
-                        data-native-card-menu-trigger
                         v-if="!props.sortable"
                         class="subscribe-card-mobile-menu"
                         size="small"
@@ -1032,11 +1013,6 @@ function handleCardClick() {
  */
 .subscribe-card-shell {
   border-radius: var(--app-surface-radius);
-}
-
-/* 原生长按使用卡片矩形定位预览；上浮和缩放会被位置校验当成布局变化而撤销菜单。 */
-.subscribe-card-shell:has([data-native-card-menu-ready]) {
-  transform: none;
 }
 
 .subscribe-card {
@@ -1485,12 +1461,7 @@ button.subscribe-card-mobile-state:active {
   }
 
   .subscribe-card-shell:not(
-      :has(
-        [data-native-card-menu-ready],
-        .cursor-move,
-        .subscribe-card-mobile-menu:active,
-        button.subscribe-card-mobile-state:active
-      )
+      :has(.cursor-move, .subscribe-card-mobile-menu:active, button.subscribe-card-mobile-state:active)
     ):active {
     transform: scale(0.978);
   }

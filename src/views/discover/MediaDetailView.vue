@@ -3,8 +3,6 @@ import { getSharedConfiguration } from '@/api/configuration'
 import { getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
 import { getSharedData, invalidateSharedData, invalidateSharedDataKey } from '@/utils/sharedDataCache'
 import { useToast } from 'vue-toastification'
-import { nativeChromeActive } from '@/native/layout'
-import { useNativePageHeader } from '@/native/page'
 import PersonCardSlideView from './PersonCardSlideView.vue'
 import MediaCardSlideView from './MediaCardSlideView.vue'
 import MediaCommentView from './MediaCommentView.vue'
@@ -938,27 +936,8 @@ function handleSearch(resultType: 'torrent' | 'subtitle' = 'torrent', options: M
   })
 }
 
-// 将已解析的媒体服务器条目交给原生 App，网页继续使用兼容的媒体服务器入口。
-function requestNativePlayback(itemId: string, title: string, season?: number, episode?: number, server?: string) {
-  const transport = window.MoviePilotNative
-  if (!nativeChromeActive.value || transport?.playbackVersion !== 1) return false
-  window.dispatchEvent(
-    new CustomEvent('moviepilot:playback-open', {
-      detail: {
-        itemId,
-        title,
-        ...(server ? { server } : {}),
-        ...(season !== undefined ? { season } : {}),
-        ...(episode !== undefined ? { episode } : {}),
-      },
-    }),
-  )
-  return true
-}
-
-// 打开电影或单集；只有普通网页回退到媒体服务器自身的播放页面。
-async function playMediaServerItem(itemId: string, title: string, season?: number, episode?: number, server?: string) {
-  if (requestNativePlayback(itemId, title, season, episode, server)) return
+// 打开电影或单集对应的媒体服务器播放页面。
+async function playMediaServerItem(itemId: string) {
   try {
     const result = await api.get<{ item_id: string; server_id: string; server_type: string; url: string }>(
       `mediaserver/play/${encodeURIComponent(itemId)}`,
@@ -1026,19 +1005,11 @@ function changePlayEpisodeSeason(season: number | null) {
   void loadSeasonEpisodes(season)
 }
 
-// 按所选条目标识开始播放，电视剧播放器标题带上季号和集号。
+// 按所选单集的条目标识开始播放。
 async function playSelectedEpisode(item: PlayableEpisode) {
-  const season = playEpisodeSeason.value
-  if (season === null) return
+  if (playEpisodeSeason.value === null) return
   playEpisodeDialog.value = false
-  const label = `S${String(season).padStart(2, '0')}E${String(item.episode).padStart(2, '0')}`
-  await playMediaServerItem(
-    item.itemId,
-    `${mediaDetail.value.title} · ${label}${item.name ? ` · ${item.name}` : ''}`,
-    season,
-    item.episode,
-    existsServer.value,
-  )
+  await playMediaServerItem(item.itemId)
 }
 
 // 电影直接播放；电视剧必须先明确选择已入库的单集。
@@ -1047,13 +1018,7 @@ async function handlePlay() {
     await openPlayEpisodePicker()
     return
   }
-  await playMediaServerItem(
-    existsItemId.value,
-    mediaDetail.value.title || mediaProps.title || '',
-    undefined,
-    undefined,
-    existsServer.value,
-  )
+  await playMediaServerItem(existsItemId.value)
 }
 
 // 删除订阅处理
@@ -1116,9 +1081,6 @@ onUnmounted(() => {
   mappingRequestId++
   window.removeEventListener('resize', updateEpisodeGroupScrollState)
 })
-useNativePageHeader({
-  title: () => mediaDetail.value.title || mediaProps.title,
-})
 </script>
 
 <template>
@@ -1151,10 +1113,7 @@ useNativePageHeader({
               <span>{{ t('media.status.inLibrary') }}</span>
             </span>
           </div>
-          <h1
-            class="d-flex flex-column flex-lg-row align-baseline justify-center justify-lg-start"
-            data-native-page-title
-          >
+          <h1 class="d-flex flex-column flex-lg-row align-baseline justify-center justify-lg-start">
             <div class="align-self-center align-self-lg-end">
               {{ mediaDetail.title }}
             </div>

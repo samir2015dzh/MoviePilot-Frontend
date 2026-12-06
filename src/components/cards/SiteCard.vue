@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import type { PropType } from 'vue'
 import { getDisplayImageUrl, getLogoUrl } from '@/utils/imageUtils'
 import { useGlobalSettingsStore } from '@/stores'
@@ -259,27 +258,6 @@ function onSiteResourceDone() {
   emit('refresh-stats', cardProps.site?.domain)
 }
 
-/** 站点卡片只登记原更多菜单；测试、用户数据与更新按钮仍保留各自的独立功能。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: cardProps.site?.id,
-  title: cardProps.site?.name,
-  available: () => !cardProps.sortable,
-  items: () => [
-    nativeCardAction('edit', {
-      title: t('site.actions.edit'),
-      icon: 'mdi-file-edit-outline',
-      color: 'info',
-      invoke: handleSiteEdit,
-    }),
-    nativeCardAction('delete', {
-      title: t('site.deleteSite'),
-      icon: 'mdi-delete-outline',
-      color: 'error',
-      invoke: deleteSiteInfo,
-    }),
-  ],
-}))
-
 // 装载时查询站点图标
 onMounted(() => {
   getSiteIcon()
@@ -291,7 +269,6 @@ onMounted(() => {
     <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
     <div class="site-card-hover-area h-full">
       <VCard
-        v-native-card-menu="nativeCardMenu"
         class="site-card app-hover-lift-card relative h-full flex flex-col overflow-hidden group"
         :class="[
           cardProps.site?.is_active ? '' : 'opacity-70',
@@ -469,10 +446,9 @@ onMounted(() => {
 
           <!-- 更多选项按钮 -->
           <VBtn
-            data-native-card-menu-trigger
             icon
             variant="text"
-            class="site-card-actions__btn site-card-actions__reveal mt-auto"
+            class="site-card-actions__btn site-card-actions__reveal site-card-actions__more mt-auto"
             size="28"
             :aria-label="t('nav.more')"
             @click.stop
@@ -840,11 +816,11 @@ onMounted(() => {
     visibility: visible;
   }
 
-  .site-card-actions > :not(.site-card-actions__test, [data-native-card-menu-trigger]) {
+  .site-card-actions > :not(.site-card-actions__test, .site-card-actions__more) {
     display: none;
   }
 
-  .site-card-actions [data-native-card-menu-trigger] {
+  .site-card-actions .site-card-actions__more {
     margin-block-start: 0 !important;
     opacity: 1;
     pointer-events: auto;

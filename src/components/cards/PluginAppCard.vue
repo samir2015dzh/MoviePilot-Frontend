@@ -1,5 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import api from '@/api'
 import { getApiBusinessErrorMessage } from '@/api/client'
 import type { Plugin, PluginInstallOutcome, PluginSourceOptions } from '@/api/types'
@@ -312,21 +311,6 @@ const dropdownItems = ref([
   },
 ])
 
-/** 市场卡片沿用原版本历史与项目入口，不在登记时加载详情或执行安装。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: props.plugin?.id && JSON.stringify([props.plugin.id, props.plugin.repo_url]),
-  title: props.plugin?.plugin_name,
-  items: () =>
-    dropdownItems.value.map(item =>
-      nativeCardAction(item.value, {
-        title: item.title,
-        icon: item.props.prependIcon,
-        visible: Boolean(item.show),
-        invoke: item.props.click,
-      }),
-    ),
-}))
-
 onUnmounted(() => {
   closeInstallProgress()
   versionHistoryDialogController?.close()
@@ -340,7 +324,6 @@ onUnmounted(() => {
         <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
         <div v-bind="hover.props" class="plugin-app-card-hover-area h-full">
           <VCard
-            v-native-card-menu="nativeCardMenu"
             :width="props.width"
             :height="props.height"
             @click="showPluginDetail"
@@ -444,13 +427,7 @@ onUnmounted(() => {
                   <VIcon icon="mdi-star" color="warning" size="14" />
                   <span>{{ cardRatingValue }}</span>
                 </button>
-                <IconBtn
-                  data-native-card-menu-trigger
-                  class="plugin-card__menu"
-                  size="small"
-                  :aria-label="t('nav.more')"
-                  @click.stop
-                >
+                <IconBtn class="plugin-card__menu" size="small" :aria-label="t('nav.more')" @click.stop>
                   <VIcon size="18" icon="mdi-dots-vertical" />
                   <VMenu activator="parent" close-on-content-click>
                     <VList>
@@ -637,10 +614,6 @@ onUnmounted(() => {
   inline-size: 100%;
   min-block-size: 2.5rem;
   padding-inline: 0.875rem 0.5rem;
-}
-
-.plugin-card[data-native-card-menu-ready] .plugin-card__creator-bar {
-  padding-inline-end: 0.875rem;
 }
 
 .plugin-card__creator {

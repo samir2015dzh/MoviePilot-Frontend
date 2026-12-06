@@ -41,7 +41,7 @@ function allLoggingDownloadUrl() {
   return `${import.meta.env.VITE_API_BASE_URL}system/logging/download/moviepilot`
 }
 
-/** 复用现有日志地址，网页按钮和原生 Sheet 菜单均触发同一打开行为。 */
+/** 复用现有日志地址，在新窗口查看或下载日志。 */
 function openLogging(download: boolean) {
   window.open(download ? allLoggingDownloadUrl() : allLoggingUrl(), '_blank', 'noopener')
 }

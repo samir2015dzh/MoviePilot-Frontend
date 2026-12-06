@@ -1,6 +1,6 @@
 import { checkPrefersColorSchemeIsDark } from '@/@core/utils'
 
-/** 界面明暗配色；只由系统或原生宿主外观决定，应用内不提供主题选择。 */
+/** 界面明暗配色；只由系统外观决定，应用内不提供主题选择。 */
 export type ThemeColorScheme = 'light' | 'dark'
 
 /** 系统深色外观的媒体查询，启动层、Vuetify 与运行时监听共用。 */

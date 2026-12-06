@@ -1,6 +1,4 @@
 <script lang="ts" setup>
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
-import type { NativeMenuEntry } from '@/native/menu'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
 import { resolvePluginInstallBlock } from '@/composables/usePluginInstallBlock'
@@ -866,42 +864,6 @@ const advancedDropdownItems = [
   },
 ]
 
-/** 高级操作插在原“查看数据”之后，即使该项隐藏也保留原子菜单位置及运行时禁用规则。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
-  key: props.plugin?.id && JSON.stringify([props.plugin.id, props.plugin.repo_url]),
-  title: props.plugin?.plugin_name,
-  available: () => !props.sortable,
-  items: () =>
-    dropdownItems.value.flatMap<NativeMenuEntry>(item => [
-      nativeCardAction(item.value, {
-        title: item.title,
-        icon: item.props.prependIcon,
-        color: item.props.color,
-        visible: Boolean(item.show),
-        enabled: !isDropdownItemDisabled(item.value),
-        invoke: item.props.click,
-      }),
-      ...(item.value === 1 && props.plugin?.installed
-        ? [
-            {
-              id: 'advanced',
-              kind: 'submenu' as const,
-              title: t('plugin.advancedActions'),
-              icon: 'mdi-tools',
-              items: advancedDropdownItems.map(advancedItem =>
-                nativeCardAction(advancedItem.value, {
-                  title: advancedItem.title,
-                  icon: advancedItem.prependIcon,
-                  enabled: !isDropdownItemDisabled(advancedItem.value),
-                  invoke: advancedItem.click,
-                }),
-              ),
-            },
-          ]
-        : []),
-    ]),
-}))
-
 // 监听插件状态变化
 watch(
   () => [props.plugin?.has_update, props.plugin?.update_candidate?.is_bound] as const,
@@ -937,7 +899,6 @@ watch(
         <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
         <div v-if="isVisible" v-bind="hover.props" class="plugin-card-hover-area h-full">
           <VCard
-            v-native-card-menu="nativeCardMenu"
             :width="props.width"
             :height="props.height"
             @click="handleCardClick"
@@ -1112,7 +1073,6 @@ watch(
                 </button>
                 <IconBtn
                   v-if="!props.sortable"
-                  data-native-card-menu-trigger
                   class="plugin-card__menu"
                   size="small"
                   :aria-label="t('nav.more')"
@@ -1367,8 +1327,7 @@ button.plugin-card__status {
   padding-inline: 0.875rem 0.5rem;
 }
 
-.plugin-card__creator-bar--sortable,
-.plugin-card[data-native-card-menu-ready] .plugin-card__creator-bar {
+.plugin-card__creator-bar--sortable {
   padding-inline-end: 0.875rem;
 }
 

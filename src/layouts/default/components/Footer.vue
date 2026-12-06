@@ -18,7 +18,6 @@ import {
 } from '@/composables/dynamicButtonRegistry'
 import type { DynamicButtonMenuItem } from '@/composables/useDynamicButton'
 import { buildFooterMenus } from '@/utils/footerNavigation'
-import { nativeChromeActive } from '@/native/layout'
 
 const { register: registerSharedDynamicButton, unregister: unregisterSharedDynamicButton } = dynamicButtonRegistry
 
@@ -184,7 +183,7 @@ watch(
 )
 onUnmounted(() => clearTimeout(accessoryExitTimer))
 
-const shouldRenderFooterNav = computed(() => appMode.value && props.showNav && !nativeChromeActive.value)
+const shouldRenderFooterNav = computed(() => appMode.value && props.showNav)
 const shouldRevealFooterNav = computed(() => shouldRenderFooterNav.value && !isLaunchLoading.value)
 
 const legacyDynamicMenuTitleKeyMap: Record<string, string> = {

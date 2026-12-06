@@ -5,9 +5,8 @@ import { createSearchDiagnostics } from '@tests/support/fixtures/searchDiagnosti
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
 import { defineComponent, nextTick, type ComputedRef } from 'vue'
-import { NativeLayoutAdapter, nativeChromeActive } from '@/native/layout'
 import { useRoute } from 'vue-router'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -18,9 +17,6 @@ const mocks = vi.hoisted(() => ({
   toastWarning: vi.fn(),
   useDynamicButton: vi.fn(),
 }))
-
-const nativeLayout = new NativeLayoutAdapter(document, window)
-afterEach(() => nativeLayout.setActive(false))
 
 vi.mock('@/api', () => ({
   default: createDataApiMock({
@@ -45,7 +41,7 @@ vi.mock('@/composables/useKeepAliveRefresh', () => ({
 vi.mock('@/composables/usePWA', async () => {
   const { computed } = await import('vue')
   return {
-    usePWA: () => ({ appMode: computed(() => nativeChromeActive.value || mocks.appMode) }),
+    usePWA: () => ({ appMode: computed(() => mocks.appMode) }),
   }
 })
 
@@ -481,7 +477,6 @@ function advancePastSilentRefreshWindow() {
 
 describe('resource page search flow', () => {
   beforeEach(() => {
-    nativeLayout.setActive(false)
     mocks.appMode = false
     EventSourceFake.instances = []
     vi.stubGlobal('EventSource', EventSourceFake)
@@ -1308,37 +1303,6 @@ describe('resource page search flow', () => {
 
     expect(screen.getByTestId('torrent-card')).toHaveTextContent('切换视图结果')
     expect(localStorage.getItem('MPTorrentsViewType')).toBe('card')
-  })
-
-  it.each(['torrent', 'subtitle'] as const)('原生 App 的 %s 结果固定卡片并让出右下角按钮', async resultType => {
-    localStorage.setItem('MPTorrentsViewType', 'row')
-    nativeLayout.setActive(true)
-    await renderResource({ path: '/resource', query: { keyword: '原生卡片', result_type: resultType } })
-    const source = await latestEventSource()
-    finishStream(source, [
-      resultType === 'subtitle' ? createSubtitle('原生字幕结果') : createTorrent({ title: '原生资源结果' }),
-    ])
-    expect(await screen.findByTestId(resultType === 'subtitle' ? 'subtitle-card' : 'torrent-card')).toBeInTheDocument()
-    expect(screen.queryByTestId(resultType === 'subtitle' ? 'subtitle-row' : 'torrent-row')).not.toBeInTheDocument()
-    expect(mocks.dynamicButtonOptions.show.value).toBe(false)
-    mocks.dynamicButtonOptions.onClick()
-    await nextTick()
-    expect(localStorage.getItem('MPTorrentsViewType')).toBe('row')
-    expect(screen.getByTestId(resultType === 'subtitle' ? 'subtitle-card' : 'torrent-card')).toBeInTheDocument()
-  })
-
-  it('原生协商在结果恢复之后完成时重新分组，退出后恢复网页行视图', async () => {
-    localStorage.setItem('MPTorrentsViewType', 'row')
-    await renderResource({ path: '/resource', query: { keyword: '延迟接管' } })
-    const source = await latestEventSource()
-    finishStream(source, [createTorrent({ title: '已有结果' })])
-    expect(await screen.findByTestId('torrent-row')).toHaveTextContent('已有结果')
-    nativeLayout.setActive(true)
-    expect(await screen.findByTestId('torrent-card')).toHaveTextContent('已有结果')
-    expect(screen.queryByTestId('torrent-row')).not.toBeInTheDocument()
-    nativeLayout.setActive(false)
-    expect(await screen.findByTestId('torrent-row')).toHaveTextContent('已有结果')
-    expect(localStorage.getItem('MPTorrentsViewType')).toBe('row')
   })
 
   it('clears filters for a new route search', async () => {

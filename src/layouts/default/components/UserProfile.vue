@@ -11,9 +11,6 @@ import { usePWA, type UIMode } from '@/composables/usePWA'
 import { useSystemRestartStatus } from '@/composables/useSystemRestart'
 import { resourceUpdateItem, useSystemUpdateStatus } from '@/composables/useSystemUpdateStatus'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
-import { useNativeGlobalAction, type NativePanelEntry, type NativePanelSource } from '@/native/registry'
-import { nativeChromeActive } from '@/native/layout'
-import { nativeProfileAvatar } from '@/native/profile'
 
 const AboutDialog = defineAsyncComponent(() => import('@/components/dialog/AboutDialog.vue'))
 const ProgressDialog = defineAsyncComponent(() => import('@/components/dialog/ProgressDialog.vue'))
@@ -36,16 +33,6 @@ const showUIModeMenu = ref(false)
 
 // 用户头像主菜单是否显示；打开布局级面板前需要主动关闭，避免菜单 overlay 残留。
 const showUserMenu = ref(false)
-useNativeGlobalAction({
-  id: 'profile',
-  title: () => t('common.user'),
-  icon: 'profile',
-  dataAttr: 'native-profile',
-  panel: () => nativeProfilePanel(),
-  invoke: () => {
-    showUserMenu.value = true
-  },
-})
 
 // 重启轮询控制标识
 const restartPollingId = ref<number | null>(null)
@@ -235,20 +222,6 @@ const canAdmin = computed(() => hasPermission(userPermissions.value, 'admin'))
 const userName = computed(() => userStore.userName)
 const avatar = computed(() => userStore.avatar || avatar1)
 const userLevel = computed(() => userStore.level)
-const nativeAvatar = ref<string>()
-// 仅 App 接管后准备原生头像；切换账号、头像或退出时作废迟到的缩略图。
-watch(
-  [nativeChromeActive, avatar],
-  async ([active, reference], _previous, onCleanup) => {
-    let stale = false
-    onCleanup(() => (stale = true))
-    nativeAvatar.value = undefined
-    if (!active) return
-    const image = await nativeProfileAvatar(reference)
-    if (!stale) nativeAvatar.value = image
-  },
-  { immediate: true },
-)
 /** 待下载或待重启应用的站点资源更新，供头像菜单直接触发全局更新流程。 */
 const resourceUpdateMenuItem = computed(() => {
   const item = resourceUpdateItem(systemUpdateStatus.value)
@@ -296,7 +269,7 @@ const uiModes = computed(() => [
   },
 ])
 
-/** 更新网页导航偏好，原生容器继续由宿主控制系统导航。 */
+/** 更新网页导航偏好并关闭菜单。 */
 function changeUIMode(mode: UIMode) {
   setUIMode(mode)
   showUIModeMenu.value = false
@@ -307,91 +280,6 @@ const getUIModeIcon = computed(() => {
   const mode = uiModes.value.find(m => m.name === uiMode.value)
   return mode?.icon || 'mdi-devices'
 })
-
-/** 原生用户菜单只投影当前权限下的项目，设置弹窗仍由现有组件处理。 */
-function nativeProfilePanel(): NativePanelSource {
-  const account: NativePanelEntry[] = [
-    {
-      id: 'profile',
-      title: t('user.profile'),
-      icon: 'mdi-account-outline',
-      invoke: () => {
-        void router.push('/profile')
-      },
-    },
-  ]
-  if (canAdmin.value) {
-    account.push({
-      id: 'settings',
-      title: t('user.systemSettings'),
-      icon: 'mdi-cog-outline',
-      invoke: () => {
-        void router.push('/setting')
-      },
-    })
-    if (userLevel.value < 2)
-      account.push({
-        id: 'auth',
-        title: t('user.siteAuth'),
-        icon: 'mdi-lock-check-outline',
-        invoke: showSiteAuthDialog,
-      })
-  }
-  const information: NativePanelEntry[] = [
-    {
-      id: 'help',
-      title: t('user.helpDocs'),
-      icon: 'mdi-help-circle-outline',
-      invoke: () => {
-        window.open('https://movie-pilot.org', '_blank')
-      },
-    },
-  ]
-  if (canAdmin.value) {
-    information.push({
-      id: 'about',
-      title: t('setting.about.title'),
-      icon: 'mdi-information-outline',
-      invoke: showAboutDialog,
-    })
-    if (resourceUpdateMenuItem.value)
-      information.push({
-        id: 'update-resources',
-        title: resourceUpdateMenuTitle.value,
-        icon: 'mdi-database-cog-outline',
-        invoke: openResourceUpdate,
-      })
-  }
-  return {
-    title: t('common.user'),
-    profile: {
-      name: userName.value,
-      detail: superUser.value ? t('user.admin') : t('user.normal'),
-      image: nativeAvatar.value,
-    },
-    sections: [
-      { id: 'account', items: account },
-      { id: 'information', items: information },
-      {
-        id: 'session',
-        items: [
-          ...(canAdmin.value
-            ? [
-                {
-                  id: 'restart',
-                  title: t('user.restart'),
-                  icon: 'mdi-restart',
-                  destructive: true,
-                  invoke: showRestartDialog,
-                },
-              ]
-            : []),
-          { id: 'logout', title: t('app.logout'), icon: 'mdi-logout', destructive: true, invoke: logout },
-        ],
-      },
-    ],
-  }
-}
 
 // 组件卸载时清理轮询
 onUnmounted(() => {
@@ -425,7 +313,7 @@ onUnmounted(() => {
 
     <VMenu
       v-model="showUserMenu"
-      :activator="nativeChromeActive ? '[data-menu-activator=native-profile]' : 'parent'"
+      activator="parent"
       width="15rem"
       location="bottom end"
       offset="14px"

@@ -10,7 +10,6 @@ export const PLUGIN_HOST_KEYS = {
     confirm: 'moviepilot:confirm',
     nativeSubscribe: 'moviepilot:nativeSubscribe',
     subscriptionManager: 'moviepilot:subscriptionManager',
-    native: 'moviepilot:native',
 };
 /** 宿主实际实现的现有订阅管理操作。 */
 export const PLUGIN_SUBSCRIPTION_ACTIONS = [
@@ -57,21 +56,6 @@ export function createPluginHostSDK(services) {
         capabilities.push('shell.tabs');
     if (services.shell?.close)
         capabilities.push('shell.close');
-    if (services.shell?.minimize)
-        capabilities.push('shell.minimize');
-    if (services.native) {
-        capabilities.push('native', 'native.audio', 'native.audio.record', 'native.audio.play', 'native.audio.nowPlaying', 'native.audio.lyrics', 'native.audio.customActions', 'native.media', 'native.device', 'native.overlay');
-        if (typeof services.native.audio?.getSystemVolume === 'function' ||
-            typeof services.native.audio?.setSystemVolume === 'function') {
-            capabilities.push('native.audio.systemVolume');
-        }
-        if (typeof services.native.audio?.setSpectrum === 'function') {
-            capabilities.push('native.audio.spectrum');
-        }
-        if (services.native.widget) {
-            capabilities.push('native.widget');
-        }
-    }
     const available = new Set(capabilities);
     return Object.freeze({
         apiVersion: PLUGIN_HOST_SDK_VERSION,
@@ -94,7 +78,6 @@ export function createPluginHostSDK(services) {
         preferences: services.preferences ? Object.freeze({ ...services.preferences }) : undefined,
         events: services.events ? Object.freeze({ ...services.events }) : undefined,
         shell: services.shell ? Object.freeze({ ...services.shell }) : undefined,
-        native: services.native ? Object.freeze({ ...services.native }) : undefined,
         supports: (capability) => available.has(capability),
     });
 }

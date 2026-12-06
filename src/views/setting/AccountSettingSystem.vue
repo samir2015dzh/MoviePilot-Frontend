@@ -1,7 +1,6 @@
 <!-- eslint-disable sonarjs/no-duplicate-string -->
 <script lang="ts" setup>
 import { getSharedConfiguration } from '@/api/configuration'
-import type { NativeStandaloneMenuBinding } from '@/native/standalone'
 import { useToast } from 'vue-toastification'
 import api from '@/api'
 import { useGlobalSettingsStore } from '@/stores'
@@ -797,30 +796,6 @@ useSilentSettingRefresh(
     active: computed(() => props.active),
   },
 )
-
-/** 下载器菜单只使用原可用类型，末尾保留自定义入口。 */
-const nativeAddDownloaderMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-downloader',
-  title: t('setting.system.downloaders'),
-  items: action => [
-    ...availableDownloaderOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addDownloader(item.value) }),
-    ),
-    action('custom', { title: t('setting.system.custom'), invoke: () => addDownloader('custom') }),
-  ],
-}))
-
-/** 媒体服务器菜单保留原列表、顺序与配置回调。 */
-const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
-  key: 'add-media-server',
-  title: t('setting.system.mediaServers'),
-  items: action => [
-    ...availableMediaServerOptions.value.map(item =>
-      action(item.value, { title: item.title, invoke: () => addMediaServer(item.value) }),
-    ),
-    action('custom', { title: t('setting.system.custom'), invoke: () => addMediaServer('custom') }),
-  ],
-}))
 </script>
 
 <template>
@@ -942,7 +917,7 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal">
                 <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click :native-menu="nativeAddDownloaderMenu">
+                <VMenu activator="parent" close-on-content-click>
                   <VList>
                     <VListItem
                       v-for="item in availableDownloaderOptions"
@@ -1003,7 +978,7 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
               </VBtn>
               <VBtn color="success" variant="tonal">
                 <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click :native-menu="nativeAddMediaServerMenu">
+                <VMenu activator="parent" close-on-content-click>
                   <VList>
                     <VListItem
                       v-for="item in availableMediaServerOptions"

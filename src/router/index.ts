@@ -40,20 +40,6 @@ const router = createRouter({
       component: () => import('../layouts/default.vue'),
       children: [
         {
-          path: '/search',
-          component: () => import('../pages/native-search.vue'),
-          meta: { requiresAuth: true },
-          // 独立搜索仅由协商了该能力的原生宿主呈现，网页保留原搜索弹窗。
-          beforeEnter: () => window.MoviePilotNative?.searchPageVersion === 1 || '/apps',
-        },
-        {
-          path: '/media-library/search',
-          component: () => import('../pages/media-library/search.vue'),
-          meta: { requiresAuth: true, permission: 'search' },
-          // 库内播放仅交给已协商原生播放能力的 App，网页仍沿用现有媒体服务器入口。
-          beforeEnter: () => window.MoviePilotNative?.playbackVersion === 1 || '/apps',
-        },
-        {
           path: '/dashboard',
           component: () => import('../pages/dashboard.vue'),
           meta: {

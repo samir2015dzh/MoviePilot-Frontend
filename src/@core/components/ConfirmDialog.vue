@@ -68,8 +68,6 @@ function handleCancel() {
     :max-width="width"
     max-height="90dvh"
     scrollable
-    data-native-confirm-dialog
-    :data-native-confirm-kind="type"
   >
     <VCard>
       <VCardText class="pa-4">
@@ -78,24 +76,18 @@ function handleCancel() {
             <VIcon size="x-large" :icon="icon || currentType.icon" />
           </VAvatar>
           <div class="app-confirm-dialog-text mx-3">
-            <p data-native-confirm-title class="app-confirm-dialog-title font-weight-bold text-xl text-high-emphasis">
+            <p class="app-confirm-dialog-title font-weight-bold text-xl text-high-emphasis">
               {{ title }}
             </p>
-            <p data-native-confirm-message class="app-confirm-dialog-content">{{ content }}</p>
+            <p class="app-confirm-dialog-content">{{ content }}</p>
           </div>
         </div>
       </VCardText>
       <VCardActions class="app-dialog-actions app-confirm-dialog-actions justify-center">
-        <VBtn data-native-confirm-cancel variant="tonal" color="secondary" class="px-5" @click="handleCancel">
+        <VBtn variant="tonal" color="secondary" class="px-5" @click="handleCancel">
           {{ cancelText }}
         </VBtn>
-        <VBtn
-          data-native-confirm-accept
-          variant="elevated"
-          :color="currentType.color"
-          @click="handleConfirm"
-          class="px-5"
-        >
+        <VBtn variant="elevated" :color="currentType.color" @click="handleConfirm" class="px-5">
           {{ confirmText }}
         </VBtn>
       </VCardActions>

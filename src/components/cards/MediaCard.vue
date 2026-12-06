@@ -13,7 +13,6 @@ function nextMediaCardId() {
 
 <script lang="ts" setup>
 import { useI18n } from 'vue-i18n'
-import { vNativeCardMenu, nativeCardAction, type NativeCardMenuBinding } from '@/native/card'
 import { getDisplayImageUrl, getLogoUrl } from '@/utils/imageUtils'
 import { isApiRequestCancellation } from '@/api'
 import { getSharedConfiguration } from '@/api/configuration'
@@ -36,7 +35,6 @@ import {
   getCachedMediaSubscribeStatus,
   setCachedMediaExistsStatus,
 } from '@/utils/mediaStatusCache'
-import { canUseNativeMediaPlayback, playMediaServerLibraryItem } from '@/utils/mediaPlayback'
 import {
   forgetMediaPosterReveal,
   rememberMediaPosterReveal,
@@ -128,8 +126,6 @@ const subscribeLabel = computed(() => {
 // 本地存在状态
 const isExists = ref(false)
 const existsStatusLoaded = ref(false)
-const existsItemId = ref<string>()
-const existsServer = ref<string>()
 
 // 当前媒体已订阅的季号
 const subscribedSeasons = ref<number[]>([])
@@ -258,7 +254,7 @@ async function handleCheckSubscribe() {
   }
 }
 
-/** 已订阅剧集按需读取各季及模式，原按钮和原生菜单共用结果。 */
+/** 已订阅剧集按需读取各季及模式，供订阅按钮使用。 */
 async function querySubscribedSeasons() {
   if (
     props.media?.type !== '电视剧' ||
@@ -307,19 +303,11 @@ async function handleCheckExists() {
       if (status.legacyFailures?.exists) throw new Error(status.legacyFailures.exists)
     }
     if (revision !== statusRevision) return
-    existsItemId.value = exists ? status?.item_id || undefined : undefined
-    existsServer.value = exists ? status?.server || undefined : undefined
     setCachedMediaExistsStatus(key, exists)
     existsStatusLoaded.value = true
   } catch (error) {
     if (!isApiRequestCancellation(error)) console.error(error)
   }
-}
-
-/** 只从电影媒体卡片发起单文件播放；电视剧仍需在详情页选择具体单集。 */
-function playExistingMovie() {
-  if (props.media?.type !== '电影' || !existsItemId.value) return
-  playMediaServerLibraryItem(existsItemId.value, props.media.title || '', existsServer.value)
 }
 
 // 调用API检查是否已订阅，电视剧需要指定季
@@ -563,39 +551,6 @@ const subscribeActions = useMediaSubscribe({
   getSubscribeStatusKey,
 })
 
-/** 长按菜单为已入库电影提供播放；电视剧需在详情页明确选择具体单集。 */
-const nativeCardMenu = computed<NativeCardMenuBinding>(() => {
-  const identity = getMediaSubscribeIdentity(props.media)
-  return {
-    key: identity ? JSON.stringify([identity.mediaKey, props.media?.type, props.media?.season ?? null]) : undefined,
-    title: props.media?.title,
-    available: () => !props.media?.collection_id,
-    items: () => [
-      nativeCardAction('play', {
-        title: t('file.play'),
-        icon: 'mdi-play',
-        visible: canUseNativeMediaPlayback() && props.media?.type === '电影' && Boolean(existsItemId.value),
-        invoke: playExistingMovie,
-      }),
-      nativeCardAction('search', {
-        title: t('common.search'),
-        icon: 'mdi-magnify',
-        visible: canSearch.value,
-        invoke: clickSearch,
-      }),
-      nativeCardAction('subscribe', {
-        title: subscribeLabel.value,
-        icon: subscribeIcon.value,
-        color: isSubscribed.value ? 'error' : undefined,
-        selected: isSubscribed.value,
-        enabled: subscribeStatusLoaded.value,
-        visible: canSubscribe.value,
-        invoke: handleSubscribe,
-      }),
-    ],
-  }
-})
-
 watch(isSubscribed, subscribed => {
   subscribedSeasonsLoaded.value = false
   if (!subscribed) {
@@ -613,8 +568,6 @@ watch(
     existsStatusLoaded.value = false
     isSubscribed.value = false
     isExists.value = false
-    existsItemId.value = undefined
-    existsServer.value = undefined
     stopStatusObserver()
     observeMediaStatus()
   },
@@ -674,7 +627,6 @@ onBeforeUnmount(() => {
       <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
       <div ref="mediaCardRef" v-bind="hover.props" class="media-card-hover-area" @mouseenter="querySubscribedSeasons">
         <VCard
-          v-native-card-menu="nativeCardMenu"
           :height="props.height"
           :width="props.width"
           :ripple="false"

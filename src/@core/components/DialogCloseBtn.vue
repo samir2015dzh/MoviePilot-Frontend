@@ -17,7 +17,6 @@ function onClick() {
 
 <template>
   <IconBtn
-    data-native-dialog-close
     :aria-label="t('common.close')"
     :class="props.innerClass ? props.innerClass : 'absolute right-3 top-3 z-10'"
     @click.stop="onClick"

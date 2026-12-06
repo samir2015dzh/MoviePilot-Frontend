@@ -1,7 +1,6 @@
 import type { PluginHostSDK } from '@/sdk/plugin'
 import type { Plugin } from '@/api/types'
 import PluginDataDialog from '@/components/dialog/PluginDataDialog.vue'
-import { NativeSheetAdapter } from '@/native/sheet'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { defineComponent, h, inject, type Component, type PropType } from 'vue'
@@ -81,7 +80,7 @@ const CloseButtonStub = defineComponent({
   setup:
     (_, { attrs }) =>
     () =>
-      h('button', { ...attrs, 'aria-label': '关闭', type: 'button', 'data-native-dialog-close': '' }),
+      h('button', { ...attrs, 'aria-label': '关闭', type: 'button' }),
 })
 
 const FabStub = defineComponent({
@@ -269,25 +268,6 @@ describe('PluginDataDialog', () => {
     await fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
     expect(await screen.findByTestId('remote-page')).toBeInTheDocument()
     expect(mocks.apiGet).toHaveBeenCalledOnce()
-  })
-
-  it('preserves native title and host dismissal while the remote Page loads and replaces its content', async () => {
-    const remote = createDeferred<Component>()
-    mocks.apiGet.mockResolvedValue({ render_mode: 'vue' })
-    mocks.loadRemoteComponent.mockReturnValue(remote.promise)
-    const result = await renderDialog(false)
-    const sheets = new NativeSheetAdapter(document)
-
-    expect(await screen.findByTestId('remote-component-loading')).toBeInTheDocument()
-    const loading = sheets.read('仪表盘')
-    expect(loading).toMatchObject({ title: '演示插件', canDismiss: true })
-    expect(screen.queryByRole('button', { name: '关闭' })).not.toBeInTheDocument()
-    remote.resolve(createRemotePage([]))
-    expect(await screen.findByTestId('remote-page')).toBeInTheDocument()
-    const ready = sheets.read('仪表盘')
-    expect(ready).toMatchObject({ id: loading?.id, title: '演示插件', canDismiss: true })
-    expect(sheets.execute('presentation.dismiss', { id: ready?.id })).toBe(true)
-    expect(result.emitted().close).toHaveLength(1)
   })
 
   it('renders the precompiled loading state while the remote Page is pending', async () => {

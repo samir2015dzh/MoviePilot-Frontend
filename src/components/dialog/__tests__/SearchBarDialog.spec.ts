@@ -5,16 +5,8 @@ import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@tests/support/render'
 import { seedMediaSourceCatalog } from '@tests/support/msw/handlers/catalog'
 import { createSubscribe } from '@tests/support/factories/subscribe'
-import { defineComponent, h, ref, type Component } from 'vue'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NativeLayoutAdapter } from '@/native/layout'
-
-const nativeLayout = new NativeLayoutAdapter(document, window)
-
-afterEach(() => {
-  nativeLayout.setActive(false)
-  delete window.MoviePilotNative
-})
+import { defineComponent, type Component } from 'vue'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
@@ -59,7 +51,6 @@ async function renderSearchBar(
   return renderWithProviders(component, {
     props: {
       modelValue: true,
-      showActivator: true,
     },
     initialState: {
       user: {
@@ -114,176 +105,6 @@ describe('SearchBarDialog media source selection', () => {
       throw new Error(`Unexpected GET ${path}`)
     })
   })
-
-  it('独立页面按类型提供不同来源，空关键词禁止提交但保留近期搜索', async () => {
-    localStorage.setItem('MP_RecentSearches', JSON.stringify(['星际穿越']))
-    const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-    const host = defineComponent({
-      inheritAttrs: false,
-      setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: false }),
-    })
-    const { router } = await renderSearchBar({ searchPermission: true }, host)
-    const page = () => dialog.value!.nativeSearchPage()
-    const media = page().sections.find(section => section.id === 'media')!.items
-    const sources = (type: string) =>
-      media.find(item => item.id === `media-${type}`)!.children!.filter(item => !item.primary)
-    expect(sources('media').some(item => item.id.endsWith('douban'))).toBe(true)
-    expect(sources('collection').map(item => item.id)).toEqual(['source-collection-themoviedb'])
-    expect(sources('person').map(item => item.id)).toEqual(['source-person-themoviedb', 'source-person-douban'])
-    expect(media.every(item => item.children!.find(child => child.primary)!.enabled === false)).toBe(true)
-    const recent = page().sections.find(section => section.id === 'recent')!.items[0]
-    recent.invoke?.()
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(page().search!.text).toBe('星际穿越')
-    expect(page().sections.find(section => section.id === 'recent')!.items).toEqual([])
-  })
-
-  it('原生搜索分类增加媒体库，并跳转到媒体库搜索结果页', async () => {
-    nativeLayout.setActive(true)
-    window.MoviePilotNative = {
-      transportVersion: 1,
-      playbackVersion: 1,
-      postMessage: () => undefined,
-    }
-    const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-    const host = defineComponent({
-      inheritAttrs: false,
-      setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: false }),
-    })
-    const { router } = await renderSearchBar({ searchPermission: true }, host)
-    const page = () => dialog.value!.nativeSearchPage()
-    page().onQuery?.('星际穿越')
-    const library = page()
-      .sections.find(section => section.id === 'media')!
-      .items.find(item => item.id === 'media-library')
-
-    expect(library?.title).toBe('媒体库')
-    await library?.children?.find(item => item.primary)?.invoke?.()
-    await waitFor(() => expect(router.currentRoute.value.path).toBe('/media-library/search'))
-    expect(router.currentRoute.value.query).toEqual({ query: '星际穿越' })
-  })
-
-  it('独立资源页面按资源类型加载站点，提交使用当前类型选择', async () => {
-    const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-    const host = defineComponent({
-      inheritAttrs: false,
-      setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: false }),
-    })
-    const { router } = await renderSearchBar({ searchPermission: true }, host)
-    const page = () => dialog.value!.nativeSearchPage()
-    page().onQuery?.('关键词')
-    const category = (type: string) =>
-      page()
-        .sections.find(section => section.id === 'resources')!
-        .items.find(item => item.id === `resource-${type}`)!
-    await category('torrent').invoke?.()
-    expect(
-      category('torrent')
-        .children!.filter(item => item.id.startsWith('native-sites-select-'))
-        .map(item => item.title),
-    ).toEqual(['影视站、综合站'])
-    expect(category('subtitle').children!.find(item => item.primary)!.enabled).toBe(false)
-    await category('subtitle').invoke?.()
-    expect(category('subtitle').children!.find(item => item.primary)!.enabled).toBe(true)
-    await category('subtitle')
-      .children!.find(item => item.primary)!
-      .invoke?.()
-    await waitFor(() => expect(router.currentRoute.value.path).toBe('/resource'))
-    expect(router.currentRoute.value.query).toMatchObject({ sites: '11,99', result_type: 'subtitle' })
-  })
-
-  it('站点目录收起为已选摘要，弹窗确认只保存当前资源类型，取消保留选择', async () => {
-    const defaultGet = mocks.apiGet.getMockImplementation()!
-    mocks.apiGet.mockImplementation((path: string) =>
-      path === 'site/'
-        ? Promise.resolve(
-            Array.from({ length: 40 }, (_, index) => ({ id: index + 1, is_active: true, name: `站点 ${index + 1}` })),
-          )
-        : defaultGet(path),
-    )
-    const user = userEvent.setup()
-    const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-    const host = defineComponent({
-      inheritAttrs: false,
-      setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: false }),
-    })
-    const { router } = await renderSearchBar({ searchPermission: true }, host)
-    const page = () => dialog.value!.nativeSearchPage()
-    page().onQuery?.('关键词')
-    const category = (type: string) =>
-      page()
-        .sections.find(section => section.id === 'resources')!
-        .items.find(item => item.id === `resource-${type}`)!
-    const selection = (type: string) =>
-      category(type).children!.find(item => item.id === `native-sites-select-${type}`)!
-    await category('torrent').invoke?.()
-    expect(category('torrent').children).toHaveLength(2)
-    expect(selection('torrent').title).toBe('站点 11')
-    await selection('torrent').invoke?.()
-    expect(await screen.findByText('站点 40')).toBeInTheDocument()
-    await user.click(screen.getByText('站点 40'))
-    await user.click(screen.getByRole('button', { name: '确认' }))
-    expect(router.currentRoute.value.path).toBe('/')
-    expect(selection('torrent').title).toBe('站点 11、站点 40')
-    await selection('torrent').invoke?.()
-    await user.click(await screen.findByText('站点 40'))
-    await user.keyboard('{Escape}')
-    expect(selection('torrent').title).toBe('站点 11、站点 40')
-    await category('torrent')
-      .children!.find(item => item.primary)!
-      .invoke?.()
-    await waitFor(() => expect(router.currentRoute.value.path).toBe('/resource'))
-    expect(router.currentRoute.value.query.sites).toBe('11,40')
-  })
-
-  it('站点加载失败禁用提交，显式重试成功后才恢复', async () => {
-    const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-    const host = defineComponent({
-      inheritAttrs: false,
-      setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: false }),
-    })
-    await renderSearchBar({ searchPermission: true }, host)
-    const page = () => dialog.value!.nativeSearchPage()
-    page().onQuery?.('关键词')
-    const category = () => page().sections.find(section => section.id === 'resources')!.items[1]
-    mocks.apiGet.mockRejectedValueOnce(new Error('offline'))
-    await category().invoke?.()
-    expect(category().children!.find(item => item.primary)!.enabled).toBe(false)
-    await category()
-      .children!.find(item => item.id === 'native-sites-load-subtitle')!
-      .invoke?.()
-    expect(category().children!.find(item => item.primary)!.enabled).toBe(true)
-  })
-
-  it.each(['media', 'collection', 'person'] as const)(
-    '原生 %s 子菜单有明确搜索按钮，来源多选不执行搜索',
-    async type => {
-      const dialog = ref<InstanceType<typeof SearchBarDialog>>()
-      const host = defineComponent({
-        inheritAttrs: false,
-        setup: () => () => h(SearchBarDialog, { ref: dialog, modelValue: true, showActivator: true }),
-      })
-      const { router } = await renderSearchBar({ searchPermission: true }, host)
-      const panel = () => dialog.value!.nativePanel()
-      panel().onQuery?.('演示关键词')
-      const category = panel().sections[0].items.find(item => item.id === `media-${type}`)!
-      const search = category.children!.find(item => item.primary)!
-      expect(search.title).toBe('搜索')
-      expect(category.subtitle).toContain('演示关键词')
-      const source = category.children!.filter(item => item.id.startsWith(`source-${type}-`)).at(-1)!
-      await source.invoke?.()
-      expect(router.currentRoute.value.fullPath).toBe('/')
-      expect(
-        panel()
-          .sections[0].items.find(item => item.id === category.id)!
-          .children!.find(item => item.id === source.id)!.selected,
-      ).toBe(true)
-      await search.invoke?.()
-      await waitFor(() => expect(router.currentRoute.value.path).toBe('/browse/media/search'))
-      expect(router.currentRoute.value.query.title).toBe('演示关键词')
-      expect(router.currentRoute.value.query.media_source).toContain(source.id.slice(`source-${type}-`.length))
-    },
-  )
 
   it.each([false, true])('keeps search entries visible with untitled subscriptions (superUser=%s)', async superUser => {
     const subscriptions = [

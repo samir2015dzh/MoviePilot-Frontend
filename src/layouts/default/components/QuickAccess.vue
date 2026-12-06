@@ -7,8 +7,6 @@ import { useRecentPlugins } from '@/composables/useRecentPlugins'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import PluginDataDialog from '@/components/dialog/PluginDataDialog.vue'
 import { getDominantColor } from '@/@core/utils/image'
-import { useNativeGlobalAction } from '@/native/registry'
-import { nativePanelId } from '@/native/panel'
 
 // 国际化
 const { t } = useI18n()
@@ -19,7 +17,6 @@ const { getRecentPlugins, addRecentPlugin, getPinnedPluginIds, togglePinnedPlugi
 // 输入参数
 const props = defineProps<{
   visible: boolean
-  nativeEnabled?: boolean
 }>()
 
 // 事件
@@ -226,69 +223,6 @@ watch(
   },
   { immediate: true },
 )
-
-/** App 插件面板使用系统搜索、分组和固定操作，仍打开同一共享插件详情。 */
-useNativeGlobalAction({
-  id: 'plugins',
-  title: () => t('plugin.quickAccess'),
-  icon: 'mdi-puzzle-outline',
-  visible: () => props.nativeEnabled === true,
-  invoke: () => emit('open'),
-  panel: () => {
-    /** 插件子菜单同时提供打开和固定操作，复用原有最近访问记录。 */
-    const entry = (plugin: Plugin) => ({
-      id: nativePanelId('plugin', plugin.id),
-      title: plugin.plugin_name || plugin.id || '',
-      subtitle: plugin.plugin_desc,
-      icon: 'mdi-puzzle-outline',
-      image: getPluginIcon(plugin),
-      children: [
-        {
-          id: nativePanelId('open', plugin.id),
-          title: t('common.viewDetails'),
-          icon: 'mdi-puzzle-outline',
-          primary: true,
-          invoke: () => handlePluginClick(plugin),
-        },
-        {
-          id: nativePanelId('pin', plugin.id),
-          title: t(isPinned(plugin) ? 'plugin.unpinPlugin' : 'plugin.pinPlugin', { name: plugin.plugin_name }),
-          icon: isPinned(plugin) ? 'mdi-pin-off-outline' : 'mdi-pin-outline',
-          selected: isPinned(plugin),
-          keepOpen: true,
-          invoke: () => togglePluginPin(plugin),
-        },
-      ],
-    })
-    const pinned = pinnedPlugins.value.filter(matchesPlugin)
-    const recent = filteredRecentPlugins.value
-    const used = new Set([...pinned, ...recent].map(plugin => plugin.id))
-    return {
-      title: t('plugin.quickAccess'),
-      layout: 'grid',
-      loading: loading.value,
-      emptyText: t(searchKeyword.value ? 'plugin.noMatchingContent' : 'plugin.noPluginsWithPage'),
-      search: { text: searchKeyword.value ?? '', placeholder: t('common.search') },
-      onQuery: value => {
-        searchKeyword.value = value
-      },
-      onOpen: () => {
-        searchKeyword.value = ''
-        loadPluginAccessState()
-        return fetchPluginsWithPage()
-      },
-      sections: [
-        { id: 'pinned', title: t('plugin.favorites'), items: pinned.map(entry) },
-        { id: 'recent', title: t('plugin.recentlyUsed'), items: recent.map(entry) },
-        {
-          id: 'all',
-          title: t('plugin.allPlugins'),
-          items: filteredPlugins.value.filter(plugin => !used.has(plugin.id)).map(entry),
-        },
-      ],
-    }
-  },
-})
 </script>
 
 <template>

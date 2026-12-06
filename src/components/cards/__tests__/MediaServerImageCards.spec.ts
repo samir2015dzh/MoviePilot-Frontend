@@ -1,26 +1,16 @@
 import type { MediaServerPlayItem } from '@/api/types'
 import BackdropCard from '@/components/cards/BackdropCard.vue'
 import PlayingBackdropCard from '@/components/cards/PlayingBackdropCard.vue'
-import PosterCard from '@/components/cards/PosterCard.vue'
-import { nativeCardMenus } from '@/native/card'
-import { readNativeCardMenu } from '@tests/support/nativeCardMenu'
 import { openMediaServerItem } from '@/utils/appDeepLink'
 import { renderWithProviders } from '@tests/support/render'
 import { defineComponent, h } from 'vue'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ canPlay: vi.fn(() => true), play: vi.fn() }))
-
 vi.mock('@/utils/appDeepLink', () => ({
   openMediaServerItem: vi.fn(),
 }))
-vi.mock('@/utils/mediaPlayback', () => ({
-  canUseNativeMediaPlayback: mocks.canPlay,
-  playMediaServerLibraryItem: mocks.play,
-}))
 
 afterEach(() => {
-  nativeCardMenus.setContext(undefined)
   vi.clearAllMocks()
 })
 
@@ -94,39 +84,17 @@ describe('PlayingBackdropCard no-image fallback', () => {
 })
 
 describe.each([
-  ['PosterCard', PosterCard],
   ['BackdropCard', BackdropCard],
   ['PlayingBackdropCard', PlayingBackdropCard],
-])('%s native dashboard actions', (_name, component) => {
-  it('offers local iOS playback and opening the matching media server', async () => {
-    const item = { ...media, server: undefined }
+])('%s web open action', (_name, component) => {
+  it('opens the matching media server item when the card is clicked', async () => {
     const { container } = await renderWithProviders(component, {
       global: { stubs: { VImg: VImgStub } },
-      props: { media: item, server: 'Emby-客厅' },
+      props: { media },
     })
-    const card = container.querySelector('.v-card')
-    expect(card).not.toBeNull()
-    const menu = readNativeCardMenu(card!)!
-    expect(menu.items.map(item => item.title)).toEqual(['播放', '在 Emby 中打开'])
 
-    expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-play', async () => {})).toBe(true)
-    expect(mocks.play).toHaveBeenCalledWith('emby-item-1', 'Test media', 'Emby-客厅')
+    ;(container.querySelector('.v-card') as HTMLElement).click()
 
-    const openMenu = readNativeCardMenu(card!)!
-    expect(await nativeCardMenus.menus.select(openMenu.presentationId, 'action-open-server', async () => {})).toBe(true)
-    expect(openMediaServerItem).toHaveBeenCalledWith(item)
-  })
-
-  it('hides local playback when the media cannot be resolved from its server', async () => {
-    const { container } = await renderWithProviders(component, {
-      global: { stubs: { VImg: VImgStub } },
-      props: {
-        media: { ...media, item_id: undefined, id: undefined, server: undefined },
-        server: undefined,
-      },
-    })
-    const card = container.querySelector('.v-card')!
-    const menu = readNativeCardMenu(card)!
-    expect(menu.items.map(item => item.id)).toEqual(['action-open-server'])
+    await vi.waitFor(() => expect(openMediaServerItem).toHaveBeenCalledWith(media))
   })
 })

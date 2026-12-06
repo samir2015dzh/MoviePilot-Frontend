@@ -1014,7 +1014,7 @@ onBeforeUnmount(() => {
         <div class="activity-heading">
           <div class="activity-eyebrow">
             <VIcon icon="mdi-history" size="15" />
-            <span data-native-dialog-title>{{ t('subscriptionActivity.title') }}</span>
+            <span>{{ t('subscriptionActivity.title') }}</span>
           </div>
           <h2 class="activity-title">{{ subscription.name }}</h2>
           <p v-if="subtitle" class="activity-subtitle">{{ subtitle }}</p>
@@ -1050,7 +1050,6 @@ onBeforeUnmount(() => {
               {{ t('subscriptionActivity.runtimeLogs') }}
             </VBtn>
             <VBtn
-              data-native-dialog-close
               class="activity-close-btn"
               icon="mdi-close"
               variant="text"

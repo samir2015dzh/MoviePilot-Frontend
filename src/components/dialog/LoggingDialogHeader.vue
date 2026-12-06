@@ -3,7 +3,7 @@ import { useI18n } from 'vue-i18n'
 
 /** 日志弹窗共用标题栏参数。 */
 interface Props {
-  /** 弹窗标题，供网页头部展示及原生 Sheet 标题栏提取。 */
+  /** 弹窗标题，显示在弹窗头部。 */
   title: string
 }
 
@@ -20,17 +20,16 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <VCardItem class="logging-dialog-header" data-native-sheet-actions>
+  <VCardItem class="logging-dialog-header">
     <VCardTitle class="logging-dialog-title">
       <span class="logging-dialog-title__main">
         <VIcon icon="mdi-file-document" class="me-2 flex-shrink-0" />
-        <span class="text-truncate" data-native-dialog-title>{{ title }}</span>
+        <span class="text-truncate">{{ title }}</span>
       </span>
       <span class="logging-dialog-title__actions">
         <button
           type="button"
           class="logging-dialog-action"
-          data-native-sheet-action="mdi-download"
           :aria-label="t('common.download')"
           @click="emit('download')"
         >
@@ -42,7 +41,6 @@ const { t } = useI18n()
         <button
           type="button"
           class="logging-dialog-action"
-          data-native-sheet-action="mdi-open-in-new"
           :aria-label="t('common.openInNewWindow')"
           @click="emit('openWindow')"
         >

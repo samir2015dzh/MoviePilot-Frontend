@@ -116,20 +116,6 @@ describe('authentication route guard', () => {
     expect(routerMocks.next).toHaveBeenCalledWith('/login')
   })
 
-  it('registers library search behind authentication, search permission and native playback', () => {
-    const library = routerMocks.routes
-      .flatMap(route => route.children || [])
-      .find(route => route.path === '/media-library/search')
-    expect(library?.meta).toEqual({ requiresAuth: true, permission: 'search' })
-    expect(library?.beforeEnter?.()).toBe('/apps')
-    window.MoviePilotNative = { transportVersion: 1, playbackVersion: 1, postMessage: () => undefined }
-    try {
-      expect(library?.beforeEnter?.()).toBe(true)
-    } finally {
-      delete window.MoviePilotNative
-    }
-  })
-
   it('guards media detail pages with the search category only, independent of the resource search feature', () => {
     const children = routerMocks.routes.flatMap(route => route.children || [])
     for (const path of ['/media', '/browse/:paths+', '/person', '/credits/:paths+']) {
@@ -138,6 +124,7 @@ describe('authentication route guard', () => {
       expect(meta).not.toHaveProperty('feature')
     }
     expect(children.some(route => route.path === '/recommend' || route.path === '/discover')).toBe(false)
+    expect(children.some(route => route.path === '/search' || route.path === '/media-library/search')).toBe(false)
   })
 
   it('does not replace the saved business target while entering the login page', async () => {

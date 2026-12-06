@@ -22,9 +22,8 @@ export class AppActivityLifecycle {
   private lastActivityAt = Date.now()
   private acquireCount = 0
   private started = false
-  private hostLifecycle?: 'active' | 'inactive' | 'background'
 
-  /** 原生前台交互以场景状态为准，WebView 无焦点时触摸仍能唤醒装饰动效。 */
+  /** 前台交互唤醒装饰动效并重新安排空闲检查。 */
   private readonly handleActivity = () => {
     if (!this.isForeground()) return
 
@@ -34,9 +33,8 @@ export class AppActivityLifecycle {
     this.scheduleIdle()
   }
 
-  /** 原生控件取得焦点不代表 App 失活；接管期间只接受宿主的场景切换。 */
+  /** 窗口失焦后进入短时被动状态，持续失焦再暂停。 */
   private readonly handleBlur = () => {
-    if (this.hostLifecycle) return
     if (document.visibilityState === 'hidden') return
 
     this.clearIdleTimer()
@@ -46,7 +44,6 @@ export class AppActivityLifecycle {
 
   /** 恢复有效前台窗口，并重新安排空闲检查。 */
   private readonly handleFocus = () => {
-    if (this.hostLifecycle && this.hostLifecycle !== 'active') return
     if (document.visibilityState !== 'visible') return
 
     this.clearSuspendTimer()
@@ -55,18 +52,8 @@ export class AppActivityLifecycle {
     this.scheduleIdle()
   }
 
-  /** 文档隐藏始终暂停；可见原生页面不依赖浏览器焦点恢复。 */
+  /** 文档隐藏始终暂停；可见时按窗口焦点恢复或进入失焦状态。 */
   private readonly handleVisibilityChange = () => {
-    if (this.hostLifecycle === 'background') {
-      this.clearTimers()
-      this.setState('suspended')
-      return
-    }
-    if (this.hostLifecycle === 'inactive') {
-      this.clearTimers()
-      this.setState('passive')
-      return
-    }
     if (document.visibilityState === 'hidden') {
       this.clearTimers()
       this.setState('suspended')
@@ -123,12 +110,6 @@ export class AppActivityLifecycle {
     this.handleActivity()
   }
 
-  /** 原生场景生命周期进入既有管理器；释放接管后恢复浏览器事件作为唯一来源。 */
-  setHostLifecycle(state: 'active' | 'inactive' | 'background' | undefined) {
-    this.hostLifecycle = state
-    this.handleVisibilityChange()
-  }
-
   /** 首个使用者安装共享 DOM 监听。 */
   private start() {
     if (this.started) return
@@ -162,12 +143,9 @@ export class AppActivityLifecycle {
     this.listeners.forEach(listener => listener(state))
   }
 
-  /** 系统场景接管后替代浏览器焦点判断，同时保留文档可见性约束。 */
+  /** 文档可见且窗口持有焦点时视为前台。 */
   private isForeground() {
-    return (
-      document.visibilityState === 'visible' &&
-      (this.hostLifecycle ? this.hostLifecycle === 'active' : document.hasFocus())
-    )
+    return document.visibilityState === 'visible' && document.hasFocus()
   }
 
   /** 复用最近活动时间安排前台空闲检查。 */
@@ -196,8 +174,7 @@ export class AppActivityLifecycle {
     this.clearSuspendTimer()
     this.suspendTimer = window.setTimeout(() => {
       this.suspendTimer = null
-      if (!this.hostLifecycle && document.visibilityState === 'visible' && !document.hasFocus())
-        this.setState('suspended')
+      if (document.visibilityState === 'visible' && !document.hasFocus()) this.setState('suspended')
     }, APP_ACTIVITY_SUSPEND_DELAY_MS)
   }
 
@@ -217,7 +194,7 @@ export class AppActivityLifecycle {
     this.suspendTimer = null
   }
 
-  /** 在隐藏、卸载与系统生命周期切换时统一取消检查。 */
+  /** 在隐藏与卸载时统一取消检查。 */
   private clearTimers() {
     this.clearIdleTimer()
     this.clearSuspendTimer()
