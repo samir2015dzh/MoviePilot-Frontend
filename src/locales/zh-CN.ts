@@ -224,7 +224,6 @@ export default {
     active: '激活',
     inactive: '未激活',
     filter: '筛选',
-    collapse: '收起',
     noMatchingData: '没有符合条件的数据',
     tryChangingFilters: '请尝试更改筛选条件',
     default: '默认',

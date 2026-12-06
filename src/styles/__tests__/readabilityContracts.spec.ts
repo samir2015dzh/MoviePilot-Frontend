@@ -18,7 +18,6 @@ const LEGACY_RAW_SEMANTIC_FG_ALLOWLIST = new Set([
 
 const RAW_SEMANTIC_FG_PATTERN = /(?<![-\w])color\s*:\s*rgb\(var\(--v-theme-(primary|success|info|warning|error)\)\)/gu
 const SURFACE_CONTAINER_TAGS = new Set([
-  'AppFilterBar',
   'VCard',
   'VDialog',
   'VMenu',
