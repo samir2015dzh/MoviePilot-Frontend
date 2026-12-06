@@ -1036,6 +1036,51 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     expect(existsRequest).toHaveBeenCalledOnce()
   })
 
+  it('shows season ratings in the panel title and episode ratings beside the air date', async () => {
+    const media = createSubscribeTv({
+      season_info: [
+        createMediaSeason({ episode_count: 2, season_number: 1, vote_average: 8.25 }),
+        createMediaSeason({ episode_count: 2, season_number: 2, vote_average: 0 }),
+      ],
+      title: '评分展示剧',
+      tmdb_id: 8712,
+    })
+    const { container } = await renderDetail({ media, type: '电视剧' })
+    server.use(
+      tmdbSeasonEpisodesHandler(8712, 1, [
+        createTmdbEpisode({
+          air_date: '2024-01-01',
+          episode_number: 1,
+          name: '有评分',
+          season_number: 1,
+          vote_average: 7.6,
+        }),
+        createTmdbEpisode({
+          air_date: '2024-01-08',
+          episode_number: 2,
+          name: '无评分',
+          season_number: 1,
+          vote_average: 0,
+        }),
+      ]),
+      mediaRemoteExistsHandler({}),
+    )
+
+    const panelTitles = await waitFor(() => {
+      const titles = [...container.querySelectorAll<HTMLElement>('.v-expansion-panel-title')]
+      expect(titles).toHaveLength(2)
+      return titles
+    })
+    // 有评分的季在标题直接显示一位小数评分，评分为 0 的季不显示。
+    expect(panelTitles[0]).toHaveTextContent('8.3')
+    expect(panelTitles[1]).not.toHaveTextContent(/\d\.\d/)
+
+    await fireEvent.click(panelTitles[0])
+    await screen.findByRole('heading', { name: '1 - 有评分' })
+    const ratings = [...container.querySelectorAll<HTMLElement>('.media-episode-rating')]
+    expect(ratings.map(rating => rating.textContent?.trim())).toEqual(['7.6'])
+  })
+
   it('opens the season subscription dialog with the selected season and episode group', async () => {
     const media = createSubscribeTv({
       season_info: [createMediaSeason({ season_number: 1 })],
