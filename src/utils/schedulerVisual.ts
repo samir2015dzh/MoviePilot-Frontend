@@ -58,7 +58,6 @@ const schedulerVisualRules: SchedulerVisualRule[] = [
     color: '#3f8cff',
     rgb: '63, 140, 255',
   },
-  { ids: ['random_wallpager'], names: ['壁纸'], icon: 'mdi-image-outline', color: '#9b6cf3', rgb: '155, 108, 243' },
   { ids: ['scheduler_job'], names: ['公共定时服务'], icon: 'mdi-clock-outline', color: '#42c336', rgb: '66, 195, 54' },
   {
     ids: ['clear_cache'],

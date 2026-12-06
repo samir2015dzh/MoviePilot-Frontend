@@ -230,7 +230,6 @@ const BASIC_SETTING_KEYS = [
   'AUDIO_OUTPUT_MODEL',
   'AUDIO_OUTPUT_PROVIDER',
   'AUDIO_OUTPUT_VOICE',
-  'CUSTOMIZE_WALLPAPER_API_URL',
   'DB_TYPE',
   'LLM_API_KEY',
   'LLM_API_PROTOCOL',
@@ -247,9 +246,6 @@ const BASIC_SETTING_KEYS = [
   'LLM_USER_AGENT',
   'LLM_USE_PROXY',
   'LLM_WEB_SEARCH_MODE',
-  'WALLPAPER',
-  'WALLPAPER_IMAGE_URL',
-  'WALLPAPER_ROTATION_INTERVAL',
 ]
 
 /** 用独立配置夹具响应设置页加载请求，阻止访问真实后端。 */
@@ -571,14 +567,6 @@ describe('AccountSettingSystem', () => {
 
     expect(await screen.findByLabelText('访问域名')).toHaveValue('https://moviepilot.example')
     expect(screen.getByLabelText('API令牌')).toHaveValue('1234567890abcdef')
-    const wallpaperSelect = screen.getByLabelText('背景壁纸')
-    expect(wallpaperSelect).toHaveValue('')
-    expect(
-      within(wallpaperSelect)
-        .getAllByRole('option')
-        .map(option => option.textContent),
-    ).toEqual(['TMDB电影海报', 'Bing每日壁纸', '媒体服务器', '静态图片', '自定义', '无壁纸'])
-    expect(screen.queryByLabelText('壁纸轮换时间')).not.toBeInTheDocument()
 
     const refreshOptions = mocks.useSilentSettingRefresh.mock.calls[0]?.[1]
     expect(refreshOptions.active.value).toBe(true)
@@ -635,9 +623,6 @@ describe('AccountSettingSystem', () => {
         AUDIO_OUTPUT_MODEL: 'gpt-4o-mini-tts',
         DB_TYPE: 'sqlite',
         LLM_TEMPERATURE: null,
-        WALLPAPER: '',
-        WALLPAPER_IMAGE_URL: null,
-        WALLPAPER_ROTATION_INTERVAL: 15,
       }),
     )
     expect(globalSettings.getData).toEqual(expect.objectContaining({ APP_DOMAIN: 'https://new.example' }))
@@ -914,84 +899,20 @@ describe('AccountSettingSystem', () => {
     await fireEvent.click(screen.getByLabelText('使用系统代理'))
   })
 
-  it('round-trips the user-editable application and wallpaper settings', async () => {
-    await renderSettings()
-    await screen.findByDisplayValue('https://moviepilot.example')
-    await selectOption('背景壁纸', '自定义')
-    await fireEvent.update(screen.getByLabelText('自定义壁纸API地址'), 'https://wallpaper.example/api')
-
-    await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('基础设置保存成功'))
-    expect(findPost('system/env')?.[1]).toEqual(
-      expect.objectContaining({
-        CUSTOMIZE_WALLPAPER_API_URL: 'https://wallpaper.example/api',
-        WALLPAPER: 'customize',
-      }),
-    )
-  })
-
-  it('round-trips a static wallpaper address without showing rotation settings', async () => {
-    await renderSettings()
-    await screen.findByDisplayValue('https://moviepilot.example')
-    await selectOption('背景壁纸', '静态图片')
-    await fireEvent.update(screen.getByLabelText('静态壁纸地址'), '/local/wallpaper.jpg')
-    expect(screen.queryByLabelText('壁纸轮换时间')).not.toBeInTheDocument()
-
-    await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('基础设置保存成功'))
-    expect(findPost('system/env')?.[1]).toEqual(
-      expect.objectContaining({
-        WALLPAPER: 'static',
-        WALLPAPER_IMAGE_URL: '/local/wallpaper.jpg',
-        WALLPAPER_ROTATION_INTERVAL: 15,
-      }),
-    )
-  })
-
-  it('hides rotation settings when wallpaper is disabled', async () => {
-    await renderSettings()
-    await screen.findByDisplayValue('https://moviepilot.example')
-
-    await selectOption('背景壁纸', '无壁纸')
-
-    expect(screen.queryByLabelText('壁纸轮换时间')).not.toBeInTheDocument()
-  })
-
-  it('keeps wallpaper controls visible and editable in effective light mode', async () => {
-    systemEnv = { ...systemEnv, WALLPAPER: 'static', WALLPAPER_IMAGE_URL: '/local/existing.jpg' }
-    vuetify.theme.global.name.value = 'light'
-    await renderSettings()
-    await screen.findByDisplayValue('https://moviepilot.example')
-
-    expect(screen.getByLabelText('背景壁纸')).toHaveValue('static')
-    expect(screen.getByLabelText('静态壁纸地址')).toHaveValue('/local/existing.jpg')
-    expect(screen.queryByLabelText('自定义壁纸API地址')).not.toBeInTheDocument()
-    expect(screen.queryByLabelText('壁纸轮换时间')).not.toBeInTheDocument()
-
-    await fireEvent.update(screen.getByLabelText('静态壁纸地址'), '/local/daylight.jpg')
-    await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('基础设置保存成功'))
-    expect(findPost('system/env')?.[1]).toEqual(
-      expect.objectContaining({ WALLPAPER: 'static', WALLPAPER_IMAGE_URL: '/local/daylight.jpg' }),
-    )
-    expect(mocks.apiPost).toHaveBeenCalledTimes(1)
-  })
-
-  it('publishes the saved wallpaper configuration only after the save succeeds', async () => {
+  it('publishes the saved basic settings only after the save succeeds', async () => {
     await renderSettings()
     await screen.findByDisplayValue('https://moviepilot.example')
     const store = useGlobalSettingsStore()
-    store.setData({ WALLPAPER: 'static', WALLPAPER_IMAGE_URL: '/local/old.jpg' })
-    await selectOption('背景壁纸', '静态图片')
-    await fireEvent.update(screen.getByLabelText('静态壁纸地址'), '/local/new.jpg')
-    expect(store.get('WALLPAPER_IMAGE_URL')).toBe('/local/old.jpg')
+    store.setData({ APP_DOMAIN: 'https://old.example' })
+    await fireEvent.update(screen.getByLabelText('访问域名'), 'https://new.example')
+    expect(store.get('APP_DOMAIN')).toBe('https://old.example')
     mocks.apiPost.mockRejectedValueOnce(new Error('Synthetic save failure'))
     await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalled())
-    expect(store.get('WALLPAPER_IMAGE_URL')).toBe('/local/old.jpg')
+    expect(store.get('APP_DOMAIN')).toBe('https://old.example')
 
     await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
-    await waitFor(() => expect(store.get('WALLPAPER_IMAGE_URL')).toBe('/local/new.jpg'))
+    await waitFor(() => expect(store.get('APP_DOMAIN')).toBe('https://new.example'))
   })
 
   it('round-trips the user-editable LLM connection and inference settings', async () => {

@@ -815,8 +815,6 @@ onUnmounted(() => {
     <!-- 登录表单 -->
     <div class="auth-wrapper d-flex align-center justify-center">
       <VCard class="auth-card login-card pa-7 pa-sm-9 w-full h-full login-card--enter" max-width="24rem" flat>
-        <div class="login-card__surface" aria-hidden="true" />
-
         <!-- 卡片头部：Logo + 标题 + 欢迎语 -->
         <div class="login-head">
           <OpticalLogoLab class="login-logo" @logo-click="handleLabTap('logo')">
@@ -1006,6 +1004,8 @@ onUnmounted(() => {
   min-block-size: 100vh;
   min-block-size: 100dvh;
   padding-block: calc(env(safe-area-inset-top, 0px) + 24px) calc(env(safe-area-inset-bottom, 0px) + 24px);
+  /* 登录页使用跟随明暗主题的纯色画布，卡片以 surface 表面与画布区分。 */
+  background: rgb(var(--v-theme-background));
 }
 
 /* ===================== 表单容器 ===================== */
@@ -1027,21 +1027,6 @@ onUnmounted(() => {
   border: none !important;
   border-radius: var(--app-surface-radius, 20px) !important;
   box-shadow: 0 20px 54px rgba(var(--app-shadow-rgb, 0, 0, 0), 0.12) !important;
-
-  > :not(.login-card__surface) {
-    position: relative;
-    z-index: 2;
-  }
-}
-
-.login-card__surface {
-  position: absolute;
-  z-index: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  inset: 0;
-  pointer-events: none;
-  transform: translateZ(0);
 }
 
 /* ===================== 卡片头部 ===================== */
@@ -1245,7 +1230,7 @@ onUnmounted(() => {
   }
 }
 
-/* 登录按钮使用克制的主题色层级，避免在壁纸上形成独立霓虹光源。 */
+/* 登录按钮使用克制的主题色层级，避免形成独立霓虹光源。 */
 .login-submit {
   box-shadow: 0 6px 18px rgba(var(--v-theme-primary), 0.2);
   font-weight: 600;
@@ -1391,10 +1376,6 @@ onUnmounted(() => {
 }
 
 @media (prefers-contrast: more) {
-  .login-card__surface {
-    background: rgba(var(--v-theme-surface), 0.94);
-  }
-
   .native-login-field {
     border-color: rgba(var(--v-theme-on-surface), 0.68);
   }

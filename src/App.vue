@@ -1,12 +1,9 @@
 <script lang="ts" setup>
-import { usePreferredReducedMotion } from '@vueuse/core'
 import { ensureRenderComplete, removeEl } from './@core/utils/dom'
 import api from '@/api'
 import { useAuthStore, useGlobalSettingsStore, useUserStore } from '@/stores'
 import { checkAndEmitUnreadMessages } from '@/utils/badge'
-import { preloadImage } from './@core/utils/image'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
-import { addBackgroundTimer, removeBackgroundTimer } from '@/utils/backgroundManager'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt.vue'
 import GithubTokenPrompt from '@/components/github/GithubTokenPrompt.vue'
 import SharedDialogHost from '@/components/dialog/SharedDialogHost.vue'
@@ -23,23 +20,7 @@ import { loadMediaSources } from '@/composables/useMediaSources'
 import { loadModuleCatalog } from '@/composables/useModuleCatalog'
 import { loadStorageCatalog } from '@/composables/useStorageOptions'
 import { useAppActivityLifecycle } from '@/composables/useAppActivityLifecycle'
-import {
-  BACKGROUND_ROTATION_GRACE_MS,
-  createBackgroundCandidateOrderResolver,
-  findFirstAvailableBackground,
-  normalizeBackgroundRotationIntervalSeconds,
-  shouldAllowBackgroundRotation,
-} from '@/utils/backgroundRotation'
-import {
-  activateLoginBackgroundLayer,
-  createLoginBackgroundLayers,
-  prepareLoginBackgroundLayer,
-  settleLoginBackgroundLayers,
-  type LoginBackgroundLayer,
-} from '@/utils/loginPresentation'
-const LOGIN_WALLPAPER_ROUTE = '/login'
 const nativeTransportAvailable = typeof window !== 'undefined' && window.MoviePilotNative?.transportVersion === 1
-const BACKGROUND_CROSSFADE_DURATION_MS = 1500
 const LAUNCH_MIN_VISIBLE_MS = 320
 const LAUNCH_MAX_WAIT_MS = 1200
 const LAUNCH_EXIT_DURATION_MS = 180
@@ -89,7 +70,6 @@ const { requestPermissionAndSync } = useWebPushNotifications(() =>
   authStore.token && userStore.superUser ? `${userStore.userID}:${authStore.token}` : null,
 )
 provide(WEB_PUSH_PERMISSION_REQUEST_KEY, requestPermissionAndSync)
-const route = useRoute()
 const router = useRouter()
 const { initializePWA } = usePWA()
 const offlineStatus = useGlobalOfflineStatus()
@@ -104,52 +84,8 @@ const serverConnectionProbe = useServerConnectionProbe({
 // 全局设置store
 const globalSettingsStore = useGlobalSettingsStore()
 
-// 背景图片
-const backgroundImages = ref<string[]>([])
-const backgroundLayers = ref(createLoginBackgroundLayers())
-const activeImageIndex = ref(0)
-const previousImageIndex = ref<number | null>(null)
-const isBackgroundCrossfading = ref(false)
-const resolveBackgroundCandidateOrder = createBackgroundCandidateOrderResolver()
 const { allowsDecorativeMotion, isSuspended: isRenderThrottled, state: appActivityState } = useAppActivityLifecycle()
-const preferredMotion = usePreferredReducedMotion()
-const backgroundRotationGraceActive = ref(false)
-let backgroundRotationGraceTimer: number | null = null
-const backgroundRotationIntervalMs = computed(
-  () => normalizeBackgroundRotationIntervalSeconds(globalSettingsStore.get('WALLPAPER_ROTATION_INTERVAL')) * 1000,
-)
-// 壁纸时钟允许短时后台续跑；指针、滚动和流场仍服从更严格的应用活动状态。
-const allowsBackgroundRotation = computed(
-  () =>
-    Boolean(backgroundRotationIntervalMs.value) &&
-    shouldAllowBackgroundRotation(
-      appActivityState.value,
-      backgroundRotationGraceActive.value,
-      preferredMotion.value === 'reduce',
-    ),
-)
-const isLoginWallpaperRoute = computed(() => !isLogin.value && route.path === LOGIN_WALLPAPER_ROUTE)
-// 壁纸是登录页内容，只在未登录的登录页加载；业务页面使用不透明的主题画布。
-const shouldLoadBackgroundImages = computed(() => isLoginWallpaperRoute.value)
-const activeBackgroundImage = computed(() =>
-  shouldLoadBackgroundImages.value ? (backgroundImages.value[activeImageIndex.value] ?? '') : '',
-)
-const renderedBackgroundLayers = computed(() => (shouldLoadBackgroundImages.value ? backgroundLayers.value : []))
-let backgroundRetryTimer: number | null = null
-let backgroundRequestController: AbortController | null = null
-let backgroundCrossfadeTimer: number | null = null
 let authenticatedStateTimer: number | null = null
-let initialBackgroundLoadPromise: Promise<void> | null = null
-let backgroundLoadVersion = 0
-let backgroundRecoveryAttemptedVersion = -1
-let backgroundRotationVersion = 0
-let backgroundPreloadIdleHandle: number | null = null
-let backgroundPreloadTimer: number | null = null
-
-/** 背景槽位直接以 CSS 背景图显示壁纸。 */
-function getBackgroundLayerStyle(layer: LoginBackgroundLayer) {
-  return { backgroundImage: layer.url ? `url(${layer.url})` : undefined }
-}
 
 /** 首路由完成导航后才释放启动屏，异常导航也要解除屏障。 */
 const initialRouteReadyPromise = router.isReady().catch(error => {
@@ -186,223 +122,11 @@ function handlePageVisibleConnectionCheck() {
   }
 }
 
-// 清理背景图交叉淡入淡出定时器。
-function clearBackgroundCrossfadeTimer() {
-  if (backgroundCrossfadeTimer) {
-    window.clearTimeout(backgroundCrossfadeTimer)
-    backgroundCrossfadeTimer = null
-  }
-}
-
-// 重置背景图交叉淡入淡出状态。
-function resetBackgroundCrossfade() {
-  clearBackgroundCrossfadeTimer()
-  previousImageIndex.value = null
-  isBackgroundCrossfading.value = false
-  backgroundLayers.value = createLoginBackgroundLayers(activeBackgroundImage.value)
-}
-
-// 切换期保留上一张背景的渲染状态，避免图片合成层重建时露出透明底。
-function activateBackgroundImage(nextIndex: number) {
-  if (nextIndex === activeImageIndex.value) return
-
-  clearBackgroundCrossfadeTimer()
-  backgroundLayers.value = prepareLoginBackgroundLayer(backgroundLayers.value, backgroundImages.value[nextIndex] ?? '')
-  previousImageIndex.value = activeImageIndex.value
-  isBackgroundCrossfading.value = true
-  activeImageIndex.value = nextIndex
-  backgroundLayers.value = activateLoginBackgroundLayer(backgroundLayers.value)
-  backgroundCrossfadeTimer = window.setTimeout(() => {
-    previousImageIndex.value = null
-    isBackgroundCrossfading.value = false
-    backgroundLayers.value = settleLoginBackgroundLayers(backgroundLayers.value)
-    backgroundCrossfadeTimer = null
-  }, BACKGROUND_CROSSFADE_DURATION_MS)
-}
-
-// 获取背景图片列表；只有选出实际可用的首图后才提交到可见状态。
-async function fetchBackgroundImages() {
-  backgroundRequestController?.abort()
-  const controller = new AbortController()
-  backgroundRequestController = controller
-  try {
-    const [images] = await Promise.all([
-      api.get<string[], string[]>(`/login/wallpapers`, {
-        signal: controller.signal,
-        timeout: 10_000,
-      }),
-      globalSettingsStore.initialize(),
-    ])
-    return images
-  } finally {
-    if (backgroundRequestController === controller) backgroundRequestController = null
-  }
-}
-
-/** 仅提前加载当前图的下一项，不建立全目录预载队列。 */
-function preloadNextBackgroundImage() {
-  if (!allowsBackgroundRotation.value || backgroundImages.value.length <= 1) return
-  const nextIndex = (activeImageIndex.value + 1) % backgroundImages.value.length
-  void preloadImage(backgroundImages.value[nextIndex])
-}
-
-function cancelNextBackgroundPreload() {
-  const idleWindow = window as typeof window & {
-    cancelIdleCallback?: (handle: number) => void
-  }
-  if (backgroundPreloadIdleHandle !== null) {
-    idleWindow.cancelIdleCallback?.(backgroundPreloadIdleHandle)
-    backgroundPreloadIdleHandle = null
-  }
-  if (backgroundPreloadTimer !== null) {
-    window.clearTimeout(backgroundPreloadTimer)
-    backgroundPreloadTimer = null
-  }
-}
-
-/** 首屏稳定后才预备轮播候选，避免第二张完整壁纸与 Dashboard 和首张纹理争抢资源。 */
-function scheduleNextBackgroundPreload() {
-  cancelNextBackgroundPreload()
-  if (!allowsBackgroundRotation.value || backgroundImages.value.length <= 1 || document.getElementById('loading-bg')) {
-    return
-  }
-
-  const idleWindow = window as typeof window & {
-    requestIdleCallback?: (callback: IdleRequestCallback, options?: IdleRequestOptions) => number
-  }
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    backgroundPreloadIdleHandle = idleWindow.requestIdleCallback(
-      () => {
-        backgroundPreloadIdleHandle = null
-        preloadNextBackgroundImage()
-      },
-      { timeout: 3000 },
-    )
-    return
-  }
-
-  backgroundPreloadTimer = window.setTimeout(() => {
-    backgroundPreloadTimer = null
-    preloadNextBackgroundImage()
-  }, 1200)
-}
-
-// 背景图片轮换函数
-async function rotateBackgroundImage() {
-  if (!allowsBackgroundRotation.value || backgroundImages.value.length <= 1) return
-
-  const requestVersion = ++backgroundRotationVersion
-  const activeIndex = activeImageIndex.value
-  for (let offset = 1; offset < backgroundImages.value.length; offset += 1) {
-    if (!allowsBackgroundRotation.value || requestVersion !== backgroundRotationVersion) return
-
-    const nextIndex = (activeIndex + offset) % backgroundImages.value.length
-    if (!(await preloadImage(backgroundImages.value[nextIndex]))) continue
-    if (!allowsBackgroundRotation.value || requestVersion !== backgroundRotationVersion) return
-
-    activateBackgroundImage(nextIndex)
-    scheduleNextBackgroundPreload()
-    return
-  }
-
-  if (requestVersion === backgroundRotationVersion && backgroundRecoveryAttemptedVersion !== backgroundLoadVersion) {
-    stopBackgroundRotation()
-    const recoveryVersion = ++backgroundLoadVersion
-    backgroundRecoveryAttemptedVersion = recoveryVersion
-    void loadBackgroundImages(recoveryVersion)
-  }
-}
-
-// 停止轮询并使已经发起的下一图准备失效，避免非活动状态收到迟到提交。
-function stopBackgroundRotation() {
-  backgroundRotationVersion += 1
-  cancelNextBackgroundPreload()
-  removeBackgroundTimer('background-rotation')
-}
-
-function clearBackgroundRotationGrace() {
-  if (backgroundRotationGraceTimer !== null) {
-    window.clearTimeout(backgroundRotationGraceTimer)
-    backgroundRotationGraceTimer = null
-  }
-}
-
-function startBackgroundRotationGrace() {
-  if (backgroundRotationGraceActive.value) return
-
-  backgroundRotationGraceActive.value = true
-  clearBackgroundRotationGrace()
-  backgroundRotationGraceTimer = window.setTimeout(() => {
-    backgroundRotationGraceTimer = null
-    backgroundRotationGraceActive.value = false
-  }, BACKGROUND_ROTATION_GRACE_MS)
-}
-
-// 开始背景图片轮换
-function startBackgroundRotation() {
-  stopBackgroundRotation()
-
-  if (allowsBackgroundRotation.value && backgroundImages.value.length > 1) {
-    scheduleNextBackgroundPreload()
-    // 隐藏页面也允许在有界宽限期内轮换，回调自身会再次核对生命周期。
-    addBackgroundTimer('background-rotation', () => void rotateBackgroundImage(), backgroundRotationIntervalMs.value, {
-      runInBackground: true,
-      skipInitialRun: true, // 不需要立即执行
-    })
-  }
-}
-
-watch(
-  appActivityState,
-  (state, previousState) => {
-    if (state === 'active') {
-      if (nativeTransportAvailable && isLogin.value && (previousState === 'passive' || previousState === 'suspended')) {
-        offlineStatus.requestConnectionCheck()
-      }
-      clearBackgroundRotationGrace()
-      backgroundRotationGraceActive.value = false
-      return
-    }
-
-    if (state === 'idle') {
-      clearBackgroundRotationGrace()
-      backgroundRotationGraceActive.value = false
-      return
-    }
-
-    if (previousState === 'active') startBackgroundRotationGrace()
-  },
-  { flush: 'sync' },
-)
-
-watch(allowsBackgroundRotation, allowsRotation => {
-  resetBackgroundCrossfade()
-
-  if (allowsRotation) {
-    startBackgroundRotation()
-  } else {
-    stopBackgroundRotation()
-  }
+// 原生容器从后台回到前台时立即复核服务连接。
+watch(appActivityState, (state, previousState) => {
+  if (state !== 'active' || !nativeTransportAvailable || !isLogin.value) return
+  if (previousState === 'passive' || previousState === 'suspended') offlineStatus.requestConnectionCheck()
 })
-
-watch(backgroundRotationIntervalMs, () => {
-  if (backgroundImages.value.length > 1) startBackgroundRotation()
-})
-
-// 停止登录页背景图加载、重试和轮播。
-function stopBackgroundLoading() {
-  backgroundLoadVersion += 1
-  backgroundRequestController?.abort()
-  backgroundRequestController = null
-
-  if (backgroundRetryTimer) {
-    window.clearTimeout(backgroundRetryTimer)
-    backgroundRetryTimer = null
-  }
-
-  resetBackgroundCrossfade()
-  stopBackgroundRotation()
-}
 
 // 初始化登录后的全局设置和用户设置状态。
 async function initializeAuthenticatedState() {
@@ -424,12 +148,11 @@ async function initializeAuthenticatedState() {
   }
 }
 
-/** 等待首路由、首屏基础数据和首张壁纸完成，再交接给已渲染的应用外壳。 */
+/** 等待首路由和首屏基础数据完成，再交接给已渲染的应用外壳。 */
 async function waitForInitialContentReady() {
   const contentReady = (async () => {
     await initialRouteReadyPromise
-    // 背景和设置可在启动屏退场后继续完成，截止时间只约束对外壳交接的等待。
-    if (initialBackgroundLoadPromise) await initialBackgroundLoadPromise
+    // 设置可在启动屏退场后继续完成，截止时间只约束对外壳交接的等待。
     await initializeAuthenticatedState().catch(error => {
       console.warn('[Launch] Authenticated state initialization failed', error)
     })
@@ -468,13 +191,11 @@ async function animateAndRemoveLoader() {
         document.documentElement.style.removeProperty('overflow')
         document.body.style.removeProperty('overflow')
         completeLaunchLoading()
-        scheduleNextBackgroundPreload()
         resolve()
       }, LAUNCH_EXIT_DURATION_MS)
     })
   } else {
     completeLaunchLoading()
-    scheduleNextBackgroundPreload()
   }
 }
 
@@ -500,7 +221,7 @@ async function removeLoadingWithStateCheck() {
     // PWA/App 模式会影响布局和底部导航，必须在启动屏退场前稳定下来。
     await waitForLaunchTask(initializePWA(), getRemainingLaunchBudget(), 'PWA detection')
 
-    // 首屏基础数据和首张壁纸完成后再交接给应用外壳，避免先露出纯背景。
+    // 首屏基础数据完成后再交接给应用外壳，避免先露出空白页面。
     await waitForInitialContentReady()
 
     // 快速缓存命中时至少保留短暂的稳定画面，避免 iOS 只闪过一帧。
@@ -519,76 +240,6 @@ async function removeLoadingWithStateCheck() {
     await animateAndRemoveLoader()
   }
 }
-
-/** 只提交当前配置仍有效的可用壁纸；关闭壁纸的空列表立即清空，不进入失败重试。 */
-async function loadBackgroundImages(loadVersion: number, retryCount = 0) {
-  const maxRetries = 3
-  try {
-    const images = resolveBackgroundCandidateOrder(await fetchBackgroundImages())
-    if (loadVersion !== backgroundLoadVersion) return
-    if (images.length === 0) {
-      backgroundImages.value = []
-      activeImageIndex.value = 0
-      resetBackgroundCrossfade()
-      stopBackgroundRotation()
-      return
-    }
-
-    const firstAvailableIndex = await findFirstAvailableBackground({
-      urls: images,
-      canContinue: () => loadVersion === backgroundLoadVersion,
-      preload: preloadImage,
-    })
-    if (firstAvailableIndex === null) throw new Error('没有可用的登录壁纸')
-    if (loadVersion !== backgroundLoadVersion) return
-
-    const currentImage = activeBackgroundImage.value
-    const currentIndex = images.indexOf(currentImage)
-    backgroundImages.value = images
-    activeImageIndex.value = currentIndex >= 0 ? currentIndex : firstAvailableIndex
-    backgroundRecoveryAttemptedVersion = -1
-    resetBackgroundCrossfade()
-    startBackgroundRotation()
-  } catch (error: unknown) {
-    if (loadVersion !== backgroundLoadVersion) return
-    const isAbortError =
-      typeof error === 'object' &&
-      error !== null &&
-      (('name' in error && error.name === 'AbortError') || ('code' in error && error.code === 'ERR_CANCELED'))
-    if (retryCount < maxRetries) {
-      const baseDelay = isAbortError ? 1000 : 3000
-      const retryDelay = Math.min(baseDelay * Math.pow(2, retryCount), 10000)
-      backgroundRetryTimer = window.setTimeout(() => {
-        backgroundRetryTimer = null
-        if (loadVersion === backgroundLoadVersion) {
-          void loadBackgroundImages(loadVersion, retryCount + 1)
-        }
-      }, retryDelay)
-    }
-  }
-}
-
-// 登录页与已保存的壁纸来源共用加载代次，离开登录页或关闭壁纸时立即撤销可见层和在途提交
-watch(
-  [
-    shouldLoadBackgroundImages,
-    () => globalSettingsStore.get('WALLPAPER'),
-    () => globalSettingsStore.get('WALLPAPER_IMAGE_URL'),
-    () => globalSettingsStore.get('CUSTOMIZE_WALLPAPER_API_URL'),
-  ],
-  ([shouldLoad]) => {
-    stopBackgroundLoading()
-    if (shouldLoad && globalSettingsStore.get('WALLPAPER') !== '') {
-      const loadPromise = loadBackgroundImages(backgroundLoadVersion)
-      if (!initialBackgroundLoadPromise) initialBackgroundLoadPromise = loadPromise
-    } else {
-      backgroundImages.value = []
-      activeImageIndex.value = 0
-      resetBackgroundCrossfade()
-    }
-  },
-  { immediate: true },
-)
 
 onMounted(async () => {
   // 移除URL中的时间戳参数
@@ -632,9 +283,6 @@ onMounted(async () => {
 })
 
 onUnmounted(() => {
-  // 清除背景轮换定时器
-  stopBackgroundLoading()
-  clearBackgroundRotationGrace()
   if (authenticatedStateTimer) {
     window.clearTimeout(authenticatedStateTimer)
     authenticatedStateTimer = null
@@ -651,25 +299,13 @@ onUnmounted(() => {
   <div
     class="app-wrapper"
     :class="{
-      'app-wrapper--background-transition': isBackgroundCrossfading,
       'app-wrapper--decorative-motion-paused': !allowsDecorativeMotion,
-      'app-wrapper--login-wallpaper': isLoginWallpaperRoute,
       'app-wrapper--render-throttled': isRenderThrottled,
     }"
     :data-app-activity-state="appActivityState"
   >
-    <!-- 登录页壁纸：两个稳定槽位交叉淡化轮换。 -->
-    <div v-if="shouldLoadBackgroundImages && backgroundImages.length > 0" class="background-container">
-      <div
-        v-for="layer in renderedBackgroundLayers"
-        :key="layer.key"
-        class="background-image"
-        :class="layer.role"
-        :style="getBackgroundLayerStyle(layer)"
-      />
-    </div>
     <!-- 页面内容 -->
-    <VApp :class="{ 'app-shell--login-wallpaper': isLoginWallpaperRoute }">
+    <VApp>
       <RouterView />
       <NativeNavigationHost v-if="nativeTransportAvailable" />
       <!-- 全局共享弹窗入口，列表与卡片按需在这里挂载业务弹窗。 -->
@@ -690,56 +326,6 @@ onUnmounted(() => {
   min-block-size: 100vh;
 }
 
-.background-container {
-  position: fixed;
-  z-index: 0;
-  overflow: hidden;
-  block-size: 100%;
-  inline-size: 100%;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-}
-
-// 登录内容与壁纸进入同一文档弹性合成上下文；sticky 仍保持普通滚动时的 viewport 锁定。
-.app-wrapper--login-wallpaper .background-container {
-  position: sticky;
-  block-size: 100dvh;
-  margin-block-end: -100dvh;
-  inset-block-start: 0;
-}
-
-.background-image {
-  position: absolute;
-  background-position: center;
-  background-repeat: no-repeat;
-  background-size: cover;
-  block-size: 100%;
-  inline-size: 100%;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  opacity: 0;
-  transition: opacity 1.5s ease;
-
-  &::after {
-    position: absolute;
-    background: linear-gradient(rgba(0, 0, 0, 30%) 0%, rgba(0, 0, 0, 60%) 100%);
-    block-size: 100%;
-    content: '';
-    inline-size: 100%;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-  }
-
-  &.active {
-    z-index: 2;
-    opacity: 1;
-  }
-
-  &.previous {
-    z-index: 1;
-  }
-}
-
 .app-wrapper--decorative-motion-paused {
   .login-logo,
   .login-logo-wrapper,
@@ -748,10 +334,5 @@ onUnmounted(() => {
   .login-subtitle {
     animation-play-state: paused !important;
   }
-}
-
-/* 登录页壁纸在 VApp 外层渲染，登录页 VApp 需要透明才能露出壁纸。 */
-.app-shell--login-wallpaper.v-application {
-  background: transparent !important;
 }
 </style>

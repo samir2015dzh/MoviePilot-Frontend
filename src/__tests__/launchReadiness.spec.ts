@@ -20,7 +20,6 @@ function launchHarness(pendingStage: string | null) {
     LAUNCH_MAX_WAIT_MS: 1200,
     launchStartedAt: Date.now(),
     initialRouteReadyPromise: stage('route'),
-    initialBackgroundLoadPromise: stage('background'),
     initializeAuthenticatedState: initialize,
     globalLoadingStateManager: { waitForAllComplete: () => stage('loading') },
     nextTick: () => Promise.resolve(),
@@ -44,18 +43,15 @@ function launchHarness(pendingStage: string | null) {
 describe('App startup deadline', () => {
   beforeEach(() => vi.useFakeTimers())
   afterEach(() => vi.useRealTimers())
-  it.each(['route', 'background', 'auth', 'loading', 'paint'])(
-    'ROOT-004 releases startup when %s never settles',
-    async stage => {
-      const app = launchHarness(stage)
-      let ready = false
-      void app.ready().then(() => {
-        ready = true
-      })
-      await vi.advanceTimersByTimeAsync(1250)
-      expect(ready).toBe(true)
-    },
-  )
+  it.each(['route', 'auth', 'loading', 'paint'])('ROOT-004 releases startup when %s never settles', async stage => {
+    const app = launchHarness(stage)
+    let ready = false
+    void app.ready().then(() => {
+      ready = true
+    })
+    await vi.advanceTimersByTimeAsync(1250)
+    expect(ready).toBe(true)
+  })
   it('retains normal initialization and cleans the unused deadline timer', async () => {
     const app = launchHarness(null)
     let ready = false
