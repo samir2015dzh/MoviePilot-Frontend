@@ -17,7 +17,6 @@ import {
   type DynamicButtonUnregister,
 } from '@/composables/dynamicButtonRegistry'
 import type { DynamicButtonMenuItem } from '@/composables/useDynamicButton'
-import { usePublishFooterDockGeometry } from '@/composables/useFooterDockGeometry'
 import { buildFooterMenus } from '@/utils/footerNavigation'
 import { nativeChromeActive } from '@/native/layout'
 
@@ -188,11 +187,6 @@ onUnmounted(() => clearTimeout(accessoryExitTimer))
 const shouldRenderFooterNav = computed(() => appMode.value && props.showNav && !nativeChromeActive.value)
 const shouldRevealFooterNav = computed(() => shouldRenderFooterNav.value && !isLaunchLoading.value)
 
-const dockContainerRef = ref<HTMLElement | null>(null)
-const dockGroupRef = ref<HTMLElement | null>(null)
-// Agent 形象插件需要避让 Dock，几何由 Footer 自己发布，外部不按样式类名查 DOM。
-usePublishFooterDockGeometry(dockContainerRef, dockGroupRef)
-
 const legacyDynamicMenuTitleKeyMap: Record<string, string> = {
   'components.subscribeHistory.title': 'dialog.subscribeHistory.title',
   'components.subscribeEdit.titleDefault': 'dialog.subscribeEdit.titleDefault',
@@ -246,8 +240,8 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
 
 <template>
   <Teleport v-if="shouldRenderFooterNav" to="body">
-    <div v-show="shouldRevealFooterNav" ref="dockContainerRef" class="footer-nav-container">
-      <div ref="dockGroupRef" class="footer-nav-group">
+    <div v-show="shouldRevealFooterNav" class="footer-nav-container">
+      <div class="footer-nav-group">
         <VCard
           key="main-nav"
           data-footer-nav-role="primary"
@@ -358,15 +352,6 @@ function handleDynamicMenuItemClick(item: DynamicButtonMenuItem) {
   inset-inline: 0;
   padding-block-end: calc(6px + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
-}
-
-// 移动端智能助手面板全屏展示，打开时隐藏底部导航，避免不可见控件继续参与焦点和合成。
-html[data-agent-assistant-open='true'] {
-  .footer-nav-container {
-    visibility: hidden;
-    opacity: 0;
-    pointer-events: none;
-  }
 }
 
 .footer-nav-group {

@@ -1391,10 +1391,6 @@ html .app-table-flush-top > .v-card > .v-table {
   opacity: 0.75;
 }
 
-:root {
-  --agent-assistant-fab-offset: 30rem;
-}
-
 // 紧凑型悬浮操作按钮
 .compact-fab-stack {
   position: fixed;
@@ -1491,11 +1487,6 @@ html .app-table-flush-top > .v-card > .v-table {
 
   .compact-fab-stack:has(> :nth-child(2)):is(#{$expanded}) {
     pointer-events: auto;
-  }
-
-  // 展开后的页面操作栈应优先接收指针，避免被停靠的智能助手入口截走 hover。
-  html:not([data-agent-assistant-open='true']) .compact-fab-stack:has(> :nth-child(2)):is(#{$expanded}) {
-    z-index: 2101;
   }
 
   @for $count from 2 through 8 {
@@ -1606,24 +1597,6 @@ html .app-table-flush-top > .v-card > .v-table {
   // 窄屏按钮 3.5rem、间距 0.625rem，折叠时的位移步长随之放大。
   .compact-fab-stack:has(> :nth-child(2)) {
     --compact-fab-step: 4.125rem;
-  }
-}
-
-@media (width >= 601px) {
-  html[data-agent-assistant-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(var(--agent-assistant-fab-offset) + max(1rem, calc(env(safe-area-inset-right) + 1rem)));
-  }
-
-  html[data-agent-assistant-open='true'] .global-action-buttons {
-    inset-inline-end: calc(var(--agent-assistant-fab-offset) + 2rem);
-  }
-}
-
-@media (width >= 601px) and (width <= 768px) {
-  html[data-agent-assistant-open='true'] .compact-fab-stack {
-    inset-inline-end: calc(
-      var(--agent-assistant-fab-offset) + max(0.875rem, calc(env(safe-area-inset-right) + 0.875rem))
-    );
   }
 }
 

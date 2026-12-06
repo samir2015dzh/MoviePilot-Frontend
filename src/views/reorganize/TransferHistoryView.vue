@@ -25,7 +25,6 @@ import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import NoDataFound from '@/components/states/NoDataFound.vue'
 import { useDynamicButton, type DynamicButtonMenuItem } from '@/composables/useDynamicButton'
 import { useAvailableHeight } from '@/composables/useAvailableHeight'
-import { useBackground } from '@/composables/useBackground'
 import { useGlobalSettingsStore, useUserStore } from '@/stores'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useRangeSelection } from '@/composables/useRangeSelection'
@@ -53,7 +52,6 @@ const isDesktop = computed(() => display.mdAndUp.value)
 const isMobile = computed(() => display.smAndDown.value)
 // PWA模式检测
 const { appMode } = usePWA()
-const { useProgressSSE } = useBackground()
 
 // 按视口和框架留白限定桌面页高度，保证标题与分页留在可视区域。
 const { availableHeight, viewportHeight } = useAvailableHeight(135, 300)
@@ -86,7 +84,6 @@ const canManage = computed(() =>
 let syncingRouteQuery = false
 let fetchDataRequestSeed = 0
 let mobileFetchDataRequestSeed = 0
-let componentUnmounted = false
 let historyViewActive = true
 
 // 组合式输入法状态
@@ -95,15 +92,6 @@ const isComposing = ref(false)
 // 当前操作记录
 const currentHistory = ref<TransferHistory>()
 
-// AI整理中的记录
-const aiRedoIds = ref<number[]>([])
-
-// AI整理进度
-const aiRedoProgressActive = ref(false)
-const aiRedoProgressText = ref(t('transferHistory.actions.aiRedoPending'))
-const aiRedoProgressSSE = ref<ReturnType<typeof useProgressSSE> | null>(null)
-const aiRedoProgressHistoryIds = ref<number[]>([])
-let aiRedoProgressDialogController: ReturnType<typeof openSharedDialog> | null = null
 let progressDialogController: ReturnType<typeof openSharedDialog> | null = null
 let deleteDialogController: ReturnType<typeof openSharedDialog> | null = null
 
@@ -993,7 +981,6 @@ async function removeSingle(deleteSrc: boolean, deleteDest: boolean) {
 
 // 批量删除记录
 async function removeBatch(deleteSrc: boolean, deleteDest: boolean) {
-  if (hasRunningAiRedo.value) return
   // 关闭弹窗
   closeDeleteConfirmDialog()
   const batchItems = scopeSelectionToVisibleHistory()
@@ -1055,7 +1042,6 @@ async function deleteConfirmHandler(deleteSrc: boolean, deleteDest: boolean) {
 
 // 批量删除历史记录
 async function removeHistoryBatch() {
-  if (hasRunningAiRedo.value) return
   const batchItems = scopeSelectionToVisibleHistory()
   if (batchItems.length === 0) return
 
@@ -1069,7 +1055,6 @@ async function removeHistoryBatch() {
 }
 // 批量重新整理
 async function retransferBatch() {
-  if (hasRunningAiRedo.value) return
   const batchItems = scopeSelectionToVisibleHistory()
   if (batchItems.length === 0) return
 
@@ -1093,177 +1078,6 @@ async function transferDone() {
   await refreshDataAfterOperation()
 }
 
-// AI助手是否启用
-const aiAgentEnabled = computed(() => Boolean(globalSettingsStore.globalSettings.AI_AGENT_ENABLE))
-const hasRunningAiRedo = computed(() => aiRedoIds.value.length > 0)
-
-// AI整理中的记录
-function isAiRedoing(historyId: number) {
-  return aiRedoIds.value.includes(historyId)
-}
-
-// 停止AI整理进度
-function stopAiRedoProgress() {
-  aiRedoProgressActive.value = false
-
-  if (aiRedoProgressSSE.value) {
-    aiRedoProgressSSE.value.stop()
-    aiRedoProgressSSE.value = null
-  }
-}
-
-// AI整理完成
-async function finishAiRedo(success: boolean, errorMessage?: string) {
-  const historyIds = [...aiRedoProgressHistoryIds.value]
-  const historyIdSet = new Set(historyIds)
-
-  stopAiRedoProgress()
-  aiRedoProgressDialogController?.close()
-  aiRedoProgressDialogController = null
-  aiRedoProgressHistoryIds.value = []
-  aiRedoIds.value = aiRedoIds.value.filter(id => !historyIdSet.has(id))
-  selected.value = selected.value.filter(item => !historyIdSet.has(item.id))
-
-  await refreshDataAfterOperation()
-
-  if (!success && errorMessage) {
-    $toast.error(errorMessage)
-  }
-}
-
-// 处理AI整理进度
-async function handleAiRedoProgressMessage(event: MessageEvent) {
-  const progress = JSON.parse(event.data)
-  if (!progress) return
-
-  aiRedoProgressText.value = progress.text_i18n || progress.text || t('transferHistory.actions.aiRedoPending')
-  aiRedoProgressDialogController?.updateProps({ text: aiRedoProgressText.value })
-
-  if (progress.enable === false) {
-    await finishAiRedo(progress.data?.success !== false, progress.data?.error_i18n || progress.data?.error)
-  }
-}
-
-// 开始监听整理进度
-function startAiRedoProgress(historyId: number, progressKey: string) {
-  startAiRedoProgressBatch([historyId], progressKey)
-}
-
-// 开始监听批量整理进度
-function startAiRedoProgressBatch(historyIds: number[], progressKey: string) {
-  stopAiRedoProgress()
-
-  aiRedoProgressHistoryIds.value = historyIds
-  aiRedoProgressActive.value = true
-  aiRedoProgressText.value = t('transferHistory.actions.aiRedoPending')
-  aiRedoProgressDialogController = openSharedDialog(
-    ProgressDialog,
-    { text: aiRedoProgressText.value },
-    {},
-    { closeOn: false },
-  )
-
-  const url = `${import.meta.env.VITE_API_BASE_URL}system/progress/${progressKey}`
-
-  aiRedoProgressSSE.value = useProgressSSE(
-    url,
-    handleAiRedoProgressMessage,
-    `transfer-history-ai-redo-${progressKey}`,
-    aiRedoProgressActive,
-  )
-
-  aiRedoProgressSSE.value.start()
-}
-
-// 提交重整被租约、任务状态或人工复核拦截时，优先展示后端给出的可执行原因。
-function notifyAiRedoSubmitFailure(error: unknown) {
-  $toast.error(getApiBusinessErrorMessage(error) || t('transferHistory.aiRedoFailed'))
-}
-
-// 触发AI整理
-async function triggerAiRedo(item: TransferHistory) {
-  if (!aiAgentEnabled.value) {
-    $toast.error(t('transferHistory.aiRedoDisabled'))
-    return
-  }
-  if (hasRunningAiRedo.value) return
-
-  aiRedoIds.value = [...aiRedoIds.value, item.id]
-  let progressStarted = false
-  try {
-    const result = await api.post<{ progress_key?: string }>(`history/transfer/${item.id}/ai-redo`, undefined, {
-      feedback: 'silent',
-    })
-    if (componentUnmounted) return
-
-    const progressKey = result.progress_key
-
-    if (!progressKey) {
-      $toast.error(t('transferHistory.aiRedoFailed'))
-      return
-    }
-    startAiRedoProgress(item.id, progressKey)
-    progressStarted = true
-  } catch (error) {
-    console.error(error)
-    if (!componentUnmounted) {
-      notifyAiRedoSubmitFailure(error)
-    }
-  } finally {
-    if (!progressStarted) {
-      aiRedoIds.value = aiRedoIds.value.filter(id => id !== item.id)
-    }
-  }
-}
-
-// 批量触发AI整理
-async function triggerBatchAiRedo() {
-  if (!aiAgentEnabled.value) {
-    $toast.error(t('transferHistory.aiRedoDisabled'))
-    return
-  }
-  if (hasRunningAiRedo.value) return
-
-  const historyIds = [...new Set(scopeSelectionToVisibleHistory().map(item => item.id))]
-  if (historyIds.length === 0) return
-
-  aiRedoIds.value = [...new Set([...aiRedoIds.value, ...historyIds])]
-  let progressStarted = false
-  try {
-    const result = await api.post<{ history_ids?: number[]; progress_key?: string }>(
-      'history/transfer/ai-redo',
-      {
-        history_ids: historyIds,
-      },
-      { feedback: 'silent' },
-    )
-    if (componentUnmounted) return
-
-    const progressKey = result.progress_key
-    const acceptedIds = result.history_ids ?? historyIds
-
-    if (!progressKey) {
-      $toast.error(t('transferHistory.aiRedoFailed'))
-      return
-    }
-    startAiRedoProgressBatch(acceptedIds, progressKey)
-    selected.value = selected.value.filter(item => !acceptedIds.includes(item.id))
-    if (isMobile.value && selected.value.length === 0) {
-      mobileBatchMode.value = false
-    }
-    progressStarted = true
-  } catch (error) {
-    console.error(error)
-    if (!componentUnmounted) {
-      notifyAiRedoSubmitFailure(error)
-    }
-  } finally {
-    if (!progressStarted) {
-      aiRedoIds.value = aiRedoIds.value.filter(id => !historyIds.includes(id))
-    }
-  }
-}
-
 /** 两种响应式记录共用原菜单；清理失败恢复项保持原位置和管理权限。 */
 function nativeHistoryMenu(item: TransferHistory): NativeCardMenuBinding {
   return {
@@ -1283,20 +1097,16 @@ function nativeHistoryMenu(item: TransferHistory): NativeCardMenuBinding {
   }
 }
 
+/** 单条记录菜单项，网页菜单与原生卡片菜单共用。 */
+interface HistoryMenuItem {
+  title: string
+  value: number
+  props: { prependIcon: string; color?: string; disabled?: boolean; click: () => void }
+}
+
 // 计算下拉菜单
 function getDropdownItems(item: TransferHistory) {
-  const items = [
-    {
-      title: isAiRedoing(item.id) ? t('transferHistory.actions.aiRedoPending') : t('transferHistory.actions.aiRedo'),
-      value: 0,
-      props: {
-        prependIcon: 'mdi-robot-outline',
-        disabled: !aiAgentEnabled.value || (hasRunningAiRedo.value && !isAiRedoing(item.id)),
-        click: () => {
-          triggerAiRedo(item)
-        },
-      },
-    },
+  const items: HistoryMenuItem[] = [
     {
       title: t('transferHistory.actions.redo'),
       value: 1,
@@ -1335,7 +1145,8 @@ function getDropdownItems(item: TransferHistory) {
     })
   }
   if (item.cleanup_status === 'failed') {
-    items.splice(2, 0, {
+    // 清理失败恢复项固定放在删除之前。
+    items.splice(items.length - 1, 0, {
       title: t('transferHistory.actions.cleanupResolved'),
       value: 2,
       props: {
@@ -1902,40 +1713,28 @@ const historyDynamicMenuItems = computed(() => {
       },
     ]
 
-    if (!hasRunningAiRedo.value) {
-      items.push(
-        {
-          titleKey: 'transferHistory.actions.batchAiRedo',
-          icon: 'mdi-robot-outline',
-          color: 'info',
-          permission: 'manage',
-          disabled: !hasSelectedHistory,
-          action: () => {
-            triggerBatchAiRedo()
-          },
+    items.push(
+      {
+        titleKey: 'transferHistory.actions.batchRedo',
+        icon: 'mdi-redo-variant',
+        color: 'success',
+        permission: 'manage',
+        disabled: !hasSelectedHistory,
+        action: () => {
+          retransferBatch()
         },
-        {
-          titleKey: 'transferHistory.actions.batchRedo',
-          icon: 'mdi-redo-variant',
-          color: 'success',
-          permission: 'manage',
-          disabled: !hasSelectedHistory,
-          action: () => {
-            retransferBatch()
-          },
+      },
+      {
+        titleKey: 'transferHistory.actions.batchDelete',
+        icon: 'mdi-trash-can-outline',
+        color: 'error',
+        permission: 'manage',
+        disabled: !hasSelectedHistory,
+        action: () => {
+          removeHistoryBatch()
         },
-        {
-          titleKey: 'transferHistory.actions.batchDelete',
-          icon: 'mdi-trash-can-outline',
-          color: 'error',
-          permission: 'manage',
-          disabled: !hasSelectedHistory,
-          action: () => {
-            removeHistoryBatch()
-          },
-        },
-      )
-    }
+      },
+    )
 
     items.push({
       titleKey: 'transferHistory.actions.exitBatchMode',
@@ -1957,39 +1756,25 @@ const historyDynamicMenuItems = computed(() => {
       permission: 'manage',
       action: openTransferQueueDialog,
     },
+    {
+      titleKey: 'transferHistory.actions.batchRedo',
+      icon: 'mdi-redo-variant',
+      color: 'success',
+      permission: 'manage',
+      action: () => {
+        retransferBatch()
+      },
+    },
+    {
+      titleKey: 'transferHistory.actions.batchDelete',
+      icon: 'mdi-trash-can-outline',
+      color: 'error',
+      permission: 'manage',
+      action: () => {
+        removeHistoryBatch()
+      },
+    },
   ]
-
-  if (!hasRunningAiRedo.value) {
-    items.push(
-      {
-        titleKey: 'transferHistory.actions.batchAiRedo',
-        icon: 'mdi-robot-outline',
-        color: 'info',
-        permission: 'manage',
-        action: () => {
-          triggerBatchAiRedo()
-        },
-      },
-      {
-        titleKey: 'transferHistory.actions.batchRedo',
-        icon: 'mdi-redo-variant',
-        color: 'success',
-        permission: 'manage',
-        action: () => {
-          retransferBatch()
-        },
-      },
-      {
-        titleKey: 'transferHistory.actions.batchDelete',
-        icon: 'mdi-trash-can-outline',
-        color: 'error',
-        permission: 'manage',
-        action: () => {
-          removeHistoryBatch()
-        },
-      },
-    )
-  }
 
   return items
 })
@@ -2088,11 +1873,8 @@ onDeactivated(() => {
 })
 
 onUnmounted(() => {
-  componentUnmounted = true
   deactivateHistoryView()
-  stopAiRedoProgress()
   closeProgressDialog()
-  aiRedoProgressDialogController?.close()
 })
 /** 桌面状态菜单与移动端既有投影共用原状态枚举和选择方法。 */
 const nativeStatusMenu = computed<NativeStandaloneMenuBinding>(() => ({
@@ -2295,30 +2077,14 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
         {{ t('transferHistory.selectedCount', { count: desktopSelectedCount, total: dataList.length }) }}
       </span>
       <template v-if="canManage && desktopSelectedCount > 0">
-        <VBtn
-          size="small"
-          variant="tonal"
-          color="primary"
-          prepend-icon="mdi-redo-variant"
-          :disabled="hasRunningAiRedo"
-          @click="retransferBatch"
-          >{{ t('transferHistory.actions.batchRedo') }}</VBtn
-        >
-        <VBtn
-          size="small"
-          variant="tonal"
-          color="info"
-          prepend-icon="mdi-robot-outline"
-          :disabled="hasRunningAiRedo"
-          @click="triggerBatchAiRedo"
-          >{{ t('transferHistory.actions.batchAiRedo') }}</VBtn
-        >
+        <VBtn size="small" variant="tonal" color="primary" prepend-icon="mdi-redo-variant" @click="retransferBatch">{{
+          t('transferHistory.actions.batchRedo')
+        }}</VBtn>
         <VBtn
           size="small"
           variant="tonal"
           color="error"
           prepend-icon="mdi-trash-can-outline"
-          :disabled="hasRunningAiRedo"
           @click="removeHistoryBatch"
           >{{ t('transferHistory.actions.batchDelete') }}</VBtn
         >
@@ -2848,7 +2614,7 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
       :style="isDesktop ? { insetBlockEnd: `${desktopFabBottom}px` } : undefined"
     >
       <VFab
-        v-if="isMobile && selected.length > 0 && !hasRunningAiRedo"
+        v-if="isMobile && selected.length > 0"
         icon="mdi-trash-can-outline"
         color="warning"
         variant="tonal"
@@ -2857,22 +2623,13 @@ const nativeGroupingMenu = computed<NativeStandaloneMenuBinding>(() => ({
         @click="removeHistoryBatch"
       />
       <VFab
-        v-if="isMobile && selected.length > 0 && !hasRunningAiRedo"
+        v-if="isMobile && selected.length > 0"
         icon="mdi-redo-variant"
         color="success"
         variant="tonal"
         appear
         class="compact-fab compact-fab--secondary"
         @click="retransferBatch"
-      />
-      <VFab
-        v-if="isMobile && selected.length > 0 && !hasRunningAiRedo"
-        icon="mdi-robot-outline"
-        color="info"
-        variant="tonal"
-        appear
-        class="compact-fab compact-fab--secondary"
-        @click="triggerBatchAiRedo"
       />
       <VFab
         :aria-label="t('transferHistory.transferQueue')"

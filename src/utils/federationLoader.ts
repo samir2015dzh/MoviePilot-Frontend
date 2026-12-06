@@ -8,7 +8,7 @@ const federationController = new AbortController()
 // 同一 remote 的首次加载共享发现与注册，避免并发写入同一个运行时槽位。
 const remoteRegistrationFlights = new Map<string, Promise<boolean>>()
 
-// 已写入联邦运行时的 remote 及其入口地址；未登记的 remote 先发现再加载，不靠一次必然失败的加载触发发现。
+// 已写入联邦运行时的 remote 及其入口地址，同一地址不重复注册。
 const registeredRemoteUrls = new Map<string, string>()
 
 // 定义远程模块接口
@@ -123,24 +123,6 @@ export function registerRemoteModule(module: RemoteModule): void {
 }
 
 /**
- * 确保 remote 已写入联邦运行时，未登记时立即发现并注册，同一 remote 并发调用共享一次请求。
- * @returns remote 是否可用
- */
-export async function ensureRemoteRegistered(id: string): Promise<boolean> {
-  if (registeredRemoteUrls.has(id)) return true
-  return discoverAndRegisterRemote(id)
-}
-
-/**
- * 从已注册的 remote 加载组件，不做发现与回退；调用方先用 {@link ensureRemoteRegistered} 确认 remote 可用。
- * 只包含 remoteEntry 与组件模块本身的加载时间，供调用方单独计时。
- */
-export async function loadRegisteredRemoteComponent(id: string, componentName: string) {
-  const module = await getFederationRemote(id, `./${componentName}`)
-  return unwrapFederationDefault(module)
-}
-
-/**
  * 加载远程组件
  * @param id 远程模块ID
  * @param componentName 组件名称 (如 'Page')
@@ -219,7 +201,7 @@ export async function loadRemoteComponents(): Promise<void> {
 
     // 确保有模块才注入
     if (modules && modules.length > 0) {
-      // 注入远程模块；已用同一地址注册过的（例如形象提前注册的入口）跳过，避免重置已初始化的运行时槽位。
+      // 注入远程模块；已用同一地址注册过的跳过，避免重置已初始化的运行时槽位。
       modules.forEach(module => {
         registerRemoteModule(module)
       })

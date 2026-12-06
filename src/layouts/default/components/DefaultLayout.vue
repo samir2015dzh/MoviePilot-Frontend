@@ -9,7 +9,6 @@ import ShortcutBar from './ShortcutBar.vue'
 import UserProfile from './UserProfile.vue'
 import QuickAccess from './QuickAccess.vue'
 import HeaderTab from './HeaderTab.vue'
-import AgentAssistantWidget from '@/components/agent/AgentAssistantWidget.vue'
 import { useGlobalSettingsStore, usePluginRuntimeStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
 import { getNavMenus } from '@/router/i18n-menu'
 import { getModuleCatalog } from '@/composables/useModuleCatalog'
@@ -54,9 +53,6 @@ const moduleCatalog = getModuleCatalog()
 // 获取用户权限信息
 const userPermissions = computed(() => buildUserPermissionContext(userStore.superUser, userStore.permissions))
 const canAdmin = computed(() => hasPermission(userPermissions.value, 'admin'))
-const showAgentAssistant = computed(
-  () => globalSettingsStore.get('AI_AGENT_ENABLE') === true && globalSettingsStore.get('AI_AGENT_HIDE_ENTRY') !== true,
-)
 
 // 开始菜单项
 const startMenus = ref<NavMenu[]>([])
@@ -328,7 +324,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <SystemUpdatePrompt :enabled="canAdmin" :avoid-agent-assistant="showAgentAssistant" />
+  <SystemUpdatePrompt :enabled="canAdmin" />
   <!-- 👉 Offline Page -->
   <OfflinePage />
 
@@ -444,9 +440,6 @@ onMounted(async () => {
     @close="handleClosePluginQuickAccess"
     @plugin-click="handlePluginClick"
   />
-
-  <!-- 👉 Agent Assistant -->
-  <AgentAssistantWidget v-if="showAgentAssistant" />
 </template>
 
 <style lang="scss" scoped>

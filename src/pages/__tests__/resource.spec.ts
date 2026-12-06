@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
-  apiPost: vi.fn(),
   appMode: false,
   dynamicButtonOptions: undefined as unknown as { onClick: () => void; show: ComputedRef<boolean> },
   keepAliveRefresh: undefined as unknown as () => Promise<void>,
@@ -26,7 +25,6 @@ afterEach(() => nativeLayout.setActive(false))
 vi.mock('@/api', () => ({
   default: createDataApiMock({
     get: (...args: unknown[]) => mocks.apiGet(...args),
-    post: (...args: unknown[]) => mocks.apiPost(...args),
   }),
 }))
 
@@ -283,15 +281,12 @@ const ResourceRouteLifecycleHarness = defineComponent({
   `,
 })
 
-async function renderResource(
-  initialRoute: { path: string; query?: Record<string, string> } = { path: '/resource' },
-  aiEnabled = false,
-) {
+async function renderResource(initialRoute: { path: string; query?: Record<string, string> } = { path: '/resource' }) {
   return renderWithProviders(ResourcePage, {
     initialRoute,
     initialState: {
       globalSettings: {
-        data: { AI_RECOMMEND_ENABLED: aiEnabled },
+        data: {},
         initialized: true,
         loading: false,
       },
@@ -310,7 +305,7 @@ async function renderResourceRouteLifecycle(query: Record<string, string>) {
     initialRoute: '/',
     initialState: {
       globalSettings: {
-        data: { AI_RECOMMEND_ENABLED: false },
+        data: {},
         initialized: true,
         loading: false,
       },
@@ -499,7 +494,6 @@ describe('resource page search flow', () => {
       }
       throw new Error(`Unexpected GET ${endpoint}`)
     })
-    mocks.apiPost.mockResolvedValue({ success: true, data: { status: 'disabled' } })
   })
 
   it('shows diagnostics only after the current successful terminal event', async () => {
@@ -550,47 +544,6 @@ describe('resource page search flow', () => {
     expect(await screen.findByText('第二页资源')).toBeInTheDocument()
     expect(screen.getByText('第一页资源')).toBeInTheDocument()
     expect(await screen.findByRole('status', { name: '本页搜索情况' })).toHaveTextContent('候选 3 · 保留 1')
-  })
-
-  it('waits for each AI status request, pauses hidden tabs, and stops after unmount', async () => {
-    let checks = 0
-    let completePoll!: (value: unknown) => void
-    let signal: AbortSignal | undefined
-    mocks.apiPost.mockImplementation((_path, body, config) => {
-      if (!body.check_only) return Promise.resolve({ success: true, data: { status: 'running' } })
-      checks++
-      if (checks === 1) return Promise.resolve({ success: true, data: { status: 'idle' } })
-      signal = config?.signal
-      if (checks === 2)
-        return new Promise(resolve => {
-          completePoll = resolve
-        })
-      return Promise.resolve({ success: true, data: { status: 'running' } })
-    })
-    const view = await renderResource(
-      { path: '/resource', query: { keyword: '单路推荐', result_type: 'torrent' } },
-      true,
-    )
-    finishPage(await latestEventSource(), [createTorrent({ title: '单路推荐资源' })])
-    const button = (await screen.findAllByRole('button', { name: /智能推荐/ }))[0]
-    await waitFor(() => expect(button).toBeEnabled())
-    await fireEvent.click(button)
-    await waitFor(() => expect(checks).toBe(2))
-    vi.useFakeTimers()
-    await vi.advanceTimersByTimeAsync(15_000)
-    expect(checks).toBe(2)
-    completePoll({ success: true, data: { status: 'running' } })
-    await vi.advanceTimersByTimeAsync(4999)
-    expect(checks).toBe(2)
-    await vi.advanceTimersByTimeAsync(1)
-    expect(checks).toBe(3)
-    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(checks).toBe(3)
-    view.unmount()
-    expect(signal?.aborted).toBe(true)
-    await vi.advanceTimersByTimeAsync(10_000)
-    expect(checks).toBe(3)
   })
 
   it('keeps pagination available after filtering returns zero rows and advances only on a click', async () => {
@@ -1770,107 +1723,4 @@ describe('resource page search flow', () => {
       await waitFor(() => expect(screen.getAllByTestId('torrent-row')).toHaveLength(items.length + 1))
     },
   )
-
-  it('keeps every first-page resource when AI results arrive during a continuation', async () => {
-    let statusChecks = 0
-    mocks.apiPost.mockImplementation((_endpoint: string, body: Record<string, unknown>) => {
-      if (body.check_only) {
-        statusChecks += 1
-        return Promise.resolve(
-          statusChecks === 1
-            ? { data: { status: 'idle' }, success: true }
-            : { data: { results: [0], status: 'completed' }, success: true },
-        )
-      }
-      return Promise.resolve({ success: true })
-    })
-    await renderResource({ path: '/resource', query: { keyword: 'AI 续页', result_type: 'torrent' } }, true)
-    finishPage(await latestEventSource(), [
-      createTorrent({ title: '推荐资源' }),
-      createTorrent({ name: '未推荐媒体', title: '未推荐资源' }),
-    ])
-    const aiButton = (await screen.findAllByRole('button', { name: /智能推荐/ }))[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-    await fireEvent.click(screen.getAllByRole('button', { name: '继续加载' })[0])
-    const next = await latestEventSource(2)
-    await fireEvent.click(aiButton)
-    await waitFor(() => expect(screen.queryByText('未推荐资源')).not.toBeInTheDocument())
-    finishPage(next, [createTorrent({ name: '续页媒体', title: '续页资源' })], 1)
-    await flushAsyncWork()
-    await fireEvent.click(screen.getAllByRole('button', { name: /智能推荐/ })[0])
-    expect(await screen.findByText('未推荐资源')).toBeInTheDocument()
-    expect(screen.getByText('续页资源')).toBeInTheDocument()
-  })
-
-  it('does not ask AI to recommend everything when the filter matches only continuation pages', async () => {
-    mocks.apiPost.mockResolvedValue({ success: true, data: { status: 'idle' } })
-    await renderResource({ path: '/resource', query: { keyword: 'AI 筛选', result_type: 'torrent' } }, true)
-    finishPage(await latestEventSource(), [createTorrent({ name: '首页媒体', title: '首页 B 站', site: 'Site B' })])
-    await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
-    finishPage(await latestEventSource(2), [createTorrent({ title: '续页 A 站' })], 1)
-    await screen.findByText('续页 A 站')
-    await fireEvent.click(screen.getByRole('button', { name: '筛选 Site A' }))
-    const aiButton = screen.getAllByRole('button', { name: /智能推荐/ })[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-    await fireEvent.click(aiButton)
-    await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalled())
-    expect(
-      mocks.apiPost.mock.calls.some(
-        ([endpoint, body]) => endpoint === 'search/recommend' && !(body as Record<string, unknown>).check_only,
-      ),
-    ).toBe(false)
-  })
-
-  it('submits every grouped match to AI and restores filters after returning to original results', async () => {
-    let statusChecks = 0
-    mocks.apiPost.mockImplementation((_endpoint: string, body: Record<string, unknown>) => {
-      if (body.check_only) {
-        statusChecks += 1
-        return Promise.resolve(
-          statusChecks === 1
-            ? { data: { status: 'idle' }, success: true }
-            : { data: { results: [0], status: 'completed' }, success: true },
-        )
-      }
-      return Promise.resolve({ success: true })
-    })
-    await renderResource(
-      {
-        path: '/resource',
-        query: { keyword: 'AI 搜索', result_type: 'torrent' },
-      },
-      true,
-    )
-    const source = await latestEventSource()
-    finishStream(source, [
-      createTorrent({ pageUrl: 'https://example.test/group-a', site: 'Site A', title: '同组一' }),
-      createTorrent({ pageUrl: 'https://example.test/group-b', site: 'Site A', title: '同组二' }),
-      createTorrent({ name: '其他媒体', pageUrl: 'https://example.test/other', site: 'Site B', title: '其他结果' }),
-    ])
-    await fireEvent.click(await screen.findByRole('button', { name: '筛选 Site A' }))
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', 'Site A'))
-    await waitFor(() =>
-      expect(
-        mocks.apiPost.mock.calls.some(
-          ([endpoint, body]) =>
-            endpoint === 'search/recommend' && (body as Record<string, unknown>).check_only === true,
-        ),
-      ).toBe(true),
-    )
-    const aiButton = screen.getAllByRole('button', { name: /智能推荐/ })[0]
-    await waitFor(() => expect(aiButton).not.toBeDisabled())
-
-    await fireEvent.click(aiButton)
-    await waitFor(() => {
-      const initialRequest = mocks.apiPost.mock.calls.find(
-        ([endpoint, body]) => endpoint === 'search/recommend' && !(body as Record<string, unknown>).check_only,
-      )
-      expect(initialRequest?.[1]).toEqual({ filtered_indices: [0, 1] })
-    })
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', ''))
-
-    await fireEvent.click(screen.getAllByRole('button', { name: /智能推荐/ })[0])
-
-    await waitFor(() => expect(screen.getByTestId('torrent-filter-bar')).toHaveAttribute('data-sites', 'Site A'))
-  })
 })
