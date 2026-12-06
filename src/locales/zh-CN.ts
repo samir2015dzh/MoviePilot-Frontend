@@ -3737,14 +3737,6 @@ export default {
       downloadTorrent: '下载种子文件',
       pageText: '{0}-{1} 共 {2} 条',
     },
-    forkSubscribe: {
-      title: '复制订阅',
-      selectSubscriber: '选择复制目标',
-      overwriteExisting: '覆盖现有订阅',
-      overwriteExistingHint: '目标用户已存在该订阅时，是否覆盖',
-      confirm: '确认',
-      cancel: '取消',
-    },
   },
   file: {
     partialListing: '筛选和排序仅作用于已加载内容',
