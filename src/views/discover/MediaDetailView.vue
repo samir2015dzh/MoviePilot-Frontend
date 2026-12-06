@@ -24,7 +24,7 @@ import type {
 } from '@/api/types'
 import NoDataFound from '@/components/states/NoDataFound.vue'
 import { formatSeasonLabel } from '@/@core/utils/season'
-import { formatSeasonEpisode } from '@/@core/utils/formatters'
+import { formatRating, formatSeasonEpisode } from '@/@core/utils/formatters'
 import router from '@/router'
 import { isNullOrEmptyObject } from '@/@core/utils'
 import { useUserStore } from '@/stores'
@@ -1439,6 +1439,10 @@ useNativePageHeader({
                       <VChip size="small" class="num ms-1">
                         {{ t('media.episodeCount', { count: season.episode_count }) }}
                       </VChip>
+                      <VChip v-if="season.vote_average" size="small" color="primary" class="num ms-1">
+                        <VIcon icon="mdi-star" size="14" start />
+                        {{ formatRating(season.vote_average) }}
+                      </VChip>
                       <div class="absolute right-12">
                         <VChip
                           v-if="seasonsNotExisted && (season.episode_count ?? 0) > 0"
@@ -1484,11 +1488,19 @@ useNativePageHeader({
                           />
                           <div class="flex flex-col space-y-2 lg:flex-row lg:items-center lg:space-y-0 lg:space-x-2">
                             <h3 class="num text-lg">{{ episode.episode_number }} - {{ episode.name }}</h3>
-                            <div v-if="episode.air_date" class="flex items-center space-x-2">
+                            <div v-if="episode.air_date || episode.vote_average" class="flex items-center space-x-2">
                               <span
+                                v-if="episode.air_date"
                                 class="media-episode-date num px-2 inline-flex text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default"
                               >
                                 {{ episode.air_date }}
+                              </span>
+                              <span
+                                v-if="episode.vote_average"
+                                class="media-episode-rating num px-2 inline-flex items-center text-xs leading-5 font-semibold rounded-full whitespace-nowrap cursor-default"
+                              >
+                                <VIcon icon="mdi-star" size="12" class="me-1" />
+                                {{ formatRating(episode.vote_average) }}
                               </span>
                             </div>
                           </div>
@@ -1955,6 +1967,12 @@ a.crew-name {
   border: 1px solid var(--mp-border);
   background-color: var(--mp-muted);
   color: var(--mp-muted-fg);
+}
+
+.media-episode-rating {
+  border: 1px solid rgba(var(--v-theme-primary), 0.32);
+  background-color: rgba(var(--v-theme-primary), 0.1);
+  color: rgb(var(--v-theme-primary));
 }
 
 .media-status {
