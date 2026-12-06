@@ -6,45 +6,13 @@ import { authState, userState } from '@/stores/types'
 import api, { createPluginInstanceApi, pluginApi } from '@/api'
 import router from '@/router'
 import LoginMfaStep from '@/components/auth/LoginMfaStep.vue'
-import OpticalLogoLab from '@/components/misc/OpticalLogoLab.vue'
+import LogoMark from '@/components/misc/LogoMark.vue'
 import { bufferToBase64Url, base64UrlToUint8Array } from '@/@core/utils/navigator'
 import { getNavMenus } from '@/router/i18n-menu'
 import type { NavMenu } from '@/@layouts/types'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
 import { loadRemoteComponentFromModule, type RemoteModule } from '@/utils/federationLoader'
 import type { MfaMethod } from '@/types/auth'
-
-type LabTapTarget = 'logo' | 'title'
-
-const LAB_TAP_COUNT = 5
-const LAB_TAP_WINDOW_MS = 2000
-const labTapSequences: Record<LabTapTarget, { count: number; startedAt: number }> = {
-  logo: { count: 0, startedAt: 0 },
-  title: { count: 0, startedAt: 0 },
-}
-
-/** 在指定区域连续点击五次时进入隐藏的 Logo 实验室。 */
-function handleLabTap(target: LabTapTarget) {
-  if (router.currentRoute.value.query.lab === '1') return
-
-  const now = performance.now()
-  const sequence = labTapSequences[target]
-  if (sequence.count === 0 || now - sequence.startedAt > LAB_TAP_WINDOW_MS) {
-    sequence.count = 1
-    sequence.startedAt = now
-    return
-  }
-
-  sequence.count += 1
-  if (sequence.count < LAB_TAP_COUNT) return
-
-  labTapSequences.logo.count = 0
-  labTapSequences.title.count = 0
-  void router.push({
-    path: '/login',
-    query: { ...router.currentRoute.value.query, lab: '1' },
-  })
-}
 
 // 国际化
 const { t } = useI18n()
@@ -817,10 +785,9 @@ onUnmounted(() => {
       <VCard class="auth-card login-card pa-7 pa-sm-9 w-full h-full login-card--enter" max-width="24rem" flat>
         <!-- 卡片头部：Logo + 标题 + 欢迎语 -->
         <div class="login-head">
-          <OpticalLogoLab class="login-logo" @logo-click="handleLabTap('logo')">
-            <h1 class="login-title moviepilot-wordmark" @click="handleLabTap('title')">MoviePilot</h1>
-            <p class="login-subtitle">{{ t('login.welcomeBack') || 'Welcome Back' }}</p>
-          </OpticalLogoLab>
+          <LogoMark class="login-logo" decorative />
+          <h1 class="login-title moviepilot-wordmark">MoviePilot</h1>
+          <p class="login-subtitle">{{ t('login.welcomeBack') || 'Welcome Back' }}</p>
         </div>
 
         <VCardText class="login-body">
@@ -1039,17 +1006,17 @@ onUnmounted(() => {
   text-align: center;
 }
 
+/* 静态品牌标识：112px 方框与原动效舞台一致，SVG 视图框底部留白由负外边距收回，让标题贴近图形。 */
 .login-logo {
-  inline-size: 100%;
+  block-size: 112px;
+  inline-size: 112px;
+  margin-block-end: -9px;
 }
 
 .login-title {
   margin: 0;
   animation: text-enter 600ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
   font-size: 1.85rem;
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-user-select: none;
 }
 
 .login-subtitle {
@@ -1058,7 +1025,7 @@ onUnmounted(() => {
   font-size: 0.875rem;
   font-weight: 400;
   letter-spacing: 0.01em;
-  margin-block: 4px 0;
+  margin-block: 8px 0;
   margin-inline: 0;
   opacity: 0.8;
 }

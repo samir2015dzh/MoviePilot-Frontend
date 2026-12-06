@@ -120,11 +120,6 @@ async function submitPassword(container: Element) {
 
 async function renderLogin(initialState: Record<string, Record<string, unknown>> = {}) {
   return renderWithProviders(LoginPage, {
-    global: {
-      stubs: {
-        OpticalLogoLab: { template: '<div><slot /></div>' },
-      },
-    },
     initialState,
     stubActions: false,
   })
