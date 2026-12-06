@@ -152,26 +152,6 @@ describe('跨明暗可读性与表面契约守卫', () => {
     expect(nakedViews).toEqual([])
   })
 
-  it('订阅筛选视图的 VChip 统一使用满圆胶囊，不得回退为 tile 直角或单选 filter 勾选号', () => {
-    const filterViews = ['src/views/subscribe/SubscribePopularView.vue', 'src/views/subscribe/SubscribeShareView.vue']
-
-    const violations: string[] = []
-    for (const file of filterViews) {
-      const content = readFileSync(resolve(root, file), 'utf8')
-      const openIdx = content.indexOf('<template')
-      const closeIdx = content.lastIndexOf('</template>')
-      const template = openIdx >= 0 && closeIdx > openIdx ? content.slice(openIdx, closeIdx) : content
-      for (const chipMatch of template.matchAll(/<VChip\b([^>]*)>/gu)) {
-        const attrs = chipMatch[1]
-        if (/(?:^|\s)(?:tile|filter)(?:\s|\/|$)/u.test(attrs)) {
-          violations.push(`${file}: ${chipMatch[0]}`)
-        }
-      }
-    }
-
-    expect(violations).toEqual([])
-  })
-
   it('海报与剧照卡片详情层预留顶部徽章安全区，并显式关闭 balance/pretty 缩行与全局段落底距', () => {
     const mediaCardSource = readFileSync(resolve(root, 'src/components/cards/MediaCard.vue'), 'utf8')
     expect(mediaCardSource).toMatch(/\.v-card-text\.media-card-detail\s*\{[\s\S]*?padding-block:\s*2\.25rem/u)

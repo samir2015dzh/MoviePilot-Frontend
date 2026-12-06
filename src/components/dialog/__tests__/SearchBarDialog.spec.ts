@@ -307,7 +307,7 @@ describe('SearchBarDialog media source selection', () => {
     expect(Boolean(screen.queryByText('Alpha private'))).toBe(superUser)
     expect(screen.queryByText('Unrelated')).not.toBeInTheDocument()
     expect(getSearchItem('影视')).toBeInTheDocument()
-    expect(getSearchItem('搜索订阅分享')).toBeInTheDocument()
+    expect(screen.queryByText('搜索订阅分享')).not.toBeInTheDocument()
     expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
   })
 

@@ -34,7 +34,6 @@ export const PLUGIN_SUBSCRIPTION_ACTIONS = [
   'logs',
   'files',
   'execution',
-  'share',
 ] as const
 /** 现有订阅管理操作名称。 */
 export type NativeSubscriptionAction = (typeof PLUGIN_SUBSCRIPTION_ACTIONS)[number]

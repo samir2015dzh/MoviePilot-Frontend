@@ -21,7 +21,7 @@ export declare const PLUGIN_HOST_KEYS: {
     readonly native: "moviepilot:native";
 };
 /** 宿主实际实现的现有订阅管理操作。 */
-export declare const PLUGIN_SUBSCRIPTION_ACTIONS: readonly ["edit", "search", "pause", "resume", "reset", "activity", "detail", "delete", "logs", "files", "execution", "share"];
+export declare const PLUGIN_SUBSCRIPTION_ACTIONS: readonly ["edit", "search", "pause", "resume", "reset", "activity", "detail", "delete", "logs", "files", "execution"];
 /** 现有订阅管理操作名称。 */
 export type NativeSubscriptionAction = (typeof PLUGIN_SUBSCRIPTION_ACTIONS)[number];
 /** SDK 所在的联邦宿主界面。 */

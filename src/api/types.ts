@@ -257,68 +257,6 @@ export interface SubscribeDeletionResult {
   status: 'deleted'
 }
 
-// 订阅分享
-export interface SubscribeShare {
-  // 分享ID
-  id?: number
-  // 订阅ID
-  subscribe_id?: number
-  // 分享标题
-  share_title?: string
-  // 分享说明
-  share_comment?: string
-  // 分享人
-  share_user?: string
-  // 分享人唯一ID
-  share_uid?: string
-  // 订阅名称
-  name?: string
-  // 订阅年份
-  year?: string
-  // 订阅类型 电影/电视剧
-  type?: string
-  // 搜索关键字
-  keyword?: string
-  // 主媒体数据源
-  media_source?: MediaDataSource
-  // 数据源原生ID
-  media_id?: string
-  // 季号
-  season?: number
-  // 海报
-  poster?: string
-  // 背景图
-  backdrop?: string
-  // 评分
-  vote?: number
-  // 描述
-  description?: string
-  // 过滤规则
-  filter?: string
-  // 包含
-  include?: string
-  // 排除
-  exclude?: string
-  // 质量
-  quality?: string
-  // 分辨率
-  resolution?: string
-  // 特效
-  effect?: string
-  // 总集数
-  total_episode?: number
-  // 时间
-  date?: string
-  // 自定义识别词
-  custom_words?: string
-  // 自定义媒体类别
-  media_category?: string
-  // 复用次数
-  count?: number
-  // 自定义剧集组
-  episode_group?: string
-}
-
 // 历史记录
 export interface TransferHistory {
   // ID
@@ -2605,16 +2543,6 @@ export interface RecognitionCacheData {
   shared_recognize_enabled: boolean
   // 缓存数据
   data: RecognitionCacheItem[]
-}
-
-// 订阅分享统计
-export interface SubscribeShareStatistics {
-  // 分享人
-  share_user?: string
-  // 分享数量
-  share_count?: number
-  // 总复用人次
-  total_reuse_count?: number
 }
 
 /** 站点资源后台更新状态机阶段。 */

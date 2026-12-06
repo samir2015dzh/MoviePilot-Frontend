@@ -148,7 +148,7 @@ describe('SubscribeCard display and progress', () => {
       icon: 'mdi-pause',
       color: 'info',
     })
-    expect(menu.items.find(item => item.id === 'action-7')).toMatchObject({ title: '分享' })
+    expect(menu.items.some(item => item.id === 'action-7')).toBe(false)
     expect(container.querySelector('[data-native-card-menu-trigger]')).toBeInTheDocument()
     expect(mocks.openSharedDialog).not.toHaveBeenCalled()
     expect(await nativeCardMenus.menus.select(menu.presentationId, 'action-4', () => {})).toBe(true)
@@ -767,18 +767,13 @@ describe('SubscribeCard interaction boundaries', () => {
     expect(emitted('remove')).toHaveLength(1)
   })
 
-  it('passes exact file and TV share data while keeping compatibility TV values unshared', async () => {
-    const { container, media, rerender } = await renderCard({ season: 1, total_episode: 12, type: '电视剧' })
-
-    await chooseMenuItem(container, '分享')
-    expect(getDialogCall().props).toEqual({ sub: media })
-    expect(getDialogCall().options).toEqual({ closeOn: ['close'] })
+  it('passes exact file statistics data and no longer offers a share action', async () => {
+    const { container, media } = await renderCard({ season: 1, total_episode: 12, type: '电视剧' })
 
     await chooseMenuItem(container, '文件统计')
-    expect(getDialogCall(1).props).toEqual({ subid: media.id })
-    expect(getDialogCall(1).options).toEqual({ closeOn: ['close'] })
+    expect(getDialogCall().props).toEqual({ subid: media.id })
+    expect(getDialogCall().options).toEqual({ closeOn: ['close'] })
 
-    await rerender({ media: { ...media, type: 'tv' } })
     await openMenu(container)
     expect(screen.queryByText('分享')).not.toBeInTheDocument()
   })

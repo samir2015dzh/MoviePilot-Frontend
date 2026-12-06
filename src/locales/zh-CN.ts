@@ -609,15 +609,7 @@ export default {
     },
   },
   subscribeTabs: {
-    movie: {
-      mysub: '我的订阅',
-      popular: '热门订阅',
-    },
-    tv: {
-      mysub: '我的订阅',
-      popular: '热门订阅',
-      share: '订阅分享',
-    },
+    mysub: '我的订阅',
   },
   pluginTabs: {
     installed: '我的插件',

@@ -1264,7 +1264,6 @@ describe('AccountSettingSystem', () => {
     for (const label of [
       '用户辅助认证',
       '全局图片缓存',
-      '分享订阅数据',
       '上报插件安装数据',
       '上报安装版本统计',
       '大内存模式',
@@ -1284,7 +1283,6 @@ describe('AccountSettingSystem', () => {
         DB_WAL_ENABLE: true,
         GLOBAL_IMAGE_CACHE: true,
         PLUGIN_STATISTIC_SHARE: false,
-        SUBSCRIBE_STATISTIC_SHARE: false,
         USAGE_STATISTIC_SHARE: false,
       }),
     )

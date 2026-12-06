@@ -26,7 +26,6 @@ export const PLUGIN_SUBSCRIPTION_ACTIONS = [
     'logs',
     'files',
     'execution',
-    'share',
 ];
 export function createPluginHostSDK(services) {
     const capabilities = ['api'];

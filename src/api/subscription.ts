@@ -34,24 +34,3 @@ export function refreshSubscriptionMetadata(type?: string): Promise<null> {
     ...(type ? { params: { type } } : {}),
   })
 }
-
-/** 查询当前用户已关注的订阅分享用户。 */
-export function listFollowedSubscribers(): Promise<string[]> {
-  return api.get<string[]>('subscribe/follow', { feedback: 'silent' })
-}
-
-/** 关注一个订阅分享用户。 */
-export function followSubscriber(shareUid: string): Promise<null> {
-  return api.post<null>('subscribe/follow', undefined, {
-    feedback: 'silent',
-    params: { share_uid: shareUid },
-  })
-}
-
-/** 取消关注一个订阅分享用户。 */
-export function unfollowSubscriber(shareUid: string): Promise<null> {
-  return api.delete<null>('subscribe/follow', {
-    feedback: 'silent',
-    params: { share_uid: shareUid },
-  })
-}

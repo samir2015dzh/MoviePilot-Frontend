@@ -143,26 +143,6 @@ const SubscribeListViewStub = defineComponent({
   },
 })
 
-const SubscribePopularViewStub = defineComponent({
-  name: 'SubscribePopularView',
-  props: { type: String },
-  setup(props) {
-    return () => h('section', { 'aria-label': 'popular subscription stub' }, props.type ?? '')
-  },
-})
-
-const SubscribeShareViewStub = defineComponent({
-  name: 'SubscribeShareView',
-  props: { keyword: String },
-  setup(props) {
-    return () =>
-      h('section', { 'aria-label': 'shared subscription stub' }, [
-        h('button', { 'data-menu-activator': 'share-filter-btn', type: 'button' }, 'share filter activator'),
-        h('output', { 'aria-label': 'share keyword' }, props.keyword ?? ''),
-      ])
-  },
-})
-
 type MaybeRef<T> = T | Ref<T> | ComputedRef<T>
 
 interface HeaderButtonConfig {
@@ -214,8 +194,6 @@ async function renderSubscribe(options: RenderSubscribeOptions = {}) {
     global: {
       stubs: {
         SubscribeListView: SubscribeListViewStub,
-        SubscribePopularView: SubscribePopularViewStub,
-        SubscribeShareView: SubscribeShareViewStub,
       },
     },
   })
@@ -256,23 +234,23 @@ describe('subscribe page', () => {
     const header = getHeaderConfig()
 
     expect(router.currentRoute.value.meta.subType).toBe('电影')
-    expect(unref(header.items).map(item => item.tab)).toEqual(['mysub', 'popular'])
+    expect(unref(header.items).map(item => item.tab)).toEqual(['mysub'])
     expect(header.modelValue.value).toBe('mysub')
     expect(getListOutput('list type')).toHaveTextContent('电影')
     expect(getListOutput('list subscription id')).toHaveTextContent('42')
   })
 
-  it('uses TV route meta and tab query to expose the share page contract', async () => {
+  it.each(['popular', 'share'])('falls back to the personal list for the retired %s tab link', async tab => {
     const { router } = await renderSubscribe({
-      initialRoute: '/subscribe/tv?tab=share&id=73',
+      initialRoute: `/subscribe/tv?tab=${tab}&id=73`,
       subType: '电视剧',
     })
     const header = getHeaderConfig()
 
     expect(router.currentRoute.value.meta.subType).toBe('电视剧')
-    expect(unref(header.items).map(item => item.tab)).toEqual(['mysub', 'popular', 'share'])
-    expect(header.modelValue.value).toBe('share')
-    expect(screen.getByLabelText('share keyword')).toHaveTextContent('')
+    expect(unref(header.items).map(item => item.tab)).toEqual(['mysub'])
+    await waitFor(() => expect(header.modelValue.value).toBe('mysub'))
+    expect(getListOutput('list subscription id')).toHaveTextContent('73')
   })
 
   it.each([
@@ -385,18 +363,6 @@ describe('subscribe page', () => {
     await nextTick()
     expect(getListOutput('last list command')).toHaveTextContent('exit-batch')
     expect(batchButton.title).toBe('批量操作')
-  })
-
-  it('exits batch mode when the header leaves the personal subscription tab', async () => {
-    await renderSubscribe({ appMode: true, subType: '电视剧' })
-    await fireEvent.click(screen.getByRole('button', { name: 'publish batch selection' }))
-
-    getHeaderConfig().modelValue.value = 'popular'
-    await nextTick()
-
-    expect(getListOutput('last list command')).toHaveTextContent('exit-batch')
-    expect(getListOutput('list active state')).toHaveTextContent('false')
-    expect(unref(getDynamicButtonConfig().icon)).toBe('mdi-clipboard-edit-outline')
   })
 
   it.each(['电影', '电视剧'] as const)(
@@ -541,50 +507,5 @@ describe('subscribe page', () => {
 
     await waitFor(() => expect(mocks.searchAllSubscriptions).toHaveBeenCalledOnce())
     expect(mocks.toastSuccess).toHaveBeenCalledWith('已安排 3 个当前媒体类型订阅搜索，另有 2 个正在处理中')
-  })
-
-  it.each([
-    [true, true],
-    [false, false],
-  ])('gates the PWA share statistics action by subscribe permission=%s', async (permission, visible) => {
-    await renderSubscribe({
-      appMode: true,
-      initialRoute: '/subscribe/tv?tab=share',
-      subType: '电视剧',
-      subscribePermission: permission,
-    })
-    const dynamicButton = getDynamicButtonConfig()
-
-    expect(unref(dynamicButton.show)).toBe(visible)
-    if (visible) {
-      expect(unref(dynamicButton.icon)).toBe('mdi-chart-line')
-      dynamicButton.onClick?.()
-      expect(mocks.openSharedDialog).toHaveBeenCalledWith(expect.any(Object), {}, {}, { closeOn: ['close'] })
-    }
-  })
-
-  it('debounces and trims share search, then cancels pending work on unmount', async () => {
-    const { unmount } = await renderSubscribe({
-      initialRoute: '/subscribe/tv?tab=share',
-      subType: '电视剧',
-    })
-    getHeaderButton(button => button.dataAttr === 'share-filter-btn').action?.()
-    await nextTick()
-    const keywordInput = await screen.findByPlaceholderText('关键词')
-
-    vi.useFakeTimers()
-    await fireEvent.update(keywordInput, '  science fiction  ')
-    expect(getListOutput('share keyword')).toHaveTextContent('')
-    vi.advanceTimersByTime(299)
-    await nextTick()
-    expect(getListOutput('share keyword')).toHaveTextContent('')
-    vi.advanceTimersByTime(1)
-    await nextTick()
-    expect(getListOutput('share keyword')).toHaveTextContent('science fiction')
-
-    await fireEvent.update(keywordInput, 'pending')
-    expect(vi.getTimerCount()).toBeGreaterThan(0)
-    unmount()
-    expect(vi.getTimerCount()).toBe(0)
   })
 })

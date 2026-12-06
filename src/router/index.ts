@@ -97,15 +97,6 @@ const router = createRouter({
           },
         },
         {
-          path: '/subscribe-share',
-          component: () => import('../pages/subscribe/share.vue'),
-          meta: {
-            requiresAuth: true,
-            permission: 'subscribe',
-            feature: PERMISSION_FEATURE.SUBSCRIBE_SHARE,
-          },
-        },
-        {
           path: '/calendar',
           component: () => import('../pages/subscribe/calendar.vue'),
           meta: {

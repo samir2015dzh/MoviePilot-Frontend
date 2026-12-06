@@ -36,7 +36,6 @@ const BACKGROUND_EXECUTION_SOURCES = new Set(['new', 'fallback'])
 const SubscribeEditDialog = defineAsyncComponent(() => import('../dialog/SubscribeEditDialog.vue'))
 const SubscribeFilesDialog = defineAsyncComponent(() => import('../dialog/SubscribeFilesDialog.vue'))
 const SubscribeActivityDialog = defineAsyncComponent(() => import('../dialog/SubscribeActivityDialog.vue'))
-const SubscribeShareDialog = defineAsyncComponent(() => import('../dialog/SubscribeShareDialog.vue'))
 
 // 显示器宽度
 const display = useDisplay()
@@ -419,13 +418,6 @@ async function resetSubscribe() {
   }
 }
 
-//  分享订阅
-async function shareSubscribe() {
-  if (!props.media) return
-
-  openSharedDialog(SubscribeShareDialog, { sub: props.media }, {}, { closeOn: ['close'] })
-}
-
 // 编辑订阅响应
 async function editSubscribeDialog() {
   openSharedDialog(
@@ -510,16 +502,6 @@ const dropdownItems = computed(() => [
     },
   },
   {
-    title: t('common.share'),
-    value: 7,
-    props: {
-      prependIcon: 'mdi-share',
-      click: shareSubscribe,
-      color: 'success',
-    },
-    show: props.media?.type === '电视剧',
-  },
-  {
     title: t('subscriptionActivity.title'),
     value: 9,
     props: {
@@ -565,7 +547,6 @@ const nativeCardMenu = computed<NativeCardMenuBinding>(() => ({
         title: item.title,
         icon: item.props.prependIcon,
         color: item.props.color,
-        visible: item.show !== false,
         invoke: item.props.click,
       }),
     ),
@@ -745,7 +726,7 @@ function handleCardClick() {
                   <VMenu activator="parent" close-on-content-click>
                     <VList>
                       <template v-for="(item, i) in dropdownItems" :key="i">
-                        <VListItem v-if="item.show !== false" :base-color="item.props.color" @click="item.props.click">
+                        <VListItem :base-color="item.props.color" @click="item.props.click">
                           <template #prepend>
                             <VIcon :icon="item.props.prependIcon" />
                           </template>
@@ -887,11 +868,7 @@ function handleCardClick() {
                         <VMenu activator="parent" close-on-content-click>
                           <VList>
                             <template v-for="(item, i) in dropdownItems" :key="i">
-                              <VListItem
-                                v-if="item.show !== false"
-                                :base-color="item.props.color"
-                                @click="item.props.click"
-                              >
+                              <VListItem :base-color="item.props.color" @click="item.props.click">
                                 <template #prepend>
                                   <VIcon :icon="item.props.prependIcon" />
                                 </template>

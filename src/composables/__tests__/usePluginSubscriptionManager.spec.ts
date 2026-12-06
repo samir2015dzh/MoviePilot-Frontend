@@ -237,24 +237,20 @@ describe('plugin native subscription management', () => {
     expect(mocks.put).not.toHaveBeenCalled()
   })
 
-  it.each(['logs', 'files', 'share', 'execution'] as const)(
-    '新增%s操作重新读取记录并仅打开对应原生界面',
-    async action => {
-      mocks.get.mockResolvedValue({
-        ...createSubscribe({ id: 7 }),
-        execution_status: { state: 'completed', phase: 'completed' },
-      })
-      const manager = await managerHarness()
-      expect(await manager({ action, subscriptionId: 7 })).toMatchObject({ success: true, status: 'opened' })
-      const props = mocks.openDialog.mock.calls[0][1]
-      if (action === 'files') expect(props).toEqual({ subid: 7 })
-      if (action === 'share') expect(props.sub.id).toBe(7)
-      if (action === 'logs') expect(props.subscription.id).toBe(7)
-      if (action === 'execution') expect(props.execution.state).toBe('completed')
-      expect(mocks.put).not.toHaveBeenCalled()
-      expect(mocks.delete).not.toHaveBeenCalled()
-    },
-  )
+  it.each(['logs', 'files', 'execution'] as const)('新增%s操作重新读取记录并仅打开对应原生界面', async action => {
+    mocks.get.mockResolvedValue({
+      ...createSubscribe({ id: 7 }),
+      execution_status: { state: 'completed', phase: 'completed' },
+    })
+    const manager = await managerHarness()
+    expect(await manager({ action, subscriptionId: 7 })).toMatchObject({ success: true, status: 'opened' })
+    const props = mocks.openDialog.mock.calls[0][1]
+    if (action === 'files') expect(props).toEqual({ subid: 7 })
+    if (action === 'logs') expect(props.subscription.id).toBe(7)
+    if (action === 'execution') expect(props.execution.state).toBe('completed')
+    expect(mocks.put).not.toHaveBeenCalled()
+    expect(mocks.delete).not.toHaveBeenCalled()
+  })
 
   it('没有执行状态时不会构造无效执行详情弹窗', async () => {
     const manager = await managerHarness()

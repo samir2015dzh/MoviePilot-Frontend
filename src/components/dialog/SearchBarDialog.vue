@@ -508,19 +508,6 @@ function searchHistory() {
   closeSearch()
 }
 
-/** 跳转到包含当前关键词的订阅分享页。 */
-function searchSubscribeShares() {
-  if (!searchWord.value) return
-  saveRecentSearches(searchWord.value)
-  router.push({
-    path: '/subscribe-share',
-    query: {
-      keyword: searchWord.value,
-    },
-  })
-  closeSearch()
-}
-
 /** 打开匹配插件的已安装详情。 */
 function showPlugin(pluginId: string) {
   router.push({
@@ -641,13 +628,6 @@ function nativePanel(): NativePanelSource {
       })),
     )
   }
-  if (keyword && hasSubscribePermission.value)
-    actions.push({
-      id: 'shares',
-      title: t('subscribe.searchShares'),
-      icon: 'mdi-share-variant',
-      invoke: searchSubscribeShares,
-    })
   if (keyword && hasManagePermission.value)
     actions.push({ id: 'history', title: t('navItems.history'), icon: 'mdi-history', invoke: searchHistory })
   return {
@@ -858,7 +838,7 @@ function nativeSearchPage(): NativePanelSource {
       {
         id: 'local',
         title: t('dialog.searchBar.functions'),
-        items: existing.sections[0].items.filter(item => ['shares', 'history'].includes(item.id)),
+        items: existing.sections[0].items.filter(item => item.id === 'history'),
       },
       ...existing.sections.slice(1),
     ],
@@ -1000,25 +980,6 @@ onMounted(() => {
               </div>
             </VListItem>
           </template>
-
-          <VListItem
-            v-if="hasSubscribePermission"
-            density="comfortable"
-            link
-            @click="searchSubscribeShares"
-            class="search-result-item mx-2 my-1"
-          >
-            <template #prepend>
-              <div class="result-icon-wrapper">
-                <VIcon icon="mdi-share-variant" size="small" color="medium-emphasis" />
-              </div>
-            </template>
-            <VListItemTitle class="font-weight-medium text-body-2">{{ t('subscribe.searchShares') }}</VListItemTitle>
-            <VListItemSubtitle class="text-caption text-medium-emphasis">
-              {{ t('common.search') }} <span class="primary-text font-weight-medium">{{ searchWord }}</span>
-              {{ t('dialog.searchBar.subscribeShareSearch') }}
-            </VListItemSubtitle>
-          </VListItem>
 
           <VListItem
             v-if="hasManagePermission"

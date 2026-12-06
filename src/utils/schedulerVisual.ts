@@ -45,13 +45,6 @@ const schedulerVisualRules: SchedulerVisualRule[] = [
   },
   { ids: ['subscribe_refresh'], names: ['订阅刷新'], icon: 'mdi-refresh', color: '#25b6c8', rgb: '37, 182, 200' },
   {
-    ids: ['subscribe_follow'],
-    names: ['订阅分享'],
-    icon: 'mdi-share-variant-outline',
-    color: '#ff704d',
-    rgb: '255, 112, 77',
-  },
-  {
     ids: ['transfer'],
     names: ['下载文件整理', '文件整理'],
     icon: 'mdi-folder-move-outline',

@@ -29,7 +29,6 @@ export const PERMISSION_FEATURE = {
   SUBSCRIBE_MOVIE: 'subscribe.movie',
   SUBSCRIBE_TV: 'subscribe.tv',
   SUBSCRIBE_CALENDAR: 'subscribe.calendar',
-  SUBSCRIBE_SHARE: 'subscribe.share',
   MANAGE_DOWNLOADING: 'manage.downloading',
   MANAGE_HISTORY: 'manage.history',
   MANAGE_FILEMANAGER: 'manage.filemanager',
@@ -68,14 +67,6 @@ export const USER_PERMISSION_FEATURES: UserPermissionFeatureOption[] = [
     descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.calendar',
     icon: 'mdi-calendar',
     path: '/calendar',
-  },
-  {
-    key: PERMISSION_FEATURE.SUBSCRIBE_SHARE,
-    permission: 'subscribe',
-    titleKey: 'dialog.userAddEdit.permissions.features.subscribeShare',
-    descriptionKey: 'dialog.userAddEdit.permissions.featureDescriptions.subscribeShare',
-    icon: 'mdi-share-variant',
-    path: '/subscribe-share',
   },
   {
     key: PERMISSION_FEATURE.MANAGE_DOWNLOADING,

@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { debounce } from 'lodash-es'
 import SubscribeListView from '@/views/subscribe/SubscribeListView.vue'
 import { useI18n } from 'vue-i18n'
 import { useDynamicHeaderTab } from '@/composables/useDynamicHeaderTab'
@@ -12,7 +11,7 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { refreshSubscriptionMetadata, refreshSubscriptions, searchAllSubscriptions } from '@/api/subscription'
 import { useToast } from 'vue-toastification'
 
-import { getSubscribeMovieTabs, getSubscribeTvTabs } from '@/router/i18n-menu'
+import { getSubscribeTabs } from '@/router/i18n-menu'
 
 // 国际化
 const { t } = useI18n()
@@ -23,13 +22,8 @@ const { appMode } = usePWA()
 const createConfirm = useConfirm()
 const $toast = useToast()
 
-// 非默认标签页和弹窗按需加载，避免进入订阅列表时同步下载分享/统计相关代码。
-const SubscribePopularView = defineAsyncComponent(() => import('@/views/subscribe/SubscribePopularView.vue'))
-const SubscribeShareView = defineAsyncComponent(() => import('@/views/subscribe/SubscribeShareView.vue'))
+// 默认规则弹窗按需加载，避免进入订阅列表时同步下载编辑表单代码。
 const SubscribeEditDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeEditDialog.vue'))
-const SubscribeShareStatisticsDialog = defineAsyncComponent(
-  () => import('@/components/dialog/SubscribeShareStatisticsDialog.vue'),
-)
 
 const subType = route.meta.subType?.toString()
 const subId = ref(route.query.id as string)
@@ -52,18 +46,10 @@ const subscribeBatchState = ref<SubscribeBatchState>({
 })
 
 // 获取标签页
-const subscribeTabs = computed(() => {
-  if (subType === '电影') {
-    return getSubscribeMovieTabs(t)
-  }
-  return getSubscribeTvTabs(t)
-})
+const subscribeTabs = computed(() => getSubscribeTabs(t))
 
 // 订阅过滤弹窗
 const filterSubscribeDialog = ref(false)
-
-// 搜索订阅分享弹窗
-const searchShareDialog = ref(false)
 
 type SubscriptionMaintenanceAction = 'search' | 'refresh' | 'metadata'
 
@@ -136,10 +122,6 @@ function saveSubscribeSortBy(value: SubscribeSortBy | '') {
 
 // 订阅排序方式
 const subscribeSortBy = ref<SubscribeSortBy | ''>(loadSubscribeSortBy())
-
-// 分享搜索词
-const shareKeyword = ref('')
-const shareKeywordInput = ref('')
 
 interface SubscribeFilterOption {
   value: string
@@ -238,14 +220,12 @@ function selectSubscribeSort(value: SubscribeSortBy) {
 
 // VMenu activator选择器
 const filterActivator = computed(() => '[data-menu-activator="filter-btn"]')
-const searchActivator = computed(() => '[data-menu-activator="share-filter-btn"]')
 
 const userPermissions = computed(() => buildUserPermissionContext(userStore.superUser, userStore.permissions))
 const canAdmin = computed(() => hasPermission(userPermissions.value, 'admin'))
 const canSubscribe = computed(() => hasPermission(userPermissions.value, 'subscribe'))
 const showDefaultRuleAction = computed(() => activeTab.value === 'mysub' && canAdmin.value)
 const showSubscribeHistoryAction = computed(() => activeTab.value === 'mysub' && canAdmin.value)
-const showShareStatisticsAction = computed(() => activeTab.value === 'share' && canSubscribe.value)
 const showSubscriptionMaintenanceAction = computed(() => activeTab.value === 'mysub' && canSubscribe.value)
 const subscribeRoutePath = computed(() => {
   if (subType === '电影') return '/subscribe/movie'
@@ -267,10 +247,6 @@ function openDefaultRuleDialog() {
 
 function openSubscribeHistoryDialog() {
   subscribeListViewRef.value?.openHistoryDialog()
-}
-
-function openShareStatisticsDialog() {
-  openSharedDialog(SubscribeShareStatisticsDialog, {}, {}, { closeOn: ['close'] })
 }
 
 /** 触发一项订阅维护命令，并只锁定当前命令入口。 */
@@ -414,30 +390,8 @@ function toggleSubscribeSortMode() {
   subscribeSortMode.value = nextSortMode
 }
 
-const shareKeywordUpdater = debounce((keyword: string) => {
-  shareKeyword.value = keyword.trim()
-}, 300)
-
-watch(shareKeywordInput, newKeyword => {
-  shareKeywordUpdater(newKeyword || '')
-})
-
-watch(activeTab, newTab => {
-  if (newTab !== 'share') {
-    searchShareDialog.value = false
-  }
-
-  if (newTab !== 'mysub' && subscribeBatchState.value.enabled) {
-    exitSubscribeBatchMode()
-  }
-})
-
 watch(subscribeSortBy, newSortBy => {
   saveSubscribeSortBy(newSortBy)
-})
-
-onUnmounted(() => {
-  shareKeywordUpdater.cancel()
 })
 
 const subscribeDynamicMenuItems = computed<DynamicButtonMenuItem[] | undefined>(() => {
@@ -530,7 +484,6 @@ const subscribeDynamicMenuItems = computed<DynamicButtonMenuItem[] | undefined>(
 
 const subscribeDynamicIcon = computed(() => {
   if (subscribeBatchState.value.enabled) return 'mdi-checkbox-multiple-marked-outline'
-  if (showShareStatisticsAction.value) return 'mdi-chart-line'
   if (showSubscribeHistoryAction.value) return 'mdi-history'
   if (showSubscriptionMaintenanceAction.value) return 'mdi-magnify-scan'
   return 'mdi-clipboard-edit-outline'
@@ -539,11 +492,6 @@ const subscribeDynamicIcon = computed(() => {
 function handleSubscribeDynamicAction() {
   if (subscribeBatchState.value.enabled) {
     exitSubscribeBatchMode()
-    return
-  }
-
-  if (showShareStatisticsAction.value) {
-    openShareStatisticsDialog()
     return
   }
 
@@ -573,7 +521,6 @@ useDynamicButton({
       (subscribeBatchState.value.enabled ||
         showDefaultRuleAction.value ||
         showSubscribeHistoryAction.value ||
-        showShareStatisticsAction.value ||
         showSubscriptionMaintenanceAction.value),
   ),
 })
@@ -657,33 +604,13 @@ registerHeaderTab({
       },
       show: computed(() => activeTab.value === 'mysub'),
     },
-    {
-      icon: 'mdi-filter-multiple-outline',
-      variant: 'text',
-      color: computed(() => (shareKeywordInput.value ? 'primary' : 'gray')),
-      class: 'settings-icon-button',
-      dataAttr: 'share-filter-btn',
-      panel: () => ({
-        title: t('subscribe.keyword'),
-        search: { text: shareKeywordInput.value, placeholder: t('subscribe.keyword') },
-        onQuery: value => {
-          shareKeywordInput.value = value
-        },
-        sections: [],
-      }),
-      permission: 'subscribe',
-      action: () => {
-        searchShareDialog.value = true
-      },
-      show: computed(() => activeTab.value === 'share'),
-    },
   ],
 })
 
 // 注册动态标签页
 onMounted(() => {
-  // 设置初始activeTab值
-  if (!activeTab.value && subscribeTabs.value.length > 0) {
+  // 设置初始activeTab值；已下线标签（热门、分享）的旧链接回落到第一个标签
+  if (!subscribeTabs.value.some(item => item.tab === activeTab.value) && subscribeTabs.value.length > 0) {
     activeTab.value = subscribeTabs.value[0].tab
   }
 })
@@ -707,16 +634,6 @@ onMounted(() => {
             @update:sort-by="subscribeSortBy = $event"
             @batch-state-change="handleSubscribeBatchStateChange"
           />
-        </div>
-      </VWindowItem>
-      <VWindowItem value="popular">
-        <div>
-          <SubscribePopularView :type="subType" />
-        </div>
-      </VWindowItem>
-      <VWindowItem value="share">
-        <div>
-          <SubscribeShareView :keyword="shareKeyword" />
         </div>
       </VWindowItem>
     </VWindow>
@@ -784,30 +701,6 @@ onMounted(() => {
               </template>
             </VListItem>
           </VList>
-        </VCard>
-      </VMenu>
-    </Teleport>
-
-    <!-- 搜索订阅分享弹窗 -->
-    <Teleport to="body" v-if="searchShareDialog">
-      <VMenu
-        v-model="searchShareDialog"
-        :close-on-content-click="false"
-        :activator="searchActivator"
-        location="bottom end"
-      >
-        <VCard min-width="260" max-width="320">
-          <div class="pa-3">
-            <VTextField
-              v-model="shareKeywordInput"
-              :placeholder="t('subscribe.keyword')"
-              prepend-inner-icon="mdi-magnify"
-              density="compact"
-              variant="outlined"
-              hide-details
-              clearable
-            />
-          </div>
         </VCard>
       </VMenu>
     </Teleport>
@@ -917,14 +810,6 @@ onMounted(() => {
           appear
           class="compact-fab compact-fab--primary"
           @click="openDefaultRuleDialog"
-        />
-        <VFab
-          v-if="!subscribeBatchState.enabled && showShareStatisticsAction"
-          icon="mdi-chart-line"
-          color="primary"
-          appear
-          class="compact-fab compact-fab--primary"
-          @click="openShareStatisticsDialog"
         />
       </div>
     </Teleport>

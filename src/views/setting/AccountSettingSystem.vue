@@ -99,7 +99,6 @@ const systemSettingsDefaults = {
     // 全局
     AUXILIARY_AUTH_ENABLE: false,
     GLOBAL_IMAGE_CACHE: false,
-    SUBSCRIBE_STATISTIC_SHARE: true,
     PLUGIN_STATISTIC_SHARE: true,
     USAGE_STATISTIC_SHARE: true,
     BIG_MEMORY_MODE: false,
@@ -2273,14 +2272,6 @@ const nativeAddMediaServerMenu = computed<NativeStandaloneMenuBinding>(() => ({
                     v-model="SystemSettings.Advanced.GLOBAL_IMAGE_CACHE"
                     :label="t('setting.system.globalImageCache')"
                     :hint="t('setting.system.globalImageCacheHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.SUBSCRIBE_STATISTIC_SHARE"
-                    :label="t('setting.system.subscribeStatisticShare')"
-                    :hint="t('setting.system.subscribeStatisticShareHint')"
                     persistent-hint
                   />
                 </VCol>

@@ -25,7 +25,6 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 const SubscribeEditDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeEditDialog.vue'))
 const SubscribeLogDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeLogDialog.vue'))
 const SubscribeFilesDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeFilesDialog.vue'))
-const SubscribeShareDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeShareDialog.vue'))
 const SubscribeExecutionDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeExecutionDialog.vue'))
 const SubscribeActivityDialog = defineAsyncComponent(() => import('@/components/dialog/SubscribeActivityDialog.vue'))
 
@@ -111,7 +110,7 @@ export function usePluginSubscriptionManager(
         openDialog(SubscribeActivityDialog, { subscription }, {}, { closeOn: ['close'] })
         return { success: true, status: 'opened' }
       }
-      if (['logs', 'files', 'share', 'execution'].includes(request.action)) {
+      if (['logs', 'files', 'execution'].includes(request.action)) {
         if (request.action === 'execution' && !subscription.execution_status)
           return { success: false, code: 'INVALID_REQUEST' }
         const component =
@@ -119,17 +118,13 @@ export function usePluginSubscriptionManager(
             ? SubscribeLogDialog
             : request.action === 'files'
               ? SubscribeFilesDialog
-              : request.action === 'share'
-                ? SubscribeShareDialog
-                : SubscribeExecutionDialog
+              : SubscribeExecutionDialog
         const props =
           request.action === 'files'
             ? { subid: id }
-            : request.action === 'share'
-              ? { sub: subscription }
-              : request.action === 'execution'
-                ? { execution: subscription.execution_status, name: subscription.name }
-                : { subscription }
+            : request.action === 'execution'
+              ? { execution: subscription.execution_status, name: subscription.name }
+              : { subscription }
         openDialog(component, props, {}, { closeOn: ['close'] })
         return { success: true, status: 'opened' }
       }

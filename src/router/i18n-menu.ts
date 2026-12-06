@@ -36,7 +36,7 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       footer: false,
       permission: 'subscribe',
       feature: PERMISSION_FEATURE.SUBSCRIBE_MOVIE,
-      tabs: getSubscribeMovieTabs(t),
+      tabs: getSubscribeTabs(t),
     },
     {
       title: t('navItems.tv'),
@@ -49,7 +49,7 @@ export function getNavMenus(t: Composer['t']): NavMenu[] {
       footer: false,
       permission: 'subscribe',
       feature: PERMISSION_FEATURE.SUBSCRIBE_TV,
-      tabs: getSubscribeTvTabs(t),
+      tabs: getSubscribeTabs(t),
     },
     {
       title: t('navItems.calendar'),
@@ -183,39 +183,13 @@ export function getSettingTabs(t: Composer['t']): NavMenuTabItem[] {
   ]
 }
 
-/** 返回电影订阅页的业务标签。 */
-export function getSubscribeMovieTabs(t: Composer['t']): NavMenuTabItem[] {
+/** 返回电影、电视剧订阅页共用的业务标签。 */
+export function getSubscribeTabs(t: Composer['t']): NavMenuTabItem[] {
   return [
     {
-      title: t('subscribeTabs.movie.mysub'),
+      title: t('subscribeTabs.mysub'),
       tab: 'mysub',
       icon: 'mdi-bell-check',
-    },
-    {
-      title: t('subscribeTabs.movie.popular'),
-      tab: 'popular',
-      icon: 'mdi-fire',
-    },
-  ]
-}
-
-/** 返回电视剧订阅页的业务标签。 */
-export function getSubscribeTvTabs(t: Composer['t']): NavMenuTabItem[] {
-  return [
-    {
-      title: t('subscribeTabs.tv.mysub'),
-      tab: 'mysub',
-      icon: 'mdi-bell-check',
-    },
-    {
-      title: t('subscribeTabs.tv.popular'),
-      tab: 'popular',
-      icon: 'mdi-fire',
-    },
-    {
-      title: t('subscribeTabs.tv.share'),
-      tab: 'share',
-      icon: 'mdi-share-variant',
     },
   ]
 }
