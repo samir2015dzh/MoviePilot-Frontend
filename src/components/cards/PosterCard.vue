@@ -2,7 +2,6 @@
 import type { PropType } from 'vue'
 import type { MediaServerPlayItem } from '@/api/types'
 import noImage from '@images/no-image.jpeg'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import { useGlobalSettingsStore } from '@/stores'
 import { getProxyImageUrl } from '@/utils/imageUtils'
 
@@ -45,13 +44,6 @@ const getImgUrl = computed(() => {
     quality: 80,
   })
 })
-
-/** 用户在海报操作层点击时打开对应媒体服务器条目。 */
-async function goPlay(isHovering: boolean | null = false) {
-  if (props.media && isHovering) {
-    await openMediaServerItem(props.media)
-  }
-}
 </script>
 
 <template>
@@ -97,8 +89,7 @@ async function goPlay(isHovering: boolean | null = false) {
           <!-- 详情 -->
           <VCardText
             v-show="hover.isHovering || imageLoadError"
-            class="poster-card-detail w-full h-full flex flex-col justify-end absolute inset-0 cursor-pointer"
-            @click.stop="goPlay(hover.isHovering)"
+            class="poster-card-detail w-full h-full flex flex-col justify-end absolute inset-0"
           >
             <span v-if="props.media?.subtitle" class="poster-card-subtitle">{{ props.media?.subtitle }}</span>
             <h1 class="poster-card-title mb-1 line-clamp-2 overflow-hidden text-ellipsis">

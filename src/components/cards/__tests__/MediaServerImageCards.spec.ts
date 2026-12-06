@@ -1,18 +1,9 @@
 import type { MediaServerPlayItem } from '@/api/types'
 import BackdropCard from '@/components/cards/BackdropCard.vue'
 import PlayingBackdropCard from '@/components/cards/PlayingBackdropCard.vue'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import { renderWithProviders } from '@tests/support/render'
 import { defineComponent, h } from 'vue'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('@/utils/appDeepLink', () => ({
-  openMediaServerItem: vi.fn(),
-}))
-
-afterEach(() => {
-  vi.clearAllMocks()
-})
+import { describe, expect, it } from 'vitest'
 
 const media: MediaServerPlayItem = {
   id: 'media-1',
@@ -21,7 +12,6 @@ const media: MediaServerPlayItem = {
   item_id: 'emby-item-1',
   server: 'Emby-客厅',
   server_type: 'emby',
-  link: 'https://emby.example.com/web/index.html#!/item?id=emby-item-1',
 }
 
 const VImgStub = defineComponent({
@@ -86,15 +76,17 @@ describe('PlayingBackdropCard no-image fallback', () => {
 describe.each([
   ['BackdropCard', BackdropCard],
   ['PlayingBackdropCard', PlayingBackdropCard],
-])('%s web open action', (_name, component) => {
-  it('opens the matching media server item when the card is clicked', async () => {
+])('%s display-only card', (_name, component) => {
+  it('does not expose a link or button that opens the media server', async () => {
     const { container } = await renderWithProviders(component, {
       global: { stubs: { VImg: VImgStub } },
       props: { media },
     })
 
-    ;(container.querySelector('.v-card') as HTMLElement).click()
-
-    await vi.waitFor(() => expect(openMediaServerItem).toHaveBeenCalledWith(media))
+    const card = container.querySelector('.v-card') as HTMLElement
+    expect(card).not.toHaveClass('v-card--link')
+    expect(card).not.toHaveAttribute('role', 'button')
+    expect(card).not.toHaveAttribute('tabindex')
+    expect(container.querySelector('a')).not.toBeInTheDocument()
   })
 })

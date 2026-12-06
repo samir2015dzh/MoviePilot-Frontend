@@ -89,7 +89,7 @@ async function loadData() {
   serverLibraries
     .flatMap(libraries => libraries ?? [])
     .forEach(library => {
-      const key = `${library.dashboardServer}:${library.id ?? library.link ?? library.name}`
+      const key = `${library.dashboardServer}:${library.id ?? library.name}`
       if (!libraryMap.has(key)) libraryMap.set(key, library)
     })
 
@@ -146,7 +146,7 @@ onActivated(() => {
       <ProgressiveCardGrid
         class="dashboard-media-grid"
         :items="libraryList"
-        :get-item-key="item => `${item.dashboardServer}:${item.id ?? item.link ?? item.name}`"
+        :get-item-key="item => `${item.dashboardServer}:${item.id ?? item.name}`"
         :min-item-width="240"
         :estimated-item-height="160"
         tabindex="0"

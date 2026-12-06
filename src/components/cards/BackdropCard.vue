@@ -1,7 +1,6 @@
 <script lang="ts" setup>
 import type { MediaServerPlayItem } from '@/api/types'
 import noImage from '@images/no-image.jpeg'
-import { openMediaServerItem } from '@/utils/appDeepLink'
 import { useGlobalSettingsStore } from '@/stores'
 import { getProxyImageUrl } from '@/utils/imageUtils'
 // 输入参数
@@ -33,13 +32,6 @@ function imageErrorHandler() {
   imageLoadError.value = true
 }
 
-/** 在卡片操作层打开对应媒体服务器条目。 */
-async function goPlay() {
-  if (props.media) {
-    await openMediaServerItem(props.media)
-  }
-}
-
 // 计算图片地址
 const getImgUrl = computed(() => {
   const image = props.media?.image || ''
@@ -65,7 +57,6 @@ const getImgUrl = computed(() => {
             'app-hover-lift-card--hovering': hover.isHovering,
             'backdrop-card--loaded': imageLoaded,
           }"
-          @click="goPlay"
         >
           <template #image>
             <VImg
@@ -83,9 +74,7 @@ const getImgUrl = computed(() => {
                 </div>
               </template>
               <template #default>
-                <VCardText
-                  class="backdrop-card-overlay w-full flex flex-col justify-end absolute bottom-0 cursor-pointer pa-3"
-                >
+                <VCardText class="backdrop-card-overlay w-full flex flex-col justify-end absolute bottom-0 pa-3">
                   <h1 class="backdrop-card-title mb-1 line-clamp-2 overflow-hidden text-ellipsis">
                     {{ props.media?.title }}
                   </h1>

@@ -1835,8 +1835,6 @@ export interface MediaServerPlayItem {
   type?: string
   // 海报
   image?: string
-  // 链接
-  link?: string
   // 播放百分比
   percent?: number
   // 媒体服务器类型
@@ -1867,8 +1865,6 @@ export interface MediaServerLibrary {
   image?: string
   // 图片列表
   image_list?: string[]
-  // 链接
-  link?: string
   // 媒体服务器类型
   server_type?: string
   // 图片是否需要Cookies
