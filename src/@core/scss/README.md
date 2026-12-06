@@ -24,7 +24,7 @@
 - ✅ 移除了template/index.scss中对base目录组件的依赖
 - ✅ 修复了components.scss中对base/mixins的引用
 - ✅ 修复了variables.scss中对base/variables的引用
-- ✅ 修复了apex-chart.scss和full-calendar.scss的linter错误
+- ✅ 修复了apex-chart.scss的linter错误
 - ✅ 整合并移除了对vuetify/variables的依赖
 - ✅ 修复了SCSS变量名冲突问题
 - ✅ 修复了SASS模块重复加载配置问题
