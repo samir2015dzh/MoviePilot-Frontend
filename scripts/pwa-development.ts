@@ -1,4 +1,5 @@
 import type { Plugin } from 'vite'
+import { SW_IDENTITY_MESSAGE, SW_IDENTITY_RESPONSE } from '../src/utils/serviceWorkerIdentity'
 
 const PWA_DEVELOPMENT_SCRIPT = 'dev:pwa'
 export const DEV_SW_CLEANUP_PATH = '/__moviepilot_dev_sw_cleanup__'
@@ -6,7 +7,6 @@ export const DEV_SW_CLEANUP_PATH = '/__moviepilot_dev_sw_cleanup__'
 const devEntryScriptTag = '<script type="module" src="/src/main.ts"></script>'
 const devEntryScriptUrl = '/src/main.ts'
 const moviePilotWorkerScripts = ['dev-sw.js?dev-sw', 'service-worker.js']
-const moviePilotIdentityMessage = 'GET_UNREAD_COUNT'
 const moviePilotIdentityTimeoutMs = 1500
 const moviePilotIdentityAttempts = 2
 
@@ -44,11 +44,11 @@ export function isManagedServiceWorkerRegistration(
   )
 }
 
-/** 复用现有轻量消息协议确认 Worker 确由 MoviePilot 提供。 */
-export function isMoviePilotServiceWorkerIdentityResponse(value: unknown): boolean {
+/** 只有按身份探测协议应答的 Worker 才确认由 MoviePilot 提供。 */
+export function isMoviePilotServiceWorkerIdentityResponse(value: unknown, expectedApp: string): boolean {
   if (!value || typeof value !== 'object') return false
 
-  return typeof (value as { count?: unknown }).count === 'number'
+  return (value as { app?: unknown }).app === expectedApp
 }
 
 /** 身份探测允许有限次重试；持续失败时保持现有注册，避免误清理未知 Worker。 */
@@ -80,7 +80,9 @@ export function resolveDevCleanupReturnUrl(requested: string | null, origin: str
  */
 export function createDevServiceWorkerCleanupPlugin(): Plugin {
   const workerScripts = JSON.stringify(moviePilotWorkerScripts)
-  const identityMessage = JSON.stringify(moviePilotIdentityMessage)
+  const identityMessage = JSON.stringify(SW_IDENTITY_MESSAGE)
+  const identityApp = JSON.stringify(SW_IDENTITY_RESPONSE.app)
+  const isIdentityResponse = isMoviePilotServiceWorkerIdentityResponse.toString()
   const identityTimeoutMs = JSON.stringify(moviePilotIdentityTimeoutMs)
   const identityAttempts = JSON.stringify(moviePilotIdentityAttempts)
   const retryIdentityVerification = retryMoviePilotIdentityVerification.toString()
@@ -109,6 +111,8 @@ export function createDevServiceWorkerCleanupPlugin(): Plugin {
 
   const workerScripts = ${workerScripts}
   const identityMessage = ${identityMessage}
+  const identityApp = ${identityApp}
+  const isIdentityResponse = ${isIdentityResponse}
   const identityTimeoutMs = ${identityTimeoutMs}
   const identityAttempts = ${identityAttempts}
   const retryIdentityVerification = ${retryIdentityVerification}
@@ -132,7 +136,7 @@ export function createDevServiceWorkerCleanupPlugin(): Plugin {
       resolve(result)
     }
     const timeout = window.setTimeout(() => finish(false), identityTimeoutMs)
-    channel.port1.onmessage = event => finish(typeof event.data?.count === 'number')
+    channel.port1.onmessage = event => finish(isIdentityResponse(event.data, identityApp))
     try {
       worker.postMessage({ type: identityMessage }, [channel.port2])
     } catch {
@@ -192,6 +196,8 @@ export function createDevServiceWorkerCleanupPlugin(): Plugin {
       (() => {
         const workerScripts = ${workerScripts}
         const identityMessage = ${identityMessage}
+        const identityApp = ${identityApp}
+        const isIdentityResponse = ${isIdentityResponse}
         const identityTimeoutMs = ${identityTimeoutMs}
         const identityAttempts = ${identityAttempts}
         const retryIdentityVerification = ${retryIdentityVerification}
@@ -221,7 +227,7 @@ export function createDevServiceWorkerCleanupPlugin(): Plugin {
             resolve(result)
           }
           const timeout = window.setTimeout(() => finish(false), identityTimeoutMs)
-          channel.port1.onmessage = event => finish(typeof event.data?.count === 'number')
+          channel.port1.onmessage = event => finish(isIdentityResponse(event.data, identityApp))
           try {
             worker.postMessage({ type: identityMessage }, [channel.port2])
           } catch {

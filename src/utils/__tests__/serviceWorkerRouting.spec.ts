@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { SW_IDENTITY_MESSAGE, SW_IDENTITY_RESPONSE } from '@/utils/serviceWorkerIdentity'
 
 type RouteContext = { request: Request; url: URL }
 type StrategyOptions = { cacheName?: string; fetchOptions?: RequestInit }
@@ -109,5 +110,26 @@ describe('Service Worker private API boundary', () => {
     )
     expect(deleteCache).not.toHaveBeenCalledWith('image-cache-V2')
     expect(deleteCache).not.toHaveBeenCalledWith('unrelated-cache')
+  })
+})
+
+describe('Service Worker message protocol', () => {
+  /** 按页面侧 MessageChannel 的方式投递消息，返回 Worker 回写到端口的应答。 */
+  function postToWorker(type: string) {
+    const port = { postMessage: vi.fn() }
+    const dispatch = state.listeners.message as unknown as (event: { data: unknown; ports: unknown[] }) => void
+    dispatch({ data: { type }, ports: [port] })
+    return port.postMessage
+  }
+
+  it('answers the development cleanup identity probe', async () => {
+    await loadWorker()
+    expect(postToWorker(SW_IDENTITY_MESSAGE)).toHaveBeenCalledWith(SW_IDENTITY_RESPONSE)
+  })
+
+  it('ignores retired unread-badge messages', async () => {
+    await loadWorker()
+    expect(postToWorker('GET_UNREAD_COUNT')).not.toHaveBeenCalled()
+    expect(postToWorker('CLEAR_BADGE')).not.toHaveBeenCalled()
   })
 })

@@ -2,7 +2,6 @@
 import { ensureRenderComplete, removeEl } from './@core/utils/dom'
 import api from '@/api'
 import { useAuthStore, useGlobalSettingsStore } from '@/stores'
-import { checkAndEmitUnreadMessages } from '@/utils/badge'
 import { globalLoadingStateManager } from '@/utils/loadingStateManager'
 import PWAInstallPrompt from '@/components/pwa/PWAInstallPrompt.vue'
 import GithubTokenPrompt from '@/components/github/GithubTokenPrompt.vue'
@@ -209,11 +208,6 @@ async function removeLoadingWithStateCheck() {
 
     // 移除加载界面
     await animateAndRemoveLoader()
-
-    // 检查未读消息
-    if (isLogin.value) {
-      checkAndEmitUnreadMessages()
-    }
   } catch (error) {
     console.warn('[Launch] State checks failed; revealing the application shell', error)
     globalLoadingStateManager.reset()

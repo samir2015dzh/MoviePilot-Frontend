@@ -94,6 +94,17 @@ describe('UserNotification', () => {
     expect(pending.request).toHaveBeenCalledTimes(1)
   })
 
+  it('已删除类型（如「智能体」）的历史消息按原类型名展示并回退通用配色', async () => {
+    const pending = deferNotifications()
+    const { container } = await renderWithProviders(UserNotification)
+    await fireEvent.click(container.querySelector('button')!)
+    pending.resolve([{ id: 91, title: '旧智能体消息', mtype: '智能体', reg_time: '2026-10-10 10:00:00' }])
+
+    expect(await screen.findByText('旧智能体消息')).toBeInTheDocument()
+    expect(document.querySelector('.notification-panel .notification-type')).toHaveTextContent('智能体')
+    expect(document.querySelector('.notification-panel .notification-icon')).toHaveClass('text-secondary')
+  })
+
   it('空响应完成后结束首屏加载，交由通知列表展示空状态', async () => {
     const pending = deferNotifications()
     const { container } = await renderWithProviders(UserNotification)

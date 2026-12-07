@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { SystemNotification } from '@/api/types'
 import api from '@/api'
-import { appUnreadMessageCount, clearUnreadMessages } from '@/utils/badge'
+import { getApiErrorMessage } from '@/api/client'
 import { formatDateDifference } from '@core/utils/formatters'
 import { useBackground } from '@/composables/useBackground'
 import { useToast } from 'vue-toastification'
@@ -49,9 +49,7 @@ const notificationKeys = new Set<string>()
 const expandedNotificationKeys = ref(new Set<string>())
 
 const hasUnreadNotifications = computed(() => notificationList.value.some(item => item.read === false))
-const hasBadgeUnreadMessages = computed(() => appUnreadMessageCount.value > 0)
-const canMarkAllAsRead = computed(() => hasUnreadNotifications.value || hasBadgeUnreadMessages.value)
-const hasUnreadMessageIndicator = computed(() => hasNewMessage.value || canMarkAllAsRead.value)
+const hasUnreadMessageIndicator = computed(() => hasNewMessage.value || hasUnreadNotifications.value)
 const notificationDisplayList = computed(() => buildNotificationDisplayList(notificationList.value))
 const notificationClearCounts = computed(() => getNotificationClearCounts())
 const notificationClearOptions = computed(() => [
@@ -230,10 +228,9 @@ function rebuildExpandedNotificationKeys() {
   expandedNotificationKeys.value = new Set([...expandedNotificationKeys.value].filter(key => currentKeys.has(key)))
 }
 
-/** 列表内容变化后同步未读红点和应用角标状态。 */
+/** 列表内容变化后按当前列表同步未读红点。 */
 function syncUnreadStateAfterListChange() {
-  // 只用当前列表更新通知中心红点，应用 badge 数量由 badge 工具维护。
-  hasNewMessage.value = canMarkAllAsRead.value
+  hasNewMessage.value = hasUnreadNotifications.value
 }
 
 /** 统计当前已加载通知中各清理范围的数量，用于菜单展示和禁用空操作。 */
@@ -290,7 +287,7 @@ async function tryDeleteNotificationHistory(scope: NotificationClearScope) {
   return true
 }
 
-/** 确认并清空通知中心历史，同时同步清理未读角标。 */
+/** 确认并清空通知中心历史。 */
 async function clearNotifications(scope: NotificationClearScope) {
   if (clearing.value || notificationClearCounts.value[scope] === 0) return
 
@@ -312,13 +309,11 @@ async function clearNotifications(scope: NotificationClearScope) {
     }
 
     removeNotificationsByScope(scope)
-    if (scope === 'all') {
-      await clearUnreadMessages()
-      appsMenu.value = false
-    }
+    if (scope === 'all') appsMenu.value = false
     $toast.success(getClearSuccessText(scope))
-  } catch (error: any) {
-    $toast.error(error?.response?.data?.message || error?.message || t('notification.clearFailed'))
+  } catch (error: unknown) {
+    const message = getApiErrorMessage(error) || (error instanceof Error ? error.message : '')
+    $toast.error(message || t('notification.clearFailed'))
   } finally {
     clearing.value = false
     loading.value = false
@@ -423,16 +418,15 @@ function handleMessage(event: MessageEvent) {
   }
 }
 
-/** 将通知列表标记为已读，并同步清理应用角标、未读红点和通知弹窗。 */
+/** 将通知列表标记为已读，并同步清理未读红点和通知弹窗。 */
 function markAllAsRead() {
-  if (!canMarkAllAsRead.value) return
+  if (!hasUnreadNotifications.value) return
 
   hasNewMessage.value = false
   notificationList.value.forEach(item => {
     item.read = true
   })
   appsMenu.value = false
-  void clearUnreadMessages()
 }
 
 /**
@@ -446,7 +440,6 @@ function getNotificationIcon(item: SystemNotification) {
   if (item.mtype === '资源下载') return 'mdi-download'
   if (item.mtype === '整理入库') return 'mdi-folder-check-outline'
   if (item.mtype === '订阅') return 'mdi-rss'
-  if (item.mtype === '智能体') return 'lucide:bot'
   if (item.level === 'success') return 'mdi-check-circle-outline'
   return getNotificationKind(item) === 'system' ? 'mdi-information-outline' : 'mdi-bell-outline'
 }
@@ -615,7 +608,7 @@ watch(appsMenu, handleNotificationMenuVisibleChange)
             </VTooltip>
             <VTooltip :text="t('notification.markRead')">
               <template #activator="{ props }">
-                <IconBtn v-bind="props" :disabled="!canMarkAllAsRead" @click.stop="markAllAsRead">
+                <IconBtn v-bind="props" :disabled="!hasUnreadNotifications" @click.stop="markAllAsRead">
                   <VIcon icon="mdi-email-check-outline" size="20" />
                 </IconBtn>
               </template>
