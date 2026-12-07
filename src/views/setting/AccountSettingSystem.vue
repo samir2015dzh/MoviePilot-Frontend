@@ -52,8 +52,6 @@ const systemSettingsDefaults = {
     // 全局
     AUXILIARY_AUTH_ENABLE: false,
     GLOBAL_IMAGE_CACHE: false,
-    PLUGIN_STATISTIC_SHARE: true,
-    USAGE_STATISTIC_SHARE: true,
     BIG_MEMORY_MODE: false,
     DB_WAL_ENABLE: false,
     AUTO_UPDATE_RESOURCE: true,
@@ -1064,22 +1062,6 @@ useSilentSettingRefresh(
                     v-model="SystemSettings.Advanced.GLOBAL_IMAGE_CACHE"
                     :label="t('setting.system.globalImageCache')"
                     :hint="t('setting.system.globalImageCacheHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.PLUGIN_STATISTIC_SHARE"
-                    :label="t('setting.system.pluginStatisticShare')"
-                    :hint="t('setting.system.pluginStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.USAGE_STATISTIC_SHARE"
-                    :label="t('setting.system.usageStatisticShare')"
-                    :hint="t('setting.system.usageStatisticShareHint')"
                     persistent-hint
                   />
                 </VCol>

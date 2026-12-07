@@ -771,17 +771,14 @@ describe('AccountSettingSystem', () => {
   })
 
   it('round-trips all advanced system switches', async () => {
+    // 旧配置可能仍带着已删除的统计上报开关，加载后不展示也不回写。
+    systemEnv.PLUGIN_STATISTIC_SHARE = true
+    systemEnv.USAGE_STATISTIC_SHARE = true
     await renderSettings()
     const dialog = await openAdvancedTab('系统')
-    for (const label of [
-      '用户辅助认证',
-      '全局图片缓存',
-      '上报插件安装数据',
-      '上报安装版本统计',
-      '大内存模式',
-      '数据库WAL模式',
-      '自动更新站点资源',
-    ]) {
+    expect(dialog.queryByLabelText('上报插件安装数据')).not.toBeInTheDocument()
+    expect(dialog.queryByLabelText('上报安装版本统计')).not.toBeInTheDocument()
+    for (const label of ['用户辅助认证', '全局图片缓存', '大内存模式', '数据库WAL模式', '自动更新站点资源']) {
       await fireEvent.click(dialog.getByLabelText(label))
     }
     await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
@@ -794,10 +791,10 @@ describe('AccountSettingSystem', () => {
         BIG_MEMORY_MODE: true,
         DB_WAL_ENABLE: true,
         GLOBAL_IMAGE_CACHE: true,
-        PLUGIN_STATISTIC_SHARE: false,
-        USAGE_STATISTIC_SHARE: false,
       }),
     )
+    expect(findPost('system/env')?.[1]).not.toHaveProperty('PLUGIN_STATISTIC_SHARE')
+    expect(findPost('system/env')?.[1]).not.toHaveProperty('USAGE_STATISTIC_SHARE')
     // 主程序在线更新已删除，保存时不再回写自动检查和 Dev 跟踪开关。
     expect(findPost('system/env')?.[1]).not.toHaveProperty('MOVIEPILOT_AUTO_UPDATE')
     expect(findPost('system/env')?.[1]).not.toHaveProperty('MOVIEPILOT_UPDATE_DEV')
