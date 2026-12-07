@@ -360,7 +360,7 @@ async function collectUsedIcons(rootDir: string): Promise<string[]> {
 
     const content = await fs.readFile(file, 'utf8')
 
-    for (const match of content.matchAll(/\b(lucide|material-symbols|line-md|tabler):([a-z0-9-]+)\b/g)) {
+    for (const match of content.matchAll(/\b(material-symbols|line-md|tabler):([a-z0-9-]+)\b/g)) {
       icons.add(`${match[1]}:${match[2]}`)
     }
 

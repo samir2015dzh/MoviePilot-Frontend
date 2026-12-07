@@ -440,7 +440,6 @@ function getNotificationIcon(item: SystemNotification) {
   if (item.mtype === '资源下载') return 'mdi-download'
   if (item.mtype === '整理入库') return 'mdi-folder-check-outline'
   if (item.mtype === '订阅') return 'mdi-rss'
-  if (item.mtype === '智能体') return 'lucide:bot'
   if (item.level === 'success') return 'mdi-check-circle-outline'
   return getNotificationKind(item) === 'system' ? 'mdi-information-outline' : 'mdi-bell-outline'
 }

@@ -138,10 +138,6 @@ const notificationSwitchs = ref<NotificationSwitchConf[]>([
     action: 'admin',
   },
   {
-    type: '智能体',
-    action: 'admin',
-  },
-  {
     type: '其它',
     action: 'admin',
   },
@@ -451,10 +447,10 @@ async function saveNotificationSwitchs() {
   }
 }
 
-// 获取通知开关文本
+// 获取通知开关文本；后端迁移前残留的未知类型（如已删除的「智能体」）按原值显示
 function getNotificationSwitchText(type: string | undefined) {
   if (!type) return ''
-  return notificationSwitchDict[type]
+  return notificationSwitchDict[type] ?? type
 }
 
 async function loadPageData() {

@@ -239,12 +239,27 @@ describe('AccountSettingNotification', () => {
     expect(screen.getByText('通知3 / telegram')).toBeInTheDocument()
     expect(screen.getByLabelText('开始时间')).toHaveValue('08:30')
     expect(screen.getByLabelText('结束时间')).toHaveValue('22:00')
-    expect(getCard('通知发送范围').getAllByRole('radiogroup')).toHaveLength(9)
+    expect(getCard('通知发送范围').getAllByRole('radiogroup')).toHaveLength(8)
 
     const refreshOptions = mocks.useSilentSettingRefresh.mock.calls[0]?.[1]
     expect(refreshOptions.active.value).toBe(true)
     await rerender({ active: false })
     expect(refreshOptions.active.value).toBe(false)
+  })
+
+  it('shows a retired switch type left in saved settings by its raw name instead of a blank row', async () => {
+    const loadSettings = mocks.apiGet.getMockImplementation()!
+    mocks.apiGet.mockImplementation((endpoint: string) =>
+      endpoint === 'system/setting/NotificationSwitchs'
+        ? { success: true, data: { value: [{ type: '智能体', action: 'admin' }] } }
+        : loadSettings(endpoint),
+    )
+    await renderNotificationSettings()
+    await screen.findByText('Alpha / wechatclawbot')
+
+    const scopeCard = getCard('通知发送范围')
+    expect(scopeCard.getByText('智能体')).toBeInTheDocument()
+    expect(scopeCard.getAllByRole('radiogroup')).toHaveLength(9)
   })
 
   it('keeps the backend legacy identity when renaming a channel without an id', async () => {
@@ -519,7 +534,7 @@ describe('AccountSettingNotification', () => {
       'system/setting/NotificationSwitchs',
       expect.arrayContaining([
         { type: '资源下载', action: 'admin' },
-        { type: '智能体', action: 'admin' },
+        { type: '插件', action: 'admin' },
         { type: '其它', action: 'admin' },
       ]),
     )
