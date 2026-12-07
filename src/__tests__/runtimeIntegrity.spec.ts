@@ -25,10 +25,6 @@ vi.mock('@/composables/useBackground', () => ({
 vi.mock('@/composables/useDashboardMotion', () => ({ useAnimatedDashboardNumber: (source: unknown) => source }))
 vi.mock('@/composables/useConfirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('vue-toastification', () => ({ useToast: () => ({ success: vi.fn(), error: vi.fn() }) }))
-vi.mock('@/utils/badge', async () => ({
-  appUnreadMessageCount: (await import('vue')).ref(0),
-  clearUnreadMessages: async () => {},
-}))
 
 describe('runtime integrity regressions', () => {
   beforeEach(() => {

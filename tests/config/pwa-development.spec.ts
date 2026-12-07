@@ -12,6 +12,7 @@ import {
   resolveDevCleanupReturnUrl,
   shouldEnableDevServiceWorkerCleanup,
 } from '../../scripts/pwa-development'
+import { SW_IDENTITY_MESSAGE, SW_IDENTITY_RESPONSE } from '../../src/utils/serviceWorkerIdentity'
 
 describe('PWA 开发模式', () => {
   it('仅显式 dev:pwa 脚本启用开发 Service Worker', () => {
@@ -51,11 +52,11 @@ describe('PWA 开发模式', () => {
     ).toBe(false)
   })
 
-  it('只有现有 MoviePilot 消息协议响应才能通过身份确认', () => {
-    expect(isMoviePilotServiceWorkerIdentityResponse({ count: 0 })).toBe(true)
-    expect(isMoviePilotServiceWorkerIdentityResponse({ count: 3 })).toBe(true)
-    expect(isMoviePilotServiceWorkerIdentityResponse({ success: true })).toBe(false)
-    expect(isMoviePilotServiceWorkerIdentityResponse(null)).toBe(false)
+  it('只有按身份探测协议应答的 Worker 才能通过身份确认', () => {
+    expect(isMoviePilotServiceWorkerIdentityResponse(SW_IDENTITY_RESPONSE, 'moviepilot')).toBe(true)
+    expect(isMoviePilotServiceWorkerIdentityResponse({ app: 'other' }, 'moviepilot')).toBe(false)
+    expect(isMoviePilotServiceWorkerIdentityResponse({ count: 0 }, 'moviepilot')).toBe(false)
+    expect(isMoviePilotServiceWorkerIdentityResponse(null, 'moviepilot')).toBe(false)
   })
 
   it('身份确认首次失败后重试，持续失败时保持 fail-closed', async () => {
@@ -115,7 +116,8 @@ describe('PWA 开发模式', () => {
     expect(scriptContent).toContain('dev-sw.js?dev-sw')
     expect(scriptContent).toContain('service-worker.js')
     expect(scriptContent).toContain(DEV_SW_CLEANUP_PATH)
-    expect(scriptContent).toContain('GET_UNREAD_COUNT')
+    expect(scriptContent).toContain(SW_IDENTITY_MESSAGE)
+    expect(scriptContent).toContain('isMoviePilotServiceWorkerIdentityResponse')
     expect(scriptContent).toContain('const identityTimeoutMs = 1500')
     expect(scriptContent).toContain('const identityAttempts = 2')
     expect(scriptContent).toContain('retryMoviePilotIdentityVerification')

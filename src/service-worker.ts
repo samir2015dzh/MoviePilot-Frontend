@@ -5,6 +5,7 @@ import { ExpirationPlugin } from 'workbox-expiration'
 import { CacheableResponsePlugin } from 'workbox-cacheable-response'
 import * as navigationPreload from 'workbox-navigation-preload'
 import { corsSafeCachePlugin, shouldCacheStaticResource, usesHttpResourceCache } from '@/utils/serviceWorkerCache'
+import { SW_IDENTITY_MESSAGE, SW_IDENTITY_RESPONSE } from '@/utils/serviceWorkerIdentity'
 
 // Service Worker 类型声明
 declare let self: ServiceWorkerGlobalScope & {
@@ -52,9 +53,6 @@ self.addEventListener('activate', event => {
     })(),
   )
 })
-
-// 存储未读消息数量的键名
-const UNREAD_COUNT_KEY = 'mp_unread_count'
 
 // --- 缓存策略配置 ---
 
@@ -153,7 +151,7 @@ setCatchHandler(async ({ request }) => {
   return Response.error()
 })
 
-// --- 辅助函数 (通知与徽章) ---
+// --- 辅助函数 ---
 
 // 清理非当前版本的运行时缓存
 async function cleanupOldRuntimeCaches() {
@@ -190,120 +188,14 @@ async function cleanupOldRuntimeCaches() {
   )
 }
 
-// 简单的 IndexedDB 包装器 (用于未读计数)
-async function openDB(): Promise<IDBDatabase> {
-  return new Promise((resolve, reject) => {
-    const request = indexedDB.open('mp_badge_db', 2)
-    request.onerror = () => reject(request.error)
-    request.onsuccess = () => resolve(request.result)
-    request.onupgradeneeded = event => {
-      const db = (event.target as IDBOpenDBRequest).result
-      if (!db.objectStoreNames.contains('badge')) {
-        db.createObjectStore('badge')
-      }
-    }
-  })
-}
-
-async function get(key: string, storeName: string = 'badge'): Promise<unknown> {
-  try {
-    const db = await openDB()
-    return new Promise((resolve, reject) => {
-      if (!db.objectStoreNames.contains(storeName)) {
-        resolve(null)
-        return
-      }
-      const tx = db.transaction([storeName], 'readonly')
-      const store = tx.objectStore(storeName)
-      const request = store.get(key)
-      request.onerror = () => reject(request.error)
-      request.onsuccess = () => resolve(request.result)
-    })
-  } catch (e) {
-    console.error(`[SW] Failed to get IndexedDB key "${key}" from store "${storeName}":`, e)
-    return null
-  }
-}
-
-async function set(key: string, value: unknown, storeName: string = 'badge'): Promise<void> {
-  try {
-    const db = await openDB()
-    return new Promise((resolve, reject) => {
-      if (!db.objectStoreNames.contains(storeName)) {
-        console.warn(`Store ${storeName} not found`)
-        resolve()
-        return
-      }
-      const tx = db.transaction([storeName], 'readwrite')
-      const store = tx.objectStore(storeName)
-      store.put(value, key)
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-    })
-  } catch (e) {
-    console.error(`[SW] Failed to set IndexedDB key "${key}" in store "${storeName}":`, e)
-  }
-}
-
-async function getStoredUnreadCount(): Promise<number> {
-  const count = await get(UNREAD_COUNT_KEY)
-  return typeof count === 'number' ? count : 0
-}
-
-async function setStoredUnreadCount(count: number): Promise<void> {
-  await set(UNREAD_COUNT_KEY, count)
-}
-
-// 通知已打开的页面同步未读计数，保证前台通知中心能感知 PWA badge 的变化。
-async function broadcastUnreadCount(count: number) {
-  const clients = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' })
-  clients.forEach(client => {
-    client.postMessage({
-      type: 'UNREAD_COUNT_UPDATE',
-      count,
-    })
-  })
-}
-
-// 清除桌面角标和本地未读计数，确保不支持 Badge API 时也能归零。
-async function clearBadge() {
-  if ('clearAppBadge' in self.navigator) {
-    try {
-      await self.navigator.clearAppBadge()
-    } catch (error) {
-      console.error('Failed to clear native app badge:', error)
-    }
-  }
-
-  try {
-    await setStoredUnreadCount(0)
-    await broadcastUnreadCount(0)
-  } catch (error) {
-    console.error('Failed to clear unread count:', error)
-  }
-}
-
 // --- 事件监听 ---
 
 // 监听消息
-self.addEventListener('message', function (event) {
-  if (event.data && event.data.type === 'CLEAR_BADGE') {
-    clearBadge()
-      .then(() => {
-        event.ports[0]?.postMessage({ success: true })
-      })
-      .catch(error => {
-        event.ports[0]?.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) })
-      })
-  } else if (event.data && event.data.type === 'GET_UNREAD_COUNT') {
-    getStoredUnreadCount()
-      .then(count => {
-        event.ports[0]?.postMessage({ count })
-      })
-      .catch(() => {
-        event.ports[0]?.postMessage({ count: 0 })
-      })
-  } else if (event.data && event.data.type === 'SKIP_WAITING') {
+self.addEventListener('message', event => {
+  if (event.data?.type === SW_IDENTITY_MESSAGE) {
+    // 开发服务器清理历史 Worker 前用于确认身份，见 scripts/pwa-development.ts。
+    event.ports[0]?.postMessage(SW_IDENTITY_RESPONSE)
+  } else if (event.data?.type === 'SKIP_WAITING') {
     self.skipWaiting()
   }
 })
