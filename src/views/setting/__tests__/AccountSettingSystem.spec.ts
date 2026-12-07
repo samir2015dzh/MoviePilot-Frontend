@@ -852,14 +852,16 @@ describe('AccountSettingSystem', () => {
 
   it('round-trips advanced network fields and extends both image access lists', async () => {
     const user = userEvent.setup()
+    // 旧配置可能仍带着已删除的 DoH 设置，加载后不展示也不回写。
+    systemEnv.DOH_ENABLE = true
+    systemEnv.DOH_RESOLVERS = 'https://dns.example/dns-query'
+    systemEnv.DOH_DOMAINS = 'example.com'
     await renderSettings()
     const dialog = await openAdvancedTab('网络')
+    expect(dialog.queryByLabelText('DNS Over HTTPS')).not.toBeInTheDocument()
     await fireEvent.update(dialog.getByLabelText('代理服务器'), 'socks5://proxy.example:1080')
     await fireEvent.update(dialog.getByLabelText('Github加速代理'), 'https://github-proxy.example')
     await fireEvent.update(dialog.getByLabelText('PIP加速代理'), 'https://pypi.example/simple')
-    await fireEvent.click(dialog.getByLabelText('DNS Over HTTPS'))
-    await fireEvent.update(dialog.getByLabelText('DOH 服务器'), 'https://dns.example/dns-query')
-    await fireEvent.update(dialog.getByLabelText('DOH 域名'), 'example.com')
     await user.click(dialog.getByText('安全图片域名'))
 
     const domainInput = dialog.getByPlaceholderText('添加域名，如：image.tmdb.org')
@@ -873,9 +875,6 @@ describe('AccountSettingSystem', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(findPost('system/env')?.[1]).toEqual(
       expect.objectContaining({
-        DOH_DOMAINS: 'example.com',
-        DOH_ENABLE: true,
-        DOH_RESOLVERS: 'https://dns.example/dns-query',
         GITHUB_PROXY: 'https://github-proxy.example',
         IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: ['10.0.0.0/8'],
         PIP_PROXY: 'https://pypi.example/simple',
@@ -883,6 +882,9 @@ describe('AccountSettingSystem', () => {
         SECURITY_IMAGE_DOMAINS: ['cdn.example.com'],
       }),
     )
+    for (const key of ['DOH_ENABLE', 'DOH_RESOLVERS', 'DOH_DOMAINS']) {
+      expect(findPost('system/env')?.[1]).not.toHaveProperty(key)
+    }
   })
 
   it('round-trips data cleanup boundaries and every advanced log field', async () => {

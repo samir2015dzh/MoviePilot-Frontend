@@ -93,9 +93,6 @@ const systemSettingsDefaults = {
     PROXY_HOST: null,
     GITHUB_PROXY: null,
     PIP_PROXY: null,
-    DOH_ENABLE: false,
-    DOH_RESOLVERS: null,
-    DOH_DOMAINS: null,
     SECURITY_IMAGE_DOMAINS: [] as string[],
     IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: [] as string[],
     // 日志
@@ -1437,36 +1434,6 @@ useSilentSettingRefresh(
                     :items="pipMirrorsItems"
                     clearable
                     prepend-inner-icon="mdi-package"
-                  />
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.DOH_ENABLE"
-                    :label="t('setting.system.dohEnable')"
-                    :hint="t('setting.system.dohEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" v-show="SystemSettings.Advanced.DOH_ENABLE">
-                  <VTextarea
-                    v-model="SystemSettings.Advanced.DOH_RESOLVERS"
-                    :label="t('setting.system.dohResolvers')"
-                    :placeholder="t('setting.system.dohResolversPlaceholder')"
-                    :hint="t('setting.system.dohResolversHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-dns"
-                  />
-                </VCol>
-                <VCol cols="12" v-show="SystemSettings.Advanced.DOH_ENABLE">
-                  <VTextarea
-                    v-model="SystemSettings.Advanced.DOH_DOMAINS"
-                    :label="t('setting.system.dohDomains')"
-                    :placeholder="t('setting.system.dohDomainsPlaceholder')"
-                    :hint="t('setting.system.dohDomainsHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-domain"
                   />
                 </VCol>
               </VRow>
