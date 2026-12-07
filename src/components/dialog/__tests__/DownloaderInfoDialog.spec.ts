@@ -14,7 +14,7 @@ vi.mock('@/composables/useStorageOptions', () => ({
   useStorageOptions: () => ({
     catalog: ref([
       { type: 'local', name: '本地' },
-      { type: 'smb', name: 'SMB' },
+      { type: 'nas', name: 'NAS' },
       { type: 'legacy-cloud', name: '旧插件存储' },
     ]),
     loadStorageCatalog: () => Promise.resolve(),
@@ -43,8 +43,8 @@ async function renderDownloader(storagePath: string, downloadPath = '/downloads/
 
 beforeEach(() => {
   mocks.storages.mockReset().mockResolvedValue([
-    { id: 'storage-first', type: 'smb', name: '工作' },
-    { id: 'storage-second', type: 'smb', name: '家庭' },
+    { id: 'storage-first', type: 'nas', name: '工作' },
+    { id: 'storage-second', type: 'nas', name: '家庭' },
   ])
 })
 
@@ -75,7 +75,7 @@ describe('DownloaderInfoDialog 存储实例映射', () => {
   })
 
   it('远端存储路径仍要求 POSIX 绝对路径', async () => {
-    const view = await renderDownloader('smb:F:\\downloads')
+    const view = await renderDownloader('nas:F:\\downloads')
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
     expect(await screen.findByText('必须以 / 开头')).toBeInTheDocument()
     expect(view.emitted().change).toBeUndefined()
@@ -83,7 +83,7 @@ describe('DownloaderInfoDialog 存储实例映射', () => {
 
   it('按实例展示同类型账号，明确切换前缀时保持路径并保存精确 ID', async () => {
     const user = userEvent.setup()
-    const view = await renderDownloader('smb:/same/')
+    const view = await renderDownloader('nas:/same/')
     const path = screen.getByDisplayValue('/same/')
     const card = path.closest('.path-mapping-card') as HTMLElement
     expect(card).toHaveTextContent('工作')
@@ -95,10 +95,10 @@ describe('DownloaderInfoDialog 存储实例映射', () => {
     expect(view.emitted().change).toEqual([
       [expect.objectContaining({ path_mapping: [['storage-second:/same/', '/downloads/']] }), 'qb-test'],
     ])
-    expect(view.downloader.path_mapping).toEqual([['smb:/same/', '/downloads/']])
+    expect(view.downloader.path_mapping).toEqual([['nas:/same/', '/downloads/']])
   })
 
-  it.each(['smb', 'storage-second', 'unknown-provider.account'])('只编辑后缀时完整保留 %s 前缀', async prefix => {
+  it.each(['nas', 'storage-second', 'unknown-provider.account'])('只编辑后缀时完整保留 %s 前缀', async prefix => {
     const user = userEvent.setup()
     const view = await renderDownloader(`${prefix}:/same/`)
     await fireEvent.update(screen.getByDisplayValue('/same/'), '/changed/')
@@ -131,9 +131,9 @@ describe('DownloaderInfoDialog 存储实例映射', () => {
         finish = resolve
       }),
     )
-    const late = await renderDownloader('smb:/same/')
+    const late = await renderDownloader('nas:/same/')
     late.unmount()
-    finish([{ id: 'storage-late', type: 'smb', name: '迟到' }])
+    finish([{ id: 'storage-late', type: 'nas', name: '迟到' }])
     await flushPromises()
     expect(screen.queryByText('迟到')).not.toBeInTheDocument()
   })

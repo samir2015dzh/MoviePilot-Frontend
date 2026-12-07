@@ -223,7 +223,7 @@ function mockLoadedSettings(
     if (endpoint === 'storage/catalog')
       return [
         { type: 'local', name: '本地', name_i18n: '本地', icon: 'mdi-folder', remote: false },
-        { type: 'smb', name: 'SMB', name_i18n: 'SMB', icon: 'mdi-server', remote: true },
+        { type: 'nas', name: 'NAS', name_i18n: 'NAS', icon: 'mdi-server', remote: true },
       ]
     if (endpoint === 'media/source') return []
     if (endpoint === 'media/classification/policy') {
@@ -548,41 +548,41 @@ describe('AccountSettingDirectory', () => {
   it('adds another instance of an existing type with a stable independent identity and no credentials in the request', async () => {
     const user = userEvent.setup()
     mockLoadedSettings({
-      storages: [...storagesFixture, { id: 'storage-smb', type: 'smb', name: 'SMB', config: { password: 'private' } }],
+      storages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: { password: 'private' } }],
     })
     await renderDirectorySettings()
-    await screen.findByText('SMB')
+    await screen.findByText('NAS')
     await user.click(getCard('存储').getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('SMB', { selector: '.v-list-item-title' }))
-    await screen.findByText('SMB 2')
+    await user.click(await screen.findByText('NAS', { selector: '.v-list-item-title' }))
+    await screen.findByText('NAS 2')
     const payload = mocks.apiPost.mock.calls.at(-1)?.[1]
     expect(payload).toHaveLength(4)
-    expect(payload[2]).toEqual({ id: 'storage-smb', type: 'smb', name: 'SMB' })
-    expect(payload[3]).toEqual({ id: expect.stringMatching(/^storage-/), type: 'smb', name: 'SMB 2' })
-    expect(payload[3].id).not.toBe('storage-smb')
+    expect(payload[2]).toEqual({ id: 'storage-nas', type: 'nas', name: 'NAS' })
+    expect(payload[3]).toEqual({ id: expect.stringMatching(/^storage-/), type: 'nas', name: 'NAS 2' })
+    expect(payload[3].id).not.toBe('storage-nas')
 
-    await user.click(screen.getByRole('button', { name: 'remove-SMB 2' }))
-    expect(screen.queryByText('SMB 2')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'remove-NAS 2' }))
+    expect(screen.queryByText('NAS 2')).not.toBeInTheDocument()
   })
 
   it('keeps unsaved name, order and removal drafts when authorization refreshes credentials', async () => {
     const user = userEvent.setup()
     mockLoadedSettings({
-      storages: [...storagesFixture, { id: 'storage-smb', type: 'smb', name: 'SMB', config: {} }],
-      reloadedStorages: [...storagesFixture, { id: 'storage-smb', type: 'smb', name: 'SMB', config: { token: 'new' } }],
+      storages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: {} }],
+      reloadedStorages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: { token: 'new' } }],
     })
     await renderDirectorySettings()
-    await screen.findByText('SMB')
+    await screen.findByText('NAS')
     await user.click(screen.getByRole('button', { name: 'remove-自定义存储 1' }))
-    await user.click(screen.getByRole('button', { name: 'rename-storage-SMB' }))
+    await user.click(screen.getByRole('button', { name: 'rename-storage-NAS' }))
     await user.click(screen.getByRole('button', { name: 'reverse-本地存储' }))
-    await user.click(screen.getByRole('button', { name: 'reload-SMB 已改名' }))
+    await user.click(screen.getByRole('button', { name: 'reload-NAS 已改名' }))
     await waitFor(() =>
       expect(mocks.apiGet.mock.calls.filter(([url]) => url === 'system/setting/Storages')).toHaveLength(2),
     )
     await user.click(getCard('存储').getByRole('button', { name: '保存' }))
     expect(mocks.apiPost).toHaveBeenCalledWith('storage/instances', [
-      { id: 'storage-smb', type: 'smb', name: 'SMB 已改名' },
+      { id: 'storage-nas', type: 'nas', name: 'NAS 已改名' },
       { id: 'local', type: 'local', name: '本地存储' },
     ])
     expect(screen.queryByText('自定义存储 1')).not.toBeInTheDocument()

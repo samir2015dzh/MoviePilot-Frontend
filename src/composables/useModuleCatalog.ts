@@ -12,7 +12,6 @@ export interface ModuleOption {
 }
 
 const moduleCatalog = ref<ModuleCatalogInfo[]>([])
-const moduleCatalogLoaded = ref(false)
 let moduleCatalogLoadPromise: Promise<void> | null = null
 
 /** 共享宿主模块目录请求；单次等待有上限，失败后允许启动恢复流程重新查询。 */
@@ -25,7 +24,6 @@ export function loadModuleCatalog(force = false): Promise<void> {
     .get<{ modules?: ModuleCatalogInfo[] }>('system/module-catalog', { timeout: 8000 })
     .then(result => {
       moduleCatalog.value = Array.isArray(result?.modules) ? result.modules : []
-      moduleCatalogLoaded.value = true
       loaded = true
     })
     .catch(error => {
@@ -51,16 +49,6 @@ export function isRegisteredModuleOption(type: ModuleCatalogType, value: string)
 /** 返回当前模块目录，供非表单入口判断模块是否仍然可用。 */
 export function getModuleCatalog() {
   return moduleCatalog
-}
-
-/** 判断模块目录是否已成功加载，失败时允许页面保留原有入口。 */
-export function isModuleCatalogLoaded() {
-  return moduleCatalogLoaded
-}
-
-/** 判断指定宿主模块当前是否处于可运行状态。 */
-export function isModuleActive(moduleId: string): boolean {
-  return moduleCatalog.value.some(item => item.id === moduleId && item.active)
 }
 
 /** 提供后端模块目录及按模块类别构造的选择器选项。 */

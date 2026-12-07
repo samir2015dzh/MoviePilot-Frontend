@@ -2,13 +2,7 @@
 import type { StorageConf } from '@/api/types'
 import { formatBytes } from '@core/utils/formatters'
 import storage_png from '@images/misc/storage.png'
-import alipan_png from '@images/misc/alipan.webp'
-import u115_png from '@images/misc/u115.png'
-import rclone_png from '@images/misc/rclone.png'
-import alist_png from '@images/misc/openlist.svg'
-import alistgo_png from '@images/misc/alist.svg'
 import custom_png from '@images/misc/database.png'
-import smb_png from '@images/misc/smb.png'
 import { manageStorage } from '@/api/manage'
 import { useToast } from 'vue-toastification'
 import { isNullOrEmptyObject } from '@/@core/utils'
@@ -17,11 +11,6 @@ import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useCardAccentColor } from '@/composables/useCardAccentColor'
 import { storageReference } from '@/utils/storage'
 
-const AliyunAuthDialog = defineAsyncComponent(() => import('../dialog/AliyunAuthDialog.vue'))
-const U115AuthDialog = defineAsyncComponent(() => import('../dialog/U115AuthDialog.vue'))
-const RcloneConfigDialog = defineAsyncComponent(() => import('../dialog/RcloneConfigDialog.vue'))
-const AlistConfigDialog = defineAsyncComponent(() => import('../dialog/AlistConfigDialog.vue'))
-const SmbConfigDialog = defineAsyncComponent(() => import('../dialog/SmbConfigDialog.vue'))
 const StorageCustomConfigDialog = defineAsyncComponent(() => import('../dialog/StorageCustomConfigDialog.vue'))
 
 // 国际化
@@ -61,35 +50,18 @@ const used = computed(() => {
   return total.value - available.value
 })
 
-/** 打开指定类型的共享存储配置弹窗。 */
+/** 本地存储无需配置；插件注册的自定义存储打开通用配置弹窗。 */
 function openStorageDialog() {
   if (props.disabled) return
-  const dialogMap: Record<string, Component> = {
-    alipan: AliyunAuthDialog,
-    u115: U115AuthDialog,
-    rclone: RcloneConfigDialog,
-    alist: AlistConfigDialog,
-    alistgo: AlistConfigDialog,
-    smb: SmbConfigDialog,
-  }
-
   if (props.storage.type === 'local') {
     $toast.info(t('storage.noConfigNeeded'))
     return
   }
 
-  const dialog = dialogMap[props.storage.type] || StorageCustomConfigDialog
-  const dialogProps =
-    dialog === StorageCustomConfigDialog
-      ? { storage: props.storage }
-      : dialog === AlistConfigDialog
-        ? { conf: props.storage.config || {}, type: props.storage.type, storage: storageReference(props.storage) }
-        : { conf: props.storage.config || {}, storage: storageReference(props.storage) }
-
   const reference = storageReference(props.storage)
   openSharedDialog(
-    dialog,
-    dialogProps,
+    StorageCustomConfigDialog,
+    { storage: props.storage },
     {
       done: (storage?: StorageConf) => {
         if (!disposed && reference === storageReference(props.storage)) handleDone(storage)
@@ -100,26 +72,7 @@ function openStorageDialog() {
 }
 
 // 根据存储类型选择图标
-const getIcon = computed(() => {
-  switch (props.storage.type) {
-    case 'local':
-      return storage_png
-    case 'alipan':
-      return alipan_png
-    case 'u115':
-      return u115_png
-    case 'rclone':
-      return rclone_png
-    case 'alist':
-      return alist_png
-    case 'alistgo':
-      return alistgo_png
-    case 'smb':
-      return smb_png
-    default:
-      return custom_png
-  }
-})
+const getIcon = computed(() => (props.storage.type === 'local' ? storage_png : custom_png))
 
 // 计算进度条颜色
 const progressColor = computed(() => {
@@ -184,27 +137,8 @@ function onClose() {
   if (!props.disabled) emit('close')
 }
 
-// 解析存储类型展示名称，未知自定义类型回退为“自定义”。
-const storageTypeLabel = computed(() => {
-  switch (props.storage.type) {
-    case 'local':
-      return t('storage.local')
-    case 'alipan':
-      return t('storage.alipan')
-    case 'u115':
-      return t('storage.u115')
-    case 'rclone':
-      return t('storage.rclone')
-    case 'alist':
-      return t('storage.alist')
-    case 'alistgo':
-      return t('storage.alistgo')
-    case 'smb':
-      return t('storage.smb')
-    default:
-      return t('storage.custom')
-  }
-})
+// 解析存储类型展示名称，插件注册的自定义类型显示为“自定义”。
+const storageTypeLabel = computed(() => (props.storage.type === 'local' ? t('storage.local') : t('storage.custom')))
 
 const isUnconfigured = computed(() => props.storage.type !== 'local' && isNullOrEmptyObject(props.storage.config))
 const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))

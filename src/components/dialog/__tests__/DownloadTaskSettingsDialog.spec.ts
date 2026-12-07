@@ -138,8 +138,8 @@ describe('DownloadTaskSettingsDialog', () => {
     expect(requested.mock.calls[1][0]).toEqual({ category: 'archive', downloader: 'qb-main' })
   })
 
-  it('hides settings that rTorrent cannot apply while retaining common controls', async () => {
-    await renderDialog('rtorrent')
+  it('hides qBittorrent-only settings for plugin downloaders while retaining common controls', async () => {
+    await renderDialog('plugin-downloader')
 
     expect(screen.getByLabelText('下载限速')).toBeInTheDocument()
     expect(screen.getByLabelText('上传限速')).toBeInTheDocument()

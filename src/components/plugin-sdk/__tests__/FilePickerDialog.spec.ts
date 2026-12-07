@@ -7,9 +7,9 @@ import { flushPromises } from '@vue/test-utils'
 const mocks = vi.hoisted(() => ({ post: vi.fn(), storages: vi.fn() }))
 vi.mock('@/api', () => ({ default: { post: mocks.post } }))
 vi.mock('@/api/storage', () => ({ listStorageOptions: mocks.storages }))
-const root = { storage: 'u115', path: '/', fileid: 'root', type: 'dir', name: '/' }
+const root = { storage: 'cloud', path: '/', fileid: 'root', type: 'dir', name: '/' }
 const file = {
-  storage: 'u115',
+  storage: 'cloud',
   path: '/movie.mkv',
   fileid: 'movie',
   type: 'file',
@@ -18,7 +18,7 @@ const file = {
 }
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.storages.mockResolvedValue([{ type: 'u115', name: '115' }])
+  mocks.storages.mockResolvedValue([{ type: 'cloud', name: '云存储' }])
   mocks.post.mockResolvedValue([file])
 })
 
@@ -36,14 +36,14 @@ describe('SDK 文件选择器', () => {
     const rendered = await renderWithProviders(FilePickerDialog, { props: { initial, kind: 'file' } })
     expect(mocks.post).not.toHaveBeenCalled()
     finish([
-      { id: 'storage-first', type: 'u115', name: '工作' },
-      { id: 'storage-second', type: 'u115', name: '家庭' },
+      { id: 'storage-first', type: 'cloud', name: '工作' },
+      { id: 'storage-second', type: 'cloud', name: '家庭' },
     ])
     await fireEvent.click(await screen.findByText('movie.mkv'))
     expect(mocks.post).toHaveBeenCalledWith('storage/list', { ...initial, storage: 'storage-first' }, expect.anything())
     await fireEvent.click(screen.getByRole('button', { name: /确认.*1/ }))
     expect(rendered.emitted().select).toEqual([[[file]]])
-    expect(initial.storage).toBe('u115')
+    expect(initial.storage).toBe('cloud')
     await user.click(screen.getByRole('combobox'))
     expect(await screen.findByRole('option', { name: '工作' })).toBeInTheDocument()
     expect(screen.queryByRole('option', { name: '家庭' })).not.toBeInTheDocument()
@@ -53,8 +53,8 @@ describe('SDK 文件选择器', () => {
   it('显式启用多实例后按 ID 隔离同路径和 fileid，忽略切换前的迟到列表', async () => {
     const user = userEvent.setup()
     mocks.storages.mockResolvedValue([
-      { id: 'storage-first', type: 'u115', name: '工作' },
-      { id: 'storage-second', type: 'u115', name: '家庭' },
+      { id: 'storage-first', type: 'cloud', name: '工作' },
+      { id: 'storage-second', type: 'cloud', name: '家庭' },
     ])
     let finish!: (value: (typeof file)[]) => void
     mocks.post.mockImplementation((_url, item) =>
@@ -87,8 +87,8 @@ describe('SDK 文件选择器', () => {
 
   it('旧插件显式传入非首实例时拒绝查询，不能伪装成首项类型返回', async () => {
     mocks.storages.mockResolvedValue([
-      { id: 'storage-first', type: 'u115', name: '工作' },
-      { id: 'storage-second', type: 'u115', name: '家庭' },
+      { id: 'storage-first', type: 'cloud', name: '工作' },
+      { id: 'storage-second', type: 'cloud', name: '家庭' },
     ])
     const rendered = await renderWithProviders(FilePickerDialog, { props: { storage: 'storage-second' } })
     await screen.findByRole('alert')
@@ -115,7 +115,7 @@ describe('SDK 文件选择器', () => {
     mocks.post.mockClear()
     const late = await renderWithProviders(FilePickerDialog, { props: { initial: root } })
     late.unmount()
-    finish([{ type: 'u115', name: '115' }])
+    finish([{ type: 'cloud', name: '云存储' }])
     await flushPromises()
     expect(mocks.post).not.toHaveBeenCalled()
   })

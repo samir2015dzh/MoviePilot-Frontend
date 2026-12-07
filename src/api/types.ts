@@ -218,39 +218,6 @@ export interface Subscribe {
   execution_status?: SubscriptionExecutionStatus
 }
 
-/** 单个订阅在某个播出日期的精简日历事件。 */
-export interface SubscribeCalendarEvent {
-  subscribe: CalendarSubscription
-  date: string
-  episodes: { episode_number: number; name?: string | null }[]
-  runtime?: number | null
-}
-
-/** 日历展示及补查媒体库所需的订阅字段。 */
-export type CalendarSubscription = Pick<
-  Subscribe,
-  | 'id'
-  | 'name'
-  | 'type'
-  | 'year'
-  | 'season'
-  | 'poster'
-  | 'start_episode'
-  | 'total_episode'
-  | 'lack_episode'
-  | 'completed_episode'
-  | 'note'
-  | 'best_version'
-  | 'episode_priority'
-  | 'last_update'
->
-
-/** 当前日期窗口内按日期排序的日历结果页。 */
-export interface SubscribeCalendarPage {
-  items: SubscribeCalendarEvent[]
-  total: number
-}
-
 /** 订阅删除成功后的机器可判断结果。 */
 export interface SubscribeDeletionResult {
   // 数据库删除事务已提交
@@ -269,7 +236,7 @@ export interface TransferHistory {
   src?: string
   // 目的目录
   dest?: string
-  // 转移模式link/copy/move/softlink/reflink/rclone_copy/rclone_move
+  // 转移模式link/copy/move/softlink/reflink
   mode?: string
   // 类型：电影、电视剧
   type?: string
@@ -1585,11 +1552,6 @@ export interface User {
   nickname?: string
 }
 
-// 头像上传响应数据
-export interface AvatarUploadData {
-  filename: string
-}
-
 // 通行密钥
 export interface PassKey {
   id: number
@@ -1752,15 +1714,6 @@ export interface ScheduleInfo {
   progress_detail?: ScheduleProgress
 }
 
-// 消息通知
-export interface NotificationSwitch {
-  // 消息类型
-  mtype: string
-  // 开关
-  wechat: boolean
-  telegram: boolean
-}
-
 /** 文件浏览各操作共享的 HTTP 端点描述。 */
 export interface FileEndpoint {
   url: string
@@ -1919,7 +1872,7 @@ export interface SystemNotification extends Message {
 export interface DownloaderConf {
   // 名称
   name: string
-  // 类型 qbittorrent/transmission
+  // 类型：内置 qbittorrent，或插件注册的自定义类型
   type: string
   // 是否默认
   default: boolean
@@ -1961,7 +1914,7 @@ export interface StorageConf {
   id?: string
   // 名称
   name: string
-  // 类型 local/alipan/u115/rclone
+  // 类型：local，或插件注册的自定义类型
   type: string
   // 配置
   config?: Record<string, unknown>
@@ -1973,7 +1926,7 @@ export interface StorageOption {
   id?: string
   // 名称
   name: string
-  // 类型 local/alipan/u115/rclone
+  // 类型：local，或插件注册的自定义类型
   type: string
 }
 

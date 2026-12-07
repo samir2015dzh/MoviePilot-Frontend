@@ -51,9 +51,3 @@ export async function getInitializationState(force = false): Promise<boolean> {
 export function markInitialized(): void {
   initializationStatus = { initialized: true, configuredUsername: null }
 }
-
-/** 测试或切换宿主实例时清除本地状态缓存。 */
-export function resetInitializationState(): void {
-  initializationStatus = null
-  initializationRequest = null
-}

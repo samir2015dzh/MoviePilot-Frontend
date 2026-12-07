@@ -48,7 +48,7 @@ self.addEventListener('activate', event => {
     (async () => {
       await self.clients.claim()
       // 清理旧版本的运行时缓存
-      await cleanupRuntimeCaches(true)
+      await cleanupOldRuntimeCaches()
     })(),
   )
 })
@@ -155,8 +155,8 @@ setCatchHandler(async ({ request }) => {
 
 // --- 辅助函数 (通知与徽章) ---
 
-// 清理运行时缓存
-async function cleanupRuntimeCaches(onlyOld: boolean = false) {
+// 清理非当前版本的运行时缓存
+async function cleanupOldRuntimeCaches() {
   const cacheNames = await caches.keys()
   const runtimeCachePrefixes = [
     'app-shell',
@@ -180,7 +180,7 @@ async function cleanupRuntimeCaches(onlyOld: boolean = false) {
     cacheNames.map(cacheName => {
       const isRuntimeCache = runtimeCachePrefixes.some(prefix => cacheName.startsWith(prefix))
       if (isRuntimeCache) {
-        if (!onlyOld || !currentCacheNames.includes(cacheName)) {
+        if (!currentCacheNames.includes(cacheName)) {
           console.log('[SW] Deleting runtime cache:', cacheName)
           return caches.delete(cacheName)
         }
@@ -205,7 +205,7 @@ async function openDB(): Promise<IDBDatabase> {
   })
 }
 
-async function get(key: string, storeName: string = 'badge'): Promise<any> {
+async function get(key: string, storeName: string = 'badge'): Promise<unknown> {
   try {
     const db = await openDB()
     return new Promise((resolve, reject) => {
@@ -220,11 +220,12 @@ async function get(key: string, storeName: string = 'badge'): Promise<any> {
       request.onsuccess = () => resolve(request.result)
     })
   } catch (e) {
+    console.error(`[SW] Failed to get IndexedDB key "${key}" from store "${storeName}":`, e)
     return null
   }
 }
 
-async function set(key: string, value: any, storeName: string = 'badge'): Promise<void> {
+async function set(key: string, value: unknown, storeName: string = 'badge'): Promise<void> {
   try {
     const db = await openDB()
     return new Promise((resolve, reject) => {
@@ -264,20 +265,6 @@ async function broadcastUnreadCount(count: number) {
   })
 }
 
-async function updateBadge(count: number) {
-  if ('setAppBadge' in self.navigator) {
-    try {
-      if (count > 0) {
-        await self.navigator.setAppBadge(count)
-      } else {
-        await self.navigator.clearAppBadge()
-      }
-    } catch (error) {
-      console.error('Failed to update app badge:', error)
-    }
-  }
-}
-
 // 清除桌面角标和本地未读计数，确保不支持 Badge API 时也能归零。
 async function clearBadge() {
   if ('clearAppBadge' in self.navigator) {
@@ -296,101 +283,12 @@ async function clearBadge() {
   }
 }
 
-// 监控缓存大小
-async function monitorCacheSize() {
-  const cacheSizes: Record<string, number> = {}
-  let calculatedTotalSize = 0
-
-  try {
-    const cacheNames = await caches.keys()
-
-    // 并行处理所有缓存
-    await Promise.all(
-      cacheNames.map(async cacheName => {
-        const cache = await caches.open(cacheName)
-        const requests = await cache.keys()
-        let cacheSize = 0
-
-        // 遍历请求以获取响应头部，避免 matchAll 一次性加载大量响应对象到内存
-        for (const request of requests) {
-          const response = await cache.match(request)
-          if (response) {
-            const contentLength = response.headers.get('content-length')
-            if (contentLength) {
-              cacheSize += parseInt(contentLength, 10)
-            }
-          }
-        }
-        cacheSizes[cacheName] = cacheSize
-      }),
-    )
-
-    calculatedTotalSize = Object.values(cacheSizes).reduce((acc, size) => acc + size, 0)
-
-    // 获取系统级存储估算
-    let quota = 0
-    let usage = 0
-    if (self.navigator.storage && self.navigator.storage.estimate) {
-      const estimate = await self.navigator.storage.estimate()
-      quota = estimate.quota || 0
-      usage = estimate.usage || 0
-    }
-
-    // 构造结果：满足 useCacheManager.ts 的需求
-    const result = {
-      cacheSizes,
-      // 优先使用准确的 usage (真实磁盘占用)，如果不可用则退回到计算值
-      totalSize: usage || calculatedTotalSize,
-      totalSizeMB: ((usage || calculatedTotalSize) / 1024 / 1024).toFixed(2),
-      // 额外信息保留，供未来扩展
-      quota,
-      usage,
-      quotaMB: (quota / 1024 / 1024).toFixed(2),
-      usageMB: (usage / 1024 / 1024).toFixed(2),
-      calculatedTotalSize,
-    }
-
-    // 发送缓存统计信息给客户端
-    const clients = await self.clients.matchAll()
-    clients.forEach(client => {
-      client.postMessage({
-        type: 'CACHE_SIZE_UPDATE',
-        data: result,
-      })
-    })
-
-    return result
-  } catch (error) {
-    console.error('Failed to monitor cache size:', error)
-    return {
-      cacheSizes: {},
-      totalSize: 0,
-      totalSizeMB: '0.00',
-      quota: 0,
-      usage: 0,
-      quotaMB: '0.00',
-      usageMB: '0.00',
-    }
-  }
-}
-
 // --- 事件监听 ---
 
 // 监听消息
 self.addEventListener('message', function (event) {
   if (event.data && event.data.type === 'CLEAR_BADGE') {
     clearBadge()
-      .then(() => {
-        event.ports[0]?.postMessage({ success: true })
-      })
-      .catch(error => {
-        event.ports[0]?.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) })
-      })
-  } else if (event.data && event.data.type === 'UPDATE_BADGE') {
-    const count = event.data.count || 0
-    setStoredUnreadCount(count)
-      .then(() => updateBadge(count))
-      .then(() => broadcastUnreadCount(count))
       .then(() => {
         event.ports[0]?.postMessage({ success: true })
       })
@@ -404,27 +302,6 @@ self.addEventListener('message', function (event) {
       })
       .catch(() => {
         event.ports[0]?.postMessage({ count: 0 })
-      })
-  } else if (event.data && event.data.type === 'CLEANUP_CACHES') {
-    // 手动清理: 清理所有运行时缓存
-    const performCleanup = async () => {
-      await cleanupRuntimeCaches(false)
-      return await monitorCacheSize()
-    }
-    performCleanup()
-      .then(cacheInfo => {
-        event.ports[0]?.postMessage({ success: true, cacheInfo })
-      })
-      .catch(error => {
-        event.ports[0]?.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) })
-      })
-  } else if (event.data && event.data.type === 'GET_CACHE_INFO') {
-    monitorCacheSize()
-      .then(cacheInfo => {
-        event.ports[0]?.postMessage({ success: true, cacheInfo })
-      })
-      .catch(error => {
-        event.ports[0]?.postMessage({ success: false, error: error instanceof Error ? error.message : String(error) })
       })
   } else if (event.data && event.data.type === 'SKIP_WAITING') {
     self.skipWaiting()

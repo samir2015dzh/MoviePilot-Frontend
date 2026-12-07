@@ -173,15 +173,15 @@ describe('FileNavigator directory tree', () => {
         return new Promise<FileItem[]>(resolve => {
           resolveOld = resolve
         })
-      return [{ name: 'remote-child', path: '/shows/remote', storage: 'rclone', type: 'dir' }]
+      return [{ name: 'remote-child', path: '/shows/remote', storage: 'remote', type: 'dir' }]
     })
     const wrapper = mountNavigator(request, {
       items: [{ name: 'shows', path: '/shows', storage: 'local', type: 'dir' }],
     })
     await wrapper.get('.folder-toggle').trigger('click')
     await wrapper.setProps({
-      storage: 'rclone',
-      items: [{ name: 'shows', path: '/shows', storage: 'rclone', type: 'dir' }],
+      storage: 'remote',
+      items: [{ name: 'shows', path: '/shows', storage: 'remote', type: 'dir' }],
     })
     await wrapper.get('.folder-toggle').trigger('click')
     await nextTick()
@@ -189,17 +189,17 @@ describe('FileNavigator directory tree', () => {
     await nextTick()
     await nextTick()
     expect(request).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ storage: 'rclone', path: '/shows' }) }),
+      expect.objectContaining({ data: expect.objectContaining({ storage: 'remote', path: '/shows' }) }),
     )
     expect(wrapper.text()).toContain('remote-child')
     expect(wrapper.text()).not.toContain('old-child')
     const row = wrapper.findAll('.folder-content').find(row => row.text().includes('remote-child'))!
     await row.trigger('click')
     expect(wrapper.emitted('navigate')?.at(-1)).toEqual([
-      { name: 'remote-child', path: '/shows/remote', storage: 'rclone', type: 'dir' },
+      { name: 'remote-child', path: '/shows/remote', storage: 'remote', type: 'dir' },
       [
-        { name: 'shows', path: '/shows', storage: 'rclone', type: 'dir' },
-        { name: 'remote-child', path: '/shows/remote', storage: 'rclone', type: 'dir' },
+        { name: 'shows', path: '/shows', storage: 'remote', type: 'dir' },
+        { name: 'remote-child', path: '/shows/remote', storage: 'remote', type: 'dir' },
       ],
     ])
   })
@@ -375,7 +375,7 @@ describe('FileNavigator directory tree', () => {
     await flushPromises()
     const button = wrapper.findAll('button').find(button => button.text() === i18n.global.t('common.loadMore'))!
     await button.trigger('click')
-    await wrapper.setProps({ storage: 'rclone', items: [{ ...oldParent, storage: 'rclone' }] })
+    await wrapper.setProps({ storage: 'remote', items: [{ ...oldParent, storage: 'remote' }] })
     await wrapper.setProps({ storage: 'local', items: [newParent] })
     resolveOld(oldPage)
     await flushPromises()

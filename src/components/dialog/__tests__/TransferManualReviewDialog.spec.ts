@@ -49,7 +49,7 @@ function createManualReview(evidence?: Record<string, unknown>): TransferManualR
         target_path: '/media/needs-review.mkv',
       },
       evidence,
-      error: '上传 smb 失败',
+      error: '上传 nas 失败',
     },
     review_revision: 1,
   }

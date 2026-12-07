@@ -106,12 +106,6 @@ export interface ClassificationPolicy {
   updated_at?: string | null
 }
 
-/** 活动策略及其有界历史快照。 */
-export interface ClassificationPolicyState {
-  active: ClassificationPolicy
-  history: ClassificationPolicy[]
-}
-
 /** 分类事实中的稳定媒体身份。 */
 export interface ClassificationIdentityFacts {
   media_source: string
@@ -374,6 +368,3 @@ export interface ClassificationPolicyRollbackResult {
   restored_from_revision: number
   policy: ClassificationPolicy
 }
-
-/** 分类接口可保留在错误 envelope 中的结构化业务数据。 */
-export type ClassificationStructuredErrorData = ClassificationRevisionConflict | ClassificationValidationResult

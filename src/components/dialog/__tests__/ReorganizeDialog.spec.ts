@@ -916,19 +916,19 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
 
   it('同路径的两份媒体库分别选择，源旧类型固定首实例且不改写原始文件', async () => {
     const bodies: ManualTransferPayload[] = []
-    const source = createFileItem({ storage: 'smb', fileid: 'same-file' })
+    const source = createFileItem({ storage: 'nas', fileid: 'same-file' })
     const directories: TransferDirectoryConf[] = [
       {
-        storage: 'smb',
+        storage: 'nas',
         name: '工作目录',
         priority: 0,
-        library_storage: 'smb',
+        library_storage: 'nas',
         library_path: '/same/',
         scraping: true,
         transfer_type: 'copy',
       },
       {
-        storage: 'smb',
+        storage: 'nas',
         name: '家庭目录',
         priority: 1,
         library_storage: 'storage-second',
@@ -948,8 +948,8 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
       items: [source],
       directories,
       storages: [
-        { id: 'storage-first', type: 'smb', name: '工作' },
-        { id: 'storage-second', type: 'smb', name: '家庭' },
+        { id: 'storage-first', type: 'nas', name: '工作' },
+        { id: 'storage-second', type: 'nas', name: '家庭' },
       ],
     })
     expect(screen.getByRole('option', { name: '/same/ · 工作' })).toBeInTheDocument()
@@ -969,7 +969,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     await user.click(screen.getByRole('button', { name: '加入整理队列' }))
     await waitFor(() => expect(bodies).toHaveLength(2))
     expect(bodies[1]).toMatchObject({ target_storage: 'storage-first', target_path: '/same/', scrape: true })
-    expect(source.storage).toBe('smb')
+    expect(source.storage).toBe('nas')
   })
 
   it('真实 Combobox 展示账号名称，组合选项值不会作为真实目录提交', async () => {
@@ -992,8 +992,8 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
         transfer_type: 'copy',
       })),
       storages: [
-        { id: 'storage-first', type: 'smb', name: '工作' },
-        { id: 'storage-second', type: 'smb', name: '家庭' },
+        { id: 'storage-first', type: 'nas', name: '工作' },
+        { id: 'storage-second', type: 'nas', name: '家庭' },
       ],
     })
     await user.click(screen.getByLabelText('目的路径'))
@@ -1026,8 +1026,8 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
       freePathInput: true,
       directories,
       storages: [
-        { id: 'storage-first', type: 'smb', name: '工作' },
-        { id: 'storage-second', type: 'smb', name: '家庭' },
+        { id: 'storage-first', type: 'nas', name: '工作' },
+        { id: 'storage-second', type: 'nas', name: '家庭' },
       ],
     })
     await fireEvent.update(screen.getByRole('textbox', { name: '目的路径自由输入' }), '/same/')
@@ -1043,7 +1043,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
   it('同账号别名和 ID 去重，但相同路径/fileid 的兄弟账号文件都保留', async () => {
     const bodies: ManualTransferPayload[] = []
     const targetRequests: ManualTransferTargetPathRequest[] = []
-    const source = createFileItem({ storage: 'smb', fileid: 'same-file' })
+    const source = createFileItem({ storage: 'nas', fileid: 'same-file' })
     server.use(
       http.post(new URL('transfer/manual', API_BASE_URL).href, async ({ request }) => {
         bodies.push((await request.json()) as ManualTransferPayload)
@@ -1055,15 +1055,15 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
       items: [source, { ...source, storage: 'storage-first' }, { ...source, storage: 'storage-second' }],
       onTargetPathRequest: body => targetRequests.push(body),
       storages: [
-        { id: 'storage-first', type: 'smb', name: '工作' },
-        { id: 'storage-second', type: 'smb', name: '家庭' },
+        { id: 'storage-first', type: 'nas', name: '工作' },
+        { id: 'storage-second', type: 'nas', name: '家庭' },
       ],
     })
     await user.click(screen.getByRole('button', { name: '加入整理队列' }))
     await waitFor(() => expect(bodies).toHaveLength(1))
     expect(bodies[0].fileitems?.map(item => item.storage)).toEqual(['storage-first', 'storage-second'])
     expect(targetRequests).toEqual([{ fileitems: bodies[0].fileitems, target_storage: null }])
-    expect(source.storage).toBe('smb')
+    expect(source.storage).toBe('nas')
   })
 
   it('applies a configured library target and can reset every derived field back to automatic', async () => {
@@ -1071,7 +1071,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     const directory: TransferDirectoryConf = {
       library_category_folder: true,
       library_path: '/library/tv',
-      library_storage: 'rclone',
+      library_storage: 'remote',
       library_type_folder: true,
       name: '电视剧目录',
       priority: 1,
@@ -1088,7 +1088,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     const user = userEvent.setup()
     await renderDialog({
       directories: [directory],
-      storages: [{ name: '远程存储', type: 'rclone' }],
+      storages: [{ name: '远程存储', type: 'remote' }],
     })
 
     expect(screen.getByRole('option', { name: '远程存储' })).toBeInTheDocument()
@@ -1102,7 +1102,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
         library_type_folder: true,
         scrape: true,
         target_path: '/library/tv',
-        target_storage: 'rclone',
+        target_storage: 'remote',
         transfer_type: 'copy',
       }),
     )
@@ -1128,7 +1128,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     const directory: TransferDirectoryConf = {
       library_category_folder: true,
       library_path: '/library/tv',
-      library_storage: 'rclone',
+      library_storage: 'remote',
       library_type_folder: true,
       name: '电视剧目录',
       priority: 1,
@@ -1146,13 +1146,13 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
     await renderDialog({
       directories: [directory],
       onTargetPathRequest: payload => targetRequests.push(payload),
-      storages: [{ name: '远程存储', type: 'rclone' }],
+      storages: [{ name: '远程存储', type: 'remote' }],
       targetPathMatch: {
         library_category_folder: true,
         library_type_folder: true,
         scrape: true,
         target_path: '/library/tv',
-        target_storage: 'rclone',
+        target_storage: 'remote',
         transfer_type: 'copy',
       },
     })
@@ -1174,7 +1174,7 @@ describe('ReorganizeDialog payloads and lifecycle', () => {
         library_type_folder: true,
         scrape: true,
         target_path: '/library/tv',
-        target_storage: 'rclone',
+        target_storage: 'remote',
         transfer_type: 'copy',
       }),
     )

@@ -309,7 +309,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/views/system/LoggingView.vue',
         'src/views/system/ServiceView.vue',
         'src/views/discover/MediaCardSlideView.vue',
-        'src/views/subscribe/FullCalendarView.vue',
         'src/views/subscribe/SubscribeListView.vue',
         'src/composables/useMediaSubscribe.ts',
         'src/composables/useDashboardMediaGridCapacity.ts',
@@ -973,12 +972,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           statements: 90,
         },
         'src/views/reorganize/DownloadingListView.vue': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
-        },
-        'src/views/subscribe/FullCalendarView.vue': {
           branches: 85,
           functions: 90,
           lines: 90,

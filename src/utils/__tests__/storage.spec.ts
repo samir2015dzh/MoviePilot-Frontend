@@ -10,8 +10,8 @@ import { describe, expect, it, vi } from 'vitest'
 
 describe('storage instance references', () => {
   const storages = [
-    { id: 'storage-first', type: 'smb', name: '同名' },
-    { id: 'storage-second', type: 'smb', name: '同名' },
+    { id: 'storage-first', type: 'nas', name: '同名' },
+    { id: 'storage-second', type: 'nas', name: '同名' },
     { type: 'legacy-plugin', name: '旧插件' },
   ]
 
@@ -25,8 +25,8 @@ describe('storage instance references', () => {
     expect(storageReference(storages[0])).toBe('storage-first')
     expect(storageReference(storages[2])).toBe('legacy-plugin')
     expect(findStorage(storages, 'storage-second')).toBe(storages[1])
-    expect(resolveStorageReference(storages, 'smb')).toBe('storage-first')
-    expect(resolveStorageReference([...storages].reverse(), 'smb')).toBe('storage-second')
+    expect(resolveStorageReference(storages, 'nas')).toBe('storage-first')
+    expect(resolveStorageReference([...storages].reverse(), 'nas')).toBe('storage-second')
     expect(resolveStorageReference(storages, 'storage-deleted')).toBe('storage-deleted')
     expect(findStorage(storages, 'STORAGE-FIRST')).toBeUndefined()
   })
@@ -34,8 +34,8 @@ describe('storage instance references', () => {
   it.each([
     ['storage-second:/same/path', 'storage-second', '/same/path'],
     ['plugin.foo:relative:path', 'plugin.foo', 'relative:path'],
-    ['smb:/', 'smb', '/'],
-    ['u115:', 'u115', ''],
+    ['nas:/', 'nas', '/'],
+    ['cloud:', 'cloud', ''],
     ['C:/movies', 'local', 'C:/movies'],
     ['Z:\\movies', 'local', 'Z:\\movies'],
     ['c:relative', 'local', 'c:relative'],

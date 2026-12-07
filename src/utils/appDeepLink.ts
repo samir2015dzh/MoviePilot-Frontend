@@ -203,16 +203,3 @@ export async function openDoubanApp(
 
   await openApp('douban', params, fallbackUrl)
 }
-
-/**
- * 获取APP的下载链接
- * @param appType APP类型
- */
-export function getAppDownloadUrl(appType: AppType): string {
-  switch (appType) {
-    case 'douban':
-      return 'https://www.douban.com/doubanapp/'
-    default:
-      return ''
-  }
-}

@@ -366,10 +366,10 @@ describe('DownloadingCard display and pause state', () => {
     await fireEvent.click(toggleButton)
     await waitFor(() => expect(stopRequested).toHaveBeenCalledTimes(2))
 
-    await rerender({ downloaderName: 'transmission', info: downloading({ state: 'stopped' }) })
+    await rerender({ downloaderName: 'qb-backup', info: downloading({ state: 'stopped' }) })
     await fireEvent.click(toggleButton)
     await waitFor(() => expect(startRequested).toHaveBeenCalledOnce())
-    expect(startRequested.mock.calls[0][0].searchParams.get('name')).toBe('transmission')
+    expect(startRequested.mock.calls[0][0].searchParams.get('name')).toBe('qb-backup')
     await fireEvent.click(toggleButton)
     await waitFor(() => expect(stopRequested).toHaveBeenCalledTimes(3))
   })
