@@ -15,12 +15,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const API_BASE_URL = 'http://localhost/api/v1/'
 const apiUrls = {
-  assignFolderPlugin: (folderName: string, pluginId: string) =>
-    new URL(`plugin/folders/${folderName}/plugins/${pluginId}`, API_BASE_URL).href,
-  createFolder: (folderName: string) => new URL(`plugin/folders/${folderName}`, API_BASE_URL).href,
-  deleteFolder: (folderName: string) => new URL(`plugin/folders/${folderName}`, API_BASE_URL).href,
-  folders: new URL('plugin/folders', API_BASE_URL).href,
-  folderPlugins: (folderName: string) => new URL(`plugin/folders/${folderName}/plugins`, API_BASE_URL).href,
   install: (pluginId: string) => new URL(`plugin/install/${pluginId}`, API_BASE_URL).href,
   list: new URL('plugin/', API_BASE_URL).href,
   order: new URL('user/config/PluginOrder', API_BASE_URL).href,
@@ -31,7 +25,6 @@ const apiUrls = {
   sourceBind: (pluginId: string) => new URL(`plugin/source/${pluginId}/install`, API_BASE_URL).href,
   sourceChange: (pluginId: string) => new URL(`plugin/source/${pluginId}`, API_BASE_URL).href,
   statistic: new URL('plugin/statistic', API_BASE_URL).href,
-  updateFolder: (folderName: string) => new URL(`plugin/folders/${folderName}`, API_BASE_URL).href,
 }
 
 const mocks = vi.hoisted(() => ({
@@ -156,168 +149,78 @@ const ProgressiveCardGridStub = defineComponent({
   },
 })
 
-/**
- * 模拟真实子组件按插件 ID 大小写不敏感读取安装统计的行为。
- *
- * 父组件传入的 pluginStatistics 保留中心端原始键名，子组件负责匹配。
- */
-function resolveStatistic(statistics: Record<string, number>, pluginId: string): number | undefined {
-  const target = pluginId.toLowerCase()
-  const key = Object.keys(statistics).find(candidate => candidate.toLowerCase() === target)
-  return key ? statistics[key] : undefined
-}
-
-const PluginMixedSortCardStub = defineComponent({
-  name: 'PluginMixedSortCard',
+const PluginCardStub = defineComponent({
+  name: 'PluginCard',
   props: {
-    item: { type: Object as PropType<Record<string, unknown>>, required: true },
-    pluginStatistics: { type: Object as PropType<Record<string, number>>, default: () => ({}) },
+    plugin: { type: Object as PropType<Plugin>, required: true },
+    count: { type: Number, default: undefined },
     runtimeSettling: Boolean,
     installing: Boolean,
     updating: Boolean,
     sortable: Boolean,
   },
-  emits: [
-    'delete-folder',
-    'drop-to-folder',
-    'open-folder',
-    'rating',
-    'refresh-data',
-    'rename-folder',
-    'remove-from-folder',
-    'source-transition',
-    'update',
-    'update-folder-config',
-  ],
+  emits: ['action-done', 'rating', 'remove', 'save', 'source-transition', 'update'],
   /** 暴露安装卡片状态及用户操作，供父组件交互测试使用。 */
   setup(props, { emit }) {
     return () => {
-      const item = props.item
-      const type = String(item.type)
-      const id = String(item.id)
-      const data = item.data as
-        | {
-            average_rating?: number
-            config?: { color?: string }
-            has_update?: boolean
-            plugin_name?: string
-            page_open?: boolean
-            repo_url?: string
-            runtime_status?: Plugin['runtime_status']
-            update_candidate?: Plugin['update_candidate']
-          }
-        | undefined
-      const name = type === 'folder' ? id : data?.plugin_name || id
-      const dropTarget = document.createElement('div')
-      dropTarget.classList.add('drag-over')
+      const data = props.plugin
+      const id = String(data.id)
+      const name = data.plugin_name || id
 
-      return h('article', { 'data-testid': `${type}-${id}` }, [
-        h('span', `${type}:${name}`),
+      return h('article', { 'data-testid': `plugin-${id}` }, [
+        h('span', `plugin:${name}`),
         h('output', { 'aria-label': `sortable-${id}` }, String(props.sortable)),
-        type === 'plugin'
-          ? h('output', { 'aria-label': `update-${id}` }, String(data?.has_update ?? false))
-          : h('output', { 'aria-label': `folder-color-${id}` }, data?.config?.color || ''),
-        type === 'plugin' ? h('output', { 'aria-label': `repo-${id}` }, data?.repo_url || '') : null,
-        type === 'plugin'
-          ? h('output', { 'aria-label': `update-source-${id}` }, data?.update_candidate?.source_key || '')
-          : null,
-        type === 'plugin' ? h('output', { 'aria-label': `runtime-${id}` }, data?.runtime_status || '') : null,
-        type === 'plugin' ? h('output', { 'aria-label': `page-open-${id}` }, String(data?.page_open ?? false)) : null,
-        type === 'plugin' ? h('output', { 'aria-label': `settling-${id}` }, String(props.runtimeSettling)) : null,
-        type === 'plugin' ? h('output', { 'aria-label': `installing-${id}` }, String(props.installing)) : null,
-        type === 'plugin' ? h('output', { 'aria-label': `updating-${id}` }, String(props.updating)) : null,
-        type === 'plugin'
-          ? h('output', { 'aria-label': `statistic-${id}` }, String(resolveStatistic(props.pluginStatistics, id) ?? ''))
-          : null,
-        type === 'plugin'
-          ? h('output', { 'aria-label': `installed-rating-${id}` }, String(data?.average_rating ?? ''))
-          : null,
-        type === 'folder'
-          ? h('button', { onClick: () => emit('open-folder', id), type: 'button' }, `open-folder-${id}`)
-          : h('button', { onClick: () => emit('refresh-data'), type: 'button' }, `refresh-plugin-${id}`),
-        type === 'plugin'
-          ? h('button', { onClick: () => emit('update', data), type: 'button' }, `update-plugin-${id}`)
-          : null,
-        type === 'folder'
-          ? h(
-              'button',
-              { onClick: () => emit('update-folder-config', id, { color: '#ff0000' }), type: 'button' },
-              `configure-folder-${id}`,
-            )
-          : null,
-        type === 'folder'
-          ? h(
-              'button',
-              { onClick: () => emit('rename-folder', id, `${id}-renamed`), type: 'button' },
-              `rename-folder-${id}`,
-            )
-          : null,
-        type === 'folder'
-          ? h('button', { onClick: () => emit('delete-folder', id), type: 'button' }, `delete-folder-${id}`)
-          : null,
-        type === 'folder'
-          ? h(
-              'button',
-              {
-                onClick: () =>
-                  emit(
-                    'drop-to-folder',
-                    { currentTarget: dropTarget, preventDefault: vi.fn(), stopPropagation: vi.fn() },
-                    id,
-                  ),
-                type: 'button',
-              },
-              `drop-to-folder-${id}`,
-            )
-          : null,
-        type === 'plugin'
-          ? h('button', { onClick: () => emit('remove-from-folder', id), type: 'button' }, `remove-plugin-${id}`)
-          : null,
-        type === 'plugin'
-          ? h(
-              'button',
-              {
-                onClick: () =>
-                  emit('source-transition', data, {
-                    action: 'change',
-                    expected_revision: 7,
-                    repo_url: 'https://github.com/example/target',
-                  }),
-                type: 'button',
-              },
-              `change-source-${id}`,
-            )
-          : null,
-        type === 'plugin'
-          ? h(
-              'button',
-              {
-                onClick: () =>
-                  emit('source-transition', data, {
-                    action: 'bind',
-                    repo_url: 'https://github.com/example/target',
-                  }),
-                type: 'button',
-              },
-              `bind-source-${id}`,
-            )
-          : null,
-        type === 'plugin'
-          ? h(
-              'button',
-              {
-                onClick: () =>
-                  emit('rating', {
-                    average_rating: 4.7,
-                    plugin_id: id,
-                    rating_count: 10,
-                    user_rating: 5,
-                  } satisfies PluginRating),
-                type: 'button',
-              },
-              `rate-plugin-${id}`,
-            )
-          : null,
+        h('output', { 'aria-label': `update-${id}` }, String(data.has_update ?? false)),
+        h('output', { 'aria-label': `repo-${id}` }, data.repo_url || ''),
+        h('output', { 'aria-label': `update-source-${id}` }, data.update_candidate?.source_key || ''),
+        h('output', { 'aria-label': `runtime-${id}` }, data.runtime_status || ''),
+        h('output', { 'aria-label': `page-open-${id}` }, String(data.page_open ?? false)),
+        h('output', { 'aria-label': `settling-${id}` }, String(props.runtimeSettling)),
+        h('output', { 'aria-label': `installing-${id}` }, String(props.installing)),
+        h('output', { 'aria-label': `updating-${id}` }, String(props.updating)),
+        h('output', { 'aria-label': `statistic-${id}` }, String(props.count ?? '')),
+        h('output', { 'aria-label': `installed-rating-${id}` }, String(data.average_rating ?? '')),
+        h('button', { onClick: () => emit('remove'), type: 'button' }, `refresh-plugin-${id}`),
+        h('button', { onClick: () => emit('update', data), type: 'button' }, `update-plugin-${id}`),
+        h(
+          'button',
+          {
+            onClick: () =>
+              emit('source-transition', data, {
+                action: 'change',
+                expected_revision: 7,
+                repo_url: 'https://github.com/example/target',
+              }),
+            type: 'button',
+          },
+          `change-source-${id}`,
+        ),
+        h(
+          'button',
+          {
+            onClick: () =>
+              emit('source-transition', data, {
+                action: 'bind',
+                repo_url: 'https://github.com/example/target',
+              }),
+            type: 'button',
+          },
+          `bind-source-${id}`,
+        ),
+        h(
+          'button',
+          {
+            onClick: () =>
+              emit('rating', {
+                average_rating: 4.7,
+                plugin_id: id,
+                rating_count: 10,
+                user_rating: 5,
+              } satisfies PluginRating),
+            type: 'button',
+          },
+          `rate-plugin-${id}`,
+        ),
       ])
     }
   },
@@ -470,7 +373,6 @@ const SelectStub = defineComponent({
 
 /** 每个用例按需覆盖的插件页面 HTTP 响应。 */
 interface ListResponses {
-  folders?: () => JsonBodyType | Promise<JsonBodyType>
   installed?: () => Plugin[] | Promise<Plugin[]>
   installedStatus?: number
   market?: () => Plugin[] | Promise<Plugin[]>
@@ -486,13 +388,6 @@ interface ListResponses {
 function registerListHandlers(responses: ListResponses = {}) {
   server.use(
     http.get(apiUrls.order, () => apiJson({ value: responses.order ?? [] })),
-    http.get(apiUrls.folders, async () => apiJson((await responses.folders?.()) ?? {})),
-    http.post(new URL('plugin/folders/:folderName', API_BASE_URL).href, () => apiJson(null)),
-    http.patch(new URL('plugin/folders/:folderName', API_BASE_URL).href, () => apiJson(null)),
-    http.delete(new URL('plugin/folders/:folderName', API_BASE_URL).href, () => apiJson(null)),
-    http.put(new URL('plugin/folders/:folderName/plugins', API_BASE_URL).href, () => apiJson(null)),
-    http.put(new URL('plugin/folders/:folderName/plugins/:pluginId', API_BASE_URL).href, () => apiJson(null)),
-    http.delete(new URL('plugin/folders/:folderName/plugins/:pluginId', API_BASE_URL).href, () => apiJson(null)),
     http.get(apiUrls.list, async ({ request }) => {
       const state = new URL(request.url).searchParams.get('state')
       const plugins = state === 'installed' ? await responses.installed?.() : await responses.market?.()
@@ -556,7 +451,7 @@ async function renderList(responses: ListResponses = {}, options: { superUser?: 
         LoadingBanner: LoadingBannerStub,
         NoDataFound: NoDataFoundStub,
         PluginAppCard: PluginAppCardStub,
-        PluginMixedSortCard: PluginMixedSortCardStub,
+        PluginCard: PluginCardStub,
         ProgressiveCardGrid: ProgressiveCardGridStub,
         VCombobox: FieldStub,
         VInfiniteScroll: InfiniteScrollStub,
@@ -596,11 +491,9 @@ function getHeaderButton(icon: string) {
   return button
 }
 
-/** 按当前 DOM 顺序读取插件和文件夹标签。 */
+/** 按当前 DOM 顺序读取已安装插件标签。 */
 function getInstalledLabels() {
-  return [...document.querySelectorAll('[data-testid^="folder-"], [data-testid^="plugin-"]')].map(
-    node => node.querySelector('span')?.textContent,
-  )
+  return [...document.querySelectorAll('[data-testid^="plugin-"]')].map(node => node.querySelector('span')?.textContent)
 }
 
 /** 读取指定共享弹窗向页面暴露的事件回调。 */
@@ -1595,7 +1488,6 @@ describe('PluginCardListView installed filtering and host callbacks', () => {
     const target = createPlugin({ id: 'MarketInstall', plugin_name: '市场安装插件' })
     const existing = createPlugin({ id: 'Existing', installed: true, plugin_name: '原有插件', state: true })
     await renderList({
-      folders: () => ({ Tools: ['Existing'] }),
       installed: () => (installed ? [existing, { ...target, installed: true }] : [existing]),
       market: () => [target],
     })
@@ -1609,7 +1501,6 @@ describe('PluginCardListView installed filtering and host callbacks', () => {
       }),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
     getHeaderButton('mdi-filter-multiple-outline').action?.()
     await nextTick()
     await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), '原有')
@@ -1620,7 +1511,7 @@ describe('PluginCardListView installed filtering and host callbacks', () => {
 
     await waitFor(() => expect(getHeaderConfig().modelValue.value).toBe('installed'))
     expect(await screen.findByText('plugin:市场安装插件')).toBeInTheDocument()
-    expect(screen.getByText('folder:Tools')).toBeInTheDocument()
+    expect(screen.getByText('plugin:原有插件')).toBeInTheDocument()
     expect(document.querySelector('[data-scroll-to-index="1"]')).toBeInTheDocument()
     getHeaderConfig().modelValue.value = 'market'
     await nextTick()
@@ -2376,76 +2267,70 @@ describe('PluginCardListView update browsing context', () => {
     { appMode: false, succeeds: false },
     { appMode: true, succeeds: true },
     { appMode: true, succeeds: false },
-  ])(
-    'keeps the folder, filters, order and scroll during an update ($appMode, $succeeds)',
-    async ({ appMode, succeeds }) => {
-      mocks.appMode = appMode
-      const updateGate = createDeferred<void>()
-      const updateStarted = createDeferred<void>()
-      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
-      let scrollTop = 950
-      vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollTop)
-      const target = createPlugin({ id: 'Target', installed: true, plugin_name: 'Folder target', state: true })
-      const sibling = createPlugin({ id: 'Sibling', installed: true, plugin_name: 'Folder sibling', state: true })
-      const stopped = createPlugin({ id: 'Stopped', installed: true, plugin_name: 'Stopped', state: false })
-      let updated = false
-      await renderList({
-        folders: () => ({ Tools: ['Target', 'Sibling', 'Stopped'] }),
-        installed: () => [target, sibling, stopped],
-        market: () => (updated ? [] : [{ ...target, has_update: true }]),
-      })
-      await waitForRequestsToFinish()
-      server.use(
-        http.get(apiUrls.install('Target'), async () => {
-          updateStarted.resolve()
-          await updateGate.promise
-          updated = succeeds
-          return succeeds ? apiJson(null) : apiFailureJson('更新失败')
-        }),
-      )
+  ])('keeps the filters, order and scroll during an update ($appMode, $succeeds)', async ({ appMode, succeeds }) => {
+    mocks.appMode = appMode
+    const updateGate = createDeferred<void>()
+    const updateStarted = createDeferred<void>()
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    let scrollTop = 950
+    vi.spyOn(window, 'scrollY', 'get').mockImplementation(() => scrollTop)
+    const target = createPlugin({ id: 'Target', installed: true, plugin_name: 'Match target', state: true })
+    const sibling = createPlugin({ id: 'Sibling', installed: true, plugin_name: 'Match sibling', state: true })
+    const stopped = createPlugin({ id: 'Stopped', installed: true, plugin_name: 'Stopped', state: false })
+    let updated = false
+    await renderList({
+      installed: () => [target, sibling, stopped],
+      market: () => (updated ? [] : [{ ...target, has_update: true }]),
+    })
+    await waitForRequestsToFinish()
+    server.use(
+      http.get(apiUrls.install('Target'), async () => {
+        updateStarted.resolve()
+        await updateGate.promise
+        updated = succeeds
+        return succeeds ? apiJson(null) : apiFailureJson('更新失败')
+      }),
+    )
 
-      await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
-      await openInstalledFilterMenu()
-      await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), 'Folder')
-      await fireEvent.click(screen.getByText('运行中'))
-      const expectedLabels = ['plugin:Folder target', 'plugin:Folder sibling']
+    await openInstalledFilterMenu()
+    await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), 'Match')
+    await fireEvent.click(screen.getByText('运行中'))
+    const expectedLabels = ['plugin:Match target', 'plugin:Match sibling']
+    expect(getInstalledLabels()).toEqual(expectedLabels)
+    scrollTo.mockClear()
+
+    await fireEvent.click(screen.getByRole('button', { name: 'update-plugin-Target' }))
+    await updateStarted.promise
+    try {
       expect(getInstalledLabels()).toEqual(expectedLabels)
-      scrollTo.mockClear()
-
-      await fireEvent.click(screen.getByRole('button', { name: 'update-plugin-Target' }))
-      await updateStarted.promise
-      try {
-        expect(getInstalledLabels()).toEqual(expectedLabels)
-        expect(screen.getByLabelText('updating-Target')).toHaveTextContent('true')
-        expect(screen.queryByText('folder:Tools')).not.toBeInTheDocument()
-        expect(scrollTo).not.toHaveBeenCalled()
-      } finally {
-        updateGate.resolve()
-        await waitForRequestsToFinish()
-      }
-
-      await waitFor(() => expect(screen.getByLabelText('updating-Target')).toHaveTextContent('false'))
-      await waitForRequestsToFinish()
-      expect(getInstalledLabels()).toEqual(expectedLabels)
-      expect(screen.getByLabelText('update-Target')).toHaveTextContent(String(!succeeds))
-      expect(succeeds ? mocks.toastSuccess : mocks.toastError).toHaveBeenCalled()
+      expect(screen.getByLabelText('updating-Target')).toHaveTextContent('true')
       expect(scrollTo).not.toHaveBeenCalled()
-      await openInstalledFilterMenu()
-      expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('Folder')
-      await fireEvent.keyUp(screen.getByRole('textbox', { name: '名称' }), { key: 'Enter' })
+    } finally {
+      updateGate.resolve()
+      await waitForRequestsToFinish()
+    }
 
-      getHeaderConfig().modelValue.value = 'market'
-      await nextTick()
-      scrollTop = 2800
-      getHeaderConfig().modelValue.value = 'installed'
-      await nextTick()
-      await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ behavior: 'auto', top: 950 }))
-    },
-  )
+    await waitFor(() => expect(screen.getByLabelText('updating-Target')).toHaveTextContent('false'))
+    await waitForRequestsToFinish()
+    expect(getInstalledLabels()).toEqual(expectedLabels)
+    expect(screen.getByLabelText('update-Target')).toHaveTextContent(String(!succeeds))
+    expect(succeeds ? mocks.toastSuccess : mocks.toastError).toHaveBeenCalled()
+    expect(scrollTo).not.toHaveBeenCalled()
+    await openInstalledFilterMenu()
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('Match')
+    await fireEvent.keyUp(screen.getByRole('textbox', { name: '名称' }), { key: 'Enter' })
+
+    getHeaderConfig().modelValue.value = 'market'
+    await nextTick()
+    scrollTop = 2800
+    getHeaderConfig().modelValue.value = 'installed'
+    await nextTick()
+    await waitFor(() => expect(scrollTo).toHaveBeenLastCalledWith({ behavior: 'auto', top: 950 }))
+  })
 
   it.each([
-    { destination: 'folder', succeeds: true },
-    { destination: 'folder', succeeds: false },
+    { destination: 'installed', succeeds: true },
+    { destination: 'installed', succeeds: false },
     { destination: 'market', succeeds: true },
     { destination: 'market', succeeds: false },
   ])('respects navigation to $destination before an update finishes ($succeeds)', async ({ destination, succeeds }) => {
@@ -2453,7 +2338,6 @@ describe('PluginCardListView update browsing context', () => {
     const updateStarted = createDeferred<void>()
     const target = createPlugin({ id: 'Target', installed: true, plugin_name: 'Target' })
     await renderList({
-      folders: () => ({ Tools: ['Target'], Other: ['Sibling'] }),
       installed: () => [target, createPlugin({ id: 'Sibling', installed: true, plugin_name: 'Sibling' })],
       market: () => [{ ...target, has_update: true }],
     })
@@ -2466,12 +2350,8 @@ describe('PluginCardListView update browsing context', () => {
       }),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
     await fireEvent.click(screen.getByRole('button', { name: 'update-plugin-Target' }))
     await updateStarted.promise
-    await getHeaderButton('mdi-arrow-left').action?.()
-    await nextTick()
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Other' }))
     await openInstalledFilterMenu()
     await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), 'Sibling')
     await fireEvent.keyUp(screen.getByRole('textbox', { name: '名称' }), { key: 'Enter' })
@@ -2533,14 +2413,12 @@ describe('PluginCardListView update browsing context', () => {
     const target = createPlugin({ id: 'Target', installed: true, plugin_name: 'Target' })
     const sibling = createPlugin({ id: 'Sibling', installed: true, plugin_name: 'Sibling' })
     await renderList({
-      folders: () => ({ Tools: ['Target', 'Sibling'] }),
       installed: () => [target, sibling],
       market: () => [{ ...target, has_update: true }],
     })
     await waitForRequestsToFinish()
     server.use(http.get(apiUrls.install('Target'), () => (succeeds ? apiJson(null) : apiFailureJson('更新失败'))))
 
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
     await openInstalledFilterMenu()
     await fireEvent.click(screen.getByText('有新版本'))
     expect(screen.queryByTestId('plugin-Sibling')).not.toBeInTheDocument()
@@ -2549,7 +2427,6 @@ describe('PluginCardListView update browsing context', () => {
     await waitForRequestsToFinish()
 
     expect(screen.queryByTestId('plugin-Sibling')).not.toBeInTheDocument()
-    expect(screen.queryByText('folder:Tools')).not.toBeInTheDocument()
     expect(getInstalledLabels()).toEqual(succeeds ? [] : ['plugin:Target'])
     await openInstalledFilterMenu()
     await fireEvent.click(screen.getByText('有新版本'))
@@ -2557,7 +2434,7 @@ describe('PluginCardListView update browsing context', () => {
   })
 })
 
-describe('PluginCardListView folders and persistence', () => {
+describe('PluginCardListView ordering and statistics', () => {
   beforeEach(() => {
     mocks.appMode = false
     mocks.keepAliveHandler = undefined
@@ -2565,12 +2442,9 @@ describe('PluginCardListView folders and persistence', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
   })
 
-  it('normalizes legacy folders and mixed PluginOrder while preserving the configured order', async () => {
+  it('drops folder entries left in a legacy mixed PluginOrder and lists every plugin flat', async () => {
+    // 插件文件夹已删除：原文件夹内的插件按各自保存的顺序平铺，页面不再请求文件夹接口。
     await renderList({
-      folders: () => ({
-        Legacy: ['Installed-B'],
-        Modern: { color: '#00ff00', order: 0, plugins: ['Installed-A'], showIcon: false },
-      }),
       installed: () => [
         createPlugin({ id: 'Installed-A', installed: true, plugin_name: '插件 A' }),
         createPlugin({ id: 'Installed-B', installed: true, plugin_name: '插件 B' }),
@@ -2578,18 +2452,17 @@ describe('PluginCardListView folders and persistence', () => {
       ],
       order: [
         { id: 'Modern', order: 0, type: 'folder' },
+        { id: 'Installed-B', order: 0.1, type: 'plugin' },
         { id: 'Installed-C', order: 1, type: 'plugin' },
         { id: 'Legacy', order: 2, type: 'folder' },
+        { id: 'Installed-A', order: 2.1, type: 'plugin' },
       ],
     })
 
-    await waitFor(() => expect(screen.getByText('folder:Modern')).toBeInTheDocument())
-    const labels = [...document.querySelectorAll('[data-testid^="folder-"], [data-testid^="plugin-"]')].map(
-      node => node.querySelector('span')?.textContent,
-    )
-    expect(labels.slice(0, 3)).toEqual(['folder:Modern', 'plugin:插件 C', 'folder:Legacy'])
-    expect(screen.queryByText('plugin:插件 A')).not.toBeInTheDocument()
-    expect(screen.queryByText('plugin:插件 B')).not.toBeInTheDocument()
+    await screen.findByText('plugin:插件 A')
+    expect(getInstalledLabels()).toEqual(['plugin:插件 B', 'plugin:插件 C', 'plugin:插件 A'])
+    expect(screen.queryByText(/^folder:/)).not.toBeInTheDocument()
+    expect(getHeaderConfig().appendButtons.some(button => button.icon === 'mdi-arrow-left')).toBe(false)
     await waitForRequestsToFinish()
   })
 
@@ -2607,153 +2480,10 @@ describe('PluginCardListView folders and persistence', () => {
     await waitForRequestsToFinish()
   })
 
-  it('rolls back a new folder and reports failure when persistence returns success false', async () => {
-    mocks.appMode = true
-    await renderList({
-      installed: () => [createPlugin({ id: 'Installed', installed: true, plugin_name: '已安装插件' })],
-    })
-    await screen.findByText('plugin:已安装插件')
-    await waitForRequestsToFinish()
-    server.use(http.post(apiUrls.createFolder('失败文件夹'), () => apiFailureJson('保存被拒绝')))
-
-    getDynamicMenuItem('plugin.newFolder').action()
-    const events = getDialogEvents()
-    events['update:name']('失败文件夹')
-    await events.create()
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-    expect(mocks.toastSuccess).not.toHaveBeenCalled()
-    expect(screen.queryByText('folder:失败文件夹')).not.toBeInTheDocument()
-    await waitForRequestsToFinish()
-  })
-
-  it('validates a new folder and persists a unique trimmed name', async () => {
-    mocks.appMode = true
-    await renderList({ folders: () => ({ Existing: [] }) })
-    await screen.findByText('folder:Existing')
-    await waitForRequestsToFinish()
-    getDynamicMenuItem('plugin.newFolder').action()
-    const events = getDialogEvents()
-    events['update:name']('   ')
-    await events.create()
-    expect(mocks.toastError).toHaveBeenLastCalledWith('文件夹名称不能为空')
-
-    events['update:name']('Existing')
-    await events.create()
-    expect(mocks.toastError).toHaveBeenLastCalledWith('文件夹已存在')
-
-    events['update:name']('  New Folder  ')
-    await events.create()
-    expect(await screen.findByText('folder:New Folder')).toBeInTheDocument()
-    expect(mocks.toastSuccess).toHaveBeenLastCalledWith('文件夹创建成功')
-  })
-
-  it('persists folder appearance, rename, and deletion on successful responses', async () => {
-    await renderList({
-      folders: () => ({ Tools: { color: '#00ff00', order: 0, plugins: ['Installed'] } }),
-      installed: () => [createPlugin({ id: 'Installed', installed: true, plugin_name: '文件夹插件' })],
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    await fireEvent.click(screen.getByRole('button', { name: 'configure-folder-Tools' }))
-    await waitFor(() => expect(screen.getByLabelText('folder-color-Tools')).toHaveTextContent('#ff0000'))
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('文件夹设置已保存'))
-
-    await fireEvent.click(screen.getByRole('button', { name: 'rename-folder-Tools' }))
-    expect(await screen.findByText('folder:Tools-renamed')).toBeInTheDocument()
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('文件夹重命名成功'))
-
-    await fireEvent.click(screen.getByRole('button', { name: 'delete-folder-Tools-renamed' }))
-    await waitFor(() => expect(screen.queryByText('folder:Tools-renamed')).not.toBeInTheDocument())
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('文件夹删除成功'))
-    expect(screen.getByText('plugin:文件夹插件')).toBeInTheDocument()
-  })
-
-  it('rolls back appearance, rename, and deletion on business or HTTP failures', async () => {
-    await renderList({
-      folders: () => ({ Tools: { color: '#00ff00', order: 0, plugins: ['Installed'] } }),
-      installed: () => [createPlugin({ id: 'Installed', installed: true, plugin_name: '文件夹插件' })],
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.patch(apiUrls.updateFolder('Tools'), () => apiFailureJson('Rejected')),
-      http.delete(apiUrls.deleteFolder('Tools'), () => HttpResponse.json({ message: 'HTTP failure' }, { status: 500 })),
-    )
-
-    await fireEvent.click(screen.getByRole('button', { name: 'configure-folder-Tools' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1))
-    expect(screen.getByLabelText('folder-color-Tools')).toHaveTextContent('#00ff00')
-
-    await fireEvent.click(screen.getByRole('button', { name: 'rename-folder-Tools' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(2))
-    expect(screen.getByText('folder:Tools')).toBeInTheDocument()
-    expect(screen.queryByText('folder:Tools-renamed')).not.toBeInTheDocument()
-
-    await fireEvent.click(screen.getByRole('button', { name: 'delete-folder-Tools' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(3))
-    expect(screen.getByText('folder:Tools')).toBeInTheDocument()
-    expect(mocks.toastSuccess).not.toHaveBeenCalled()
-  })
-
-  it('reloads folder and user-order facts when rename succeeds before order persistence fails', async () => {
-    let foldersState: JsonBodyType = { Tools: { plugins: [], color: '#00ff00' } }
-    const persistedOrder = [{ id: 'Tools', order: 0, type: 'folder' }]
-    await renderList({
-      folders: () => foldersState,
-      order: persistedOrder,
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.get(apiUrls.order, () => apiJson({ value: persistedOrder })),
-      http.patch(apiUrls.updateFolder('Tools'), async ({ request }) => {
-        const body = (await request.json()) as { new_name?: string }
-        foldersState = { 'Tools-renamed': { plugins: [], color: '#00ff00' } }
-        expect(body).toEqual({ new_name: 'Tools-renamed' })
-        return apiJson(null)
-      }),
-      http.post(apiUrls.order, () => apiFailureJson('Order rejected')),
-    )
-
-    await fireEvent.click(screen.getByRole('button', { name: 'rename-folder-Tools' }))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('重命名文件夹失败'))
-    expect(await screen.findByText('folder:Tools-renamed')).toBeInTheDocument()
-    expect(screen.queryByText('folder:Tools')).not.toBeInTheDocument()
-  })
-
-  it('rolls back a failed removal and persists a later removal from a folder', async () => {
-    let saveSucceeds = false
-    await renderList({
-      folders: () => ({ Tools: ['Installed'] }),
-      installed: () => [createPlugin({ id: 'Installed', installed: true, plugin_name: '文件夹插件' })],
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.delete(apiUrls.assignFolderPlugin('Tools', 'Installed'), () =>
-        saveSucceeds ? apiJson(null) : HttpResponse.json({ message: 'Rejected' }, { status: 500 }),
-      ),
-    )
-
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
-    expect(await screen.findByText('plugin:文件夹插件')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'remove-plugin-Installed' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-    expect(screen.getByText('plugin:文件夹插件')).toBeInTheDocument()
-
-    saveSucceeds = true
-    await fireEvent.click(screen.getByRole('button', { name: 'remove-plugin-Installed' }))
-    await waitFor(() => expect(screen.queryByText('plugin:文件夹插件')).not.toBeInTheDocument())
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('插件已移出文件夹'))
-  })
-
-  it('rolls back mixed order failures and persists a later successful order', async () => {
+  it('rolls back order failures and persists a later successful order without folder entries', async () => {
     let orderSucceeds = false
     let savedOrder: unknown
     await renderList({
-      folders: () => ({ Tools: [] }),
       installed: () => [
         createPlugin({ id: 'Plugin-A', installed: true, plugin_name: '插件 A' }),
         createPlugin({ id: 'Plugin-B', installed: true, plugin_name: '插件 B' }),
@@ -2764,7 +2494,7 @@ describe('PluginCardListView folders and persistence', () => {
         { id: 'Plugin-B', order: 2, type: 'plugin' },
       ],
     })
-    await screen.findByText('folder:Tools')
+    await screen.findByText('plugin:插件 B')
     await waitForRequestsToFinish()
     server.use(
       http.post(apiUrls.order, async ({ request }) => {
@@ -2775,203 +2505,20 @@ describe('PluginCardListView folders and persistence', () => {
 
     getHeaderButton('mdi-sort-variant').action?.()
     await nextTick()
-    expect(getInstalledLabels().slice(0, 3)).toEqual(['plugin:插件 A', 'folder:Tools', 'plugin:插件 B'])
+    expect(getInstalledLabels()).toEqual(['plugin:插件 A', 'plugin:插件 B'])
+    expect(screen.getByLabelText('sortable-Plugin-A')).toHaveTextContent('true')
     await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-    expect(getInstalledLabels().slice(0, 3)).toEqual(['plugin:插件 A', 'folder:Tools', 'plugin:插件 B'])
+    expect(getInstalledLabels()).toEqual(['plugin:插件 A', 'plugin:插件 B'])
 
     orderSucceeds = true
     await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
-    await waitFor(() =>
-      expect(getInstalledLabels().slice(0, 3)).toEqual(['plugin:插件 B', 'folder:Tools', 'plugin:插件 A']),
-    )
+    await waitFor(() => expect(getInstalledLabels()).toEqual(['plugin:插件 B', 'plugin:插件 A']))
     expect(savedOrder).toEqual([
       { id: 'Plugin-B', order: 0, type: 'plugin' },
-      { id: 'Tools', order: 1, type: 'folder' },
-      { id: 'Plugin-A', order: 2, type: 'plugin' },
+      { id: 'Plugin-A', order: 1, type: 'plugin' },
     ])
     await waitForRequestsToFinish()
-  })
-
-  it('persists mixed ordering without rewriting the folder snapshot', async () => {
-    let persistedOrder: unknown[] = [
-      { id: 'Plugin-A', order: 0, type: 'plugin' },
-      { id: 'Tools', order: 1, type: 'folder' },
-      { id: 'Plugin-B', order: 2, type: 'plugin' },
-    ]
-    let folderWrites = 0
-    await renderList({
-      folders: () => ({ Tools: [] }),
-      installed: () => [
-        createPlugin({ id: 'Plugin-A', installed: true, plugin_name: '插件 A' }),
-        createPlugin({ id: 'Plugin-B', installed: true, plugin_name: '插件 B' }),
-      ],
-      order: persistedOrder,
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.post(apiUrls.order, async ({ request }) => {
-        persistedOrder = (await request.json()) as unknown[]
-        return apiJson(null)
-      }),
-      http.post(apiUrls.folders, () => {
-        folderWrites += 1
-        return apiFailureJson('整表保存不应发生')
-      }),
-    )
-
-    getHeaderButton('mdi-sort-variant').action?.()
-    await nextTick()
-    await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
-
-    await waitFor(() =>
-      expect(getInstalledLabels().slice(0, 3)).toEqual(['plugin:插件 B', 'folder:Tools', 'plugin:插件 A']),
-    )
-    expect(mocks.toastError).not.toHaveBeenCalled()
-    expect(folderWrites).toBe(0)
-    expect(getInstalledLabels().slice(0, 3)).toEqual(['plugin:插件 B', 'folder:Tools', 'plugin:插件 A'])
-    await waitFor(() =>
-      expect(persistedOrder).toEqual([
-        { id: 'Plugin-B', order: 0, type: 'plugin' },
-        { id: 'Tools', order: 1, type: 'folder' },
-        { id: 'Plugin-A', order: 2, type: 'plugin' },
-      ]),
-    )
-    await waitForRequestsToFinish()
-  })
-
-  it('reloads both ordering sources when an internal folder sort is only partially persisted', async () => {
-    let persistedOrder: unknown[] = [
-      { id: 'Tools', order: 0, type: 'folder' },
-      { id: 'Plugin-A', order: 0.1, type: 'plugin' },
-      { id: 'Plugin-B', order: 0.2, type: 'plugin' },
-    ]
-    let folderReads = 0
-    let orderReads = 0
-    await renderList({
-      folders: () => ({ Tools: ['Plugin-A', 'Plugin-B'] }),
-      installed: () => [
-        createPlugin({ id: 'Plugin-A', installed: true, plugin_name: '插件 A' }),
-        createPlugin({ id: 'Plugin-B', installed: true, plugin_name: '插件 B' }),
-      ],
-      order: persistedOrder,
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.get(apiUrls.order, () => {
-        orderReads += 1
-        return apiJson({ value: persistedOrder })
-      }),
-      http.get(apiUrls.folders, () => {
-        folderReads += 1
-        return apiJson({ Tools: ['Plugin-A', 'Plugin-B'] })
-      }),
-      http.post(apiUrls.order, async ({ request }) => {
-        persistedOrder = (await request.json()) as unknown[]
-        return apiJson(null)
-      }),
-      http.put(apiUrls.folderPlugins('Tools'), () => HttpResponse.json({ message: 'Rejected' }, { status: 500 })),
-    )
-
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
-    getHeaderButton('mdi-sort-variant').action?.()
-    await nextTick()
-    await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-    expect(orderReads).toBe(1)
-    expect(folderReads).toBe(1)
-    expect(getInstalledLabels().slice(0, 2)).toEqual(['plugin:插件 A', 'plugin:插件 B'])
-    await waitForRequestsToFinish()
-  })
-
-  it('rolls back a failed folder drop and persists a later successful drop', async () => {
-    let folderSaveSucceeds = false
-    await renderList({
-      folders: () => ({ Tools: [] }),
-      installed: () => [createPlugin({ id: 'Plugin-A', installed: true, plugin_name: '插件 A' })],
-      order: [
-        { id: 'Plugin-A', order: 0, type: 'plugin' },
-        { id: 'Tools', order: 1, type: 'folder' },
-      ],
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.post(apiUrls.order, () => apiJson(null)),
-      http.put(apiUrls.assignFolderPlugin('Tools', 'Plugin-A'), () =>
-        folderSaveSucceeds ? apiJson(null) : apiFailureJson('Rejected'),
-      ),
-    )
-
-    getHeaderButton('mdi-sort-variant').action?.()
-    await nextTick()
-    await fireEvent.click(screen.getByRole('button', { name: 'start-plugin-drag-0' }))
-    await fireEvent.click(screen.getByRole('button', { name: 'drop-to-folder-Tools' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-
-    folderSaveSucceeds = true
-    await fireEvent.click(screen.getByRole('button', { name: 'finish-plugin-drag' }))
-    await waitFor(() => expect(screen.getByText('plugin:插件 A')).toBeInTheDocument())
-
-    await fireEvent.click(screen.getByRole('button', { name: 'start-plugin-drag-0' }))
-    await fireEvent.click(screen.getByRole('button', { name: 'drop-to-folder-Tools' }))
-    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('插件已移动到文件夹 "Tools"'))
-    await fireEvent.click(screen.getByRole('button', { name: 'finish-plugin-drag' }))
-    await waitForRequestsToFinish()
-
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
-    expect(await screen.findByText('plugin:插件 A')).toBeInTheDocument()
-  })
-
-  it('rolls back folder-internal order and persists a later successful order', async () => {
-    let orderSucceeds = false
-    let folderUpdateBody: unknown
-    await renderList({
-      folders: () => ({ Tools: ['Plugin-A', 'Plugin-B'] }),
-      installed: () => [
-        createPlugin({ id: 'Plugin-A', installed: true, plugin_name: '插件 A' }),
-        createPlugin({ id: 'Plugin-B', installed: true, plugin_name: '插件 B' }),
-      ],
-      order: [
-        { id: 'Tools', order: 0, type: 'folder' },
-        { id: 'Plugin-A', order: 0.1, type: 'plugin' },
-        { id: 'Plugin-B', order: 0.2, type: 'plugin' },
-      ],
-    })
-    await screen.findByText('folder:Tools')
-    await waitForRequestsToFinish()
-    server.use(
-      http.post(apiUrls.order, () => (orderSucceeds ? apiJson(null) : apiFailureJson('Rejected'))),
-      http.put(apiUrls.folderPlugins('Tools'), async ({ request }) => {
-        folderUpdateBody = await request.json()
-        return apiJson(null)
-      }),
-    )
-
-    await fireEvent.click(screen.getByRole('button', { name: 'open-folder-Tools' }))
-    getHeaderButton('mdi-sort-variant').action?.()
-    await nextTick()
-    expect(getInstalledLabels().slice(0, 2)).toEqual(['plugin:插件 A', 'plugin:插件 B'])
-    await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledOnce())
-    expect(getInstalledLabels().slice(0, 2)).toEqual(['plugin:插件 A', 'plugin:插件 B'])
-
-    orderSucceeds = true
-    await fireEvent.click(screen.getByRole('button', { name: 'reverse-plugin-order' }))
-    await waitFor(() => expect(getInstalledLabels().slice(0, 2)).toEqual(['plugin:插件 B', 'plugin:插件 A']))
-    await waitFor(() =>
-      expect(folderUpdateBody).toEqual({
-        expected_plugins: ['Plugin-A', 'Plugin-B'],
-        plugins: ['Plugin-B', 'Plugin-A'],
-      }),
-    )
-    await waitForRequestsToFinish()
-
-    getHeaderButton('mdi-arrow-left').action?.()
-    expect(await screen.findByText('folder:Tools')).toBeInTheDocument()
   })
 
   it('matches plugin install statistics case-insensitively', async () => {

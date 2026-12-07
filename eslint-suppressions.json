@@ -28,11 +28,6 @@
       "count": 9
     }
   },
-  "src/components/cards/PluginMixedSortCard.vue": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/components/dialog/ContentToggleSettingsDialog.vue": {
     "@typescript-eslint/no-explicit-any": {
       "count": 1
