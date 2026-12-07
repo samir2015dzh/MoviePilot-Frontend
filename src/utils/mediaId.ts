@@ -1,7 +1,6 @@
 import { ref } from 'vue'
 import type { MediaDataSource, MediaSourceInfo } from '@/api/types'
 
-const IMDB_ID_PATTERN = /^tt\d+$/i
 const MEDIA_SOURCE_PATTERN = /^[a-z][a-z0-9._-]{0,63}$/
 const mediaSourceCatalog = ref<MediaSourceInfo[]>([])
 const mediaSourceCatalogLoaded = ref(false)
@@ -62,11 +61,10 @@ export function parseMediaDataSources(value: unknown): MediaDataSource[] {
   ]
 }
 
-/** 按媒体数据源校验有固定格式的原生 ID，其余来源只要求非空。 */
-export function isValidMediaSourceId(value: string | number | null | undefined, source?: MediaDataSource): boolean {
+/** 校验媒体数据源原生 ID：允许留空，但不接受占位值 0。 */
+export function isValidMediaSourceId(value: string | number | null | undefined): boolean {
   const normalized = value?.toString().trim()
   if (!normalized) return true
   if (normalized === '0') return false
-  if (source === 'imdb') return IMDB_ID_PATTERN.test(normalized)
   return true
 }

@@ -339,10 +339,10 @@ const emit = defineEmits(['action'])
 
 `nativeSubscribe`、Toast、公共弹窗和确认弹窗都由主应用宿主提供。插件不应复制主程序订阅弹窗、创建另一套 Toast 容器或自行挂载全局弹窗。插件在旧版主程序或能力不存在的环境中运行时，应保留空值判断和必要的页面内 fallback。
 
-V3 新建插件分身会复用源插件的同一份联邦产物。宿主传入的 `api` 已绑定当前
-`pluginId`：即使旧组件仍调用 `plugin/<sourcePluginId>/...`，也会被映射到实例 API。
-新组件应直接用 `pluginId` 拼接路径，并始终优先使用 `api` prop；只读取全局
-`window.MoviePilotAPI` 会绕过实例作用域，不适合多实例插件。
+同一插件的多个实例共用同一份联邦产物，组件通过 `pluginId` prop 区分当前实例。
+宿主传入的 `api` 已绑定当前 `pluginId`：即使旧组件仍调用 `plugin/<sourcePluginId>/...`，
+也会被映射到实例 API。新组件应直接用 `pluginId` 拼接路径，并始终优先使用 `api` prop；
+只读取全局 `window.MoviePilotAPI` 会绕过实例作用域，不适合多实例插件。
 
 ### 5.6 明暗配色
 

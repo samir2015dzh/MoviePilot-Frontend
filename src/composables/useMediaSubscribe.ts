@@ -59,7 +59,7 @@ export interface MediaSubscribeIdentity {
 /** 按媒体声明的主来源解析订阅身份，避免辅助 ID 覆盖原始识别源。 */
 export function getMediaSubscribeIdentity(media?: MediaInfo): MediaSubscribeIdentity | undefined {
   const mediaId = media?.media_id === undefined || media.media_id === null ? '' : String(media.media_id).trim()
-  if (!isMediaDataSource(media?.media_source) || !mediaId || !isValidMediaSourceId(mediaId, media.media_source)) {
+  if (!isMediaDataSource(media?.media_source) || !mediaId || !isValidMediaSourceId(mediaId)) {
     return undefined
   }
   return {

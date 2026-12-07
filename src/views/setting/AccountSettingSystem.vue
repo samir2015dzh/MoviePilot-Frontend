@@ -52,8 +52,6 @@ const systemSettingsDefaults = {
     // 全局
     AUXILIARY_AUTH_ENABLE: false,
     GLOBAL_IMAGE_CACHE: false,
-    PLUGIN_STATISTIC_SHARE: true,
-    USAGE_STATISTIC_SHARE: true,
     BIG_MEMORY_MODE: false,
     DB_WAL_ENABLE: false,
     AUTO_UPDATE_RESOURCE: true,
@@ -78,9 +76,6 @@ const systemSettingsDefaults = {
     MEDIA_RECOGNIZE_SHARE: true,
     TMDB_API_DOMAIN: null,
     TMDB_API_KEY: null,
-    BANGUMI_PROXY_ENABLE: false,
-    BANGUMI_API_DOMAIN: null,
-    BANGUMI_IMAGE_DOMAIN: null,
     TMDB_IMAGE_DOMAIN: null,
     TMDB_LOCALE: null,
     META_CACHE_EXPIRE: 0,
@@ -95,9 +90,6 @@ const systemSettingsDefaults = {
     PROXY_HOST: null,
     GITHUB_PROXY: null,
     PIP_PROXY: null,
-    DOH_ENABLE: false,
-    DOH_RESOLVERS: null,
-    DOH_DOMAINS: null,
     SECURITY_IMAGE_DOMAINS: [] as string[],
     IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: [] as string[],
     // 日志
@@ -562,11 +554,6 @@ async function saveAdvancedSettings() {
   const scrapingResult = await saveScrapingSwitchs()
 
   if (advancedResult) {
-    globalSettingsStore.setData({
-      ...globalSettingsStore.getData,
-      BANGUMI_PROXY_ENABLE: SystemSettings.value.Advanced.BANGUMI_PROXY_ENABLE,
-      BANGUMI_IMAGE_DOMAIN: SystemSettings.value.Advanced.BANGUMI_IMAGE_DOMAIN,
-    })
     await Promise.all([refreshModuleCatalog(), loadMediaSources(true)])
   }
 
@@ -1069,22 +1056,6 @@ useSilentSettingRefresh(
                 </VCol>
                 <VCol cols="12" md="6">
                   <VSwitch
-                    v-model="SystemSettings.Advanced.PLUGIN_STATISTIC_SHARE"
-                    :label="t('setting.system.pluginStatisticShare')"
-                    :hint="t('setting.system.pluginStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.USAGE_STATISTIC_SHARE"
-                    :label="t('setting.system.usageStatisticShare')"
-                    :hint="t('setting.system.usageStatisticShareHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
                     v-model="SystemSettings.Advanced.BIG_MEMORY_MODE"
                     :label="t('setting.system.bigMemoryMode')"
                     :hint="t('setting.system.bigMemoryModeHint')"
@@ -1233,36 +1204,6 @@ useSilentSettingRefresh(
                       :placeholder="t('setting.system.tmdbImageDomainPlaceholder')"
                       :items="['image.tmdb.org']"
                       :rules="[(v: string) => !!v || t('setting.system.tmdbImageDomainRequired')]"
-                      prepend-inner-icon="mdi-image"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('BangumiModule')" cols="12" md="6">
-                    <VSwitch
-                      v-model="SystemSettings.Advanced.BANGUMI_PROXY_ENABLE"
-                      :label="t('setting.system.bangumiProxyEnable')"
-                      :hint="t('setting.system.bangumiProxyEnableHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('BangumiModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.BANGUMI_API_DOMAIN"
-                      :label="t('setting.system.bangumiApiDomain')"
-                      :hint="t('setting.system.bangumiApiDomainHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.bangumiApiDomainPlaceholder')"
-                      :disabled="!SystemSettings.Advanced.BANGUMI_PROXY_ENABLE"
-                      prepend-inner-icon="mdi-api"
-                    />
-                  </VCol>
-                  <VCol v-if="isModuleEnabled('BangumiModule')" cols="12" md="6">
-                    <VTextField
-                      v-model="SystemSettings.Advanced.BANGUMI_IMAGE_DOMAIN"
-                      :label="t('setting.system.bangumiImageDomain')"
-                      :hint="t('setting.system.bangumiImageDomainHint')"
-                      persistent-hint
-                      :placeholder="t('setting.system.bangumiImageDomainPlaceholder')"
-                      :disabled="!SystemSettings.Advanced.BANGUMI_PROXY_ENABLE"
                       prepend-inner-icon="mdi-image"
                     />
                   </VCol>
@@ -1455,36 +1396,6 @@ useSilentSettingRefresh(
                     :items="pipMirrorsItems"
                     clearable
                     prepend-inner-icon="mdi-package"
-                  />
-                </VCol>
-              </VRow>
-              <VRow>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.DOH_ENABLE"
-                    :label="t('setting.system.dohEnable')"
-                    :hint="t('setting.system.dohEnableHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" v-show="SystemSettings.Advanced.DOH_ENABLE">
-                  <VTextarea
-                    v-model="SystemSettings.Advanced.DOH_RESOLVERS"
-                    :label="t('setting.system.dohResolvers')"
-                    :placeholder="t('setting.system.dohResolversPlaceholder')"
-                    :hint="t('setting.system.dohResolversHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-dns"
-                  />
-                </VCol>
-                <VCol cols="12" v-show="SystemSettings.Advanced.DOH_ENABLE">
-                  <VTextarea
-                    v-model="SystemSettings.Advanced.DOH_DOMAINS"
-                    :label="t('setting.system.dohDomains')"
-                    :placeholder="t('setting.system.dohDomainsPlaceholder')"
-                    :hint="t('setting.system.dohDomainsHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-domain"
                   />
                 </VCol>
               </VRow>

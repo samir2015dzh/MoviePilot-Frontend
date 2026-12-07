@@ -4,10 +4,6 @@ import type { UserPermissions } from '@/utils/permission'
 export enum MediaSource {
   TMDB = 'themoviedb',
   Douban = 'douban',
-  Bangumi = 'bangumi',
-  AniList = 'anilist',
-  IMDb = 'imdb',
-  TVDB = 'tvdb',
   Bilibili = 'bilibili',
   MangoTV = 'mangguodiscover',
   MiguVideo = 'migu',
@@ -377,10 +373,6 @@ export interface MediaInfo {
   tvdb_slug?: string
   // 豆瓣ID
   douban_id?: string
-  // Bangumi ID
-  bangumi_id?: string | number
-  // AniList ID
-  anilist_id?: number
   // AniDB ID
   anidb_id?: number
   // 合集ID
@@ -543,7 +535,7 @@ export interface TmdbEpisode {
 
 // TMDB人物信息
 export interface Person {
-  // 来源：themoviedb、douban、bangumi、anilist
+  // 来源：themoviedb、douban
   source?: string
   // ID
   id?: number
@@ -559,8 +551,6 @@ export interface Person {
   birthday?: string
   // 详情
   biography?: string
-  // images large/normal douban、bangumi
-  images?: { [key: string]: string }
   // themoviedb
   // themoviedb图片
   profile_path?: string
@@ -591,89 +581,6 @@ export interface Person {
   avatar?: string | { normal?: string; large?: string; small?: string }
   // 别名
   latin_name?: string
-  // bangumi
-  // 类型
-  type?: number | string
-  // 角色
-  career?: string[]
-  // 关系
-  relation?: string
-}
-
-// 豆瓣评论作者
-export interface MediaCommentAuthor {
-  // 作者 ID
-  id?: string
-  // 作者昵称
-  name?: string
-  // 作者头像
-  avatar?: string
-  // 作者主页
-  url?: string
-}
-
-// 豆瓣短评
-export interface MediaComment {
-  // 短评 ID
-  id?: string
-  // 短评正文
-  comment?: string
-  // 五星制评分
-  rating?: number
-  // 有用数
-  vote_count?: number
-  // 发表时间
-  create_time?: string
-  // 作者信息
-  author?: MediaCommentAuthor
-  // 短评地址
-  url?: string
-}
-
-// 豆瓣影评
-export interface MediaReview {
-  // 影评 ID
-  id?: string
-  // 影评标题
-  title?: string
-  // 影评摘要
-  abstract?: string
-  // 五星制评分
-  rating?: number
-  // 有用数
-  useful_count?: number
-  // 回应数
-  comments_count?: number
-  // 发表时间
-  create_time?: string
-  // 作者信息
-  author?: MediaCommentAuthor
-  // 影评地址
-  url?: string
-}
-
-// 豆瓣短评分页结果
-export interface MediaCommentPage {
-  // 起始偏移
-  start?: number
-  // 本页条目数
-  count?: number
-  // 总条目数
-  total?: number
-  // 短评列表
-  items?: MediaComment[]
-}
-
-// 豆瓣影评分页结果
-export interface MediaReviewPage {
-  // 起始偏移
-  start?: number
-  // 本页条目数
-  count?: number
-  // 总条目数
-  total?: number
-  // 影评列表
-  items?: MediaReview[]
 }
 
 // 站点
@@ -1192,53 +1099,6 @@ export interface PluginInstanceEnabledRequest {
   enabled: boolean
 }
 
-/**
- * 创建或恢复一个插件分身的请求参数。
- *
- * 创建与恢复共用同一个端点：填上某个已停用分身的后缀，提交的就是恢复那一行。
- */
-export interface PluginCloneRequest {
-  // 分身后缀；不传、为空或纯空白时由服务端自动分配一个未被占用的号
-  suffix?: string | null
-  // 分身展示名称；恢复场景留空表示沿用停用前登记的那份，新建场景留空即为空
-  name?: string
-  // 分身描述；留空的两种语义与 name 相同
-  description?: string
-  // 分身图标；留空的两种语义与 name 相同
-  icon?: string
-  // 该后缀名下有已停用的分身时，是否沿用它留存的业务参数；置假即丢弃旧配置按模板重建
-  restore_previous?: boolean
-}
-
-/**
- * 创建或恢复插件分身的回执。
- *
- * 不填后缀时前端算不出服务端分配到的号，实例 ID 只能从这里取。
- */
-export interface PluginCloneOutcome {
-  // 新建或恢复出的实例 ID
-  instance_id: string
-}
-
-/**
- * 一个已停用、其设置仍留存可被恢复的分身实例。
- *
- * 启用中的分身不在此列：它们的配置正被使用，拿来「恢复」没有意义，摆进清单
- * 只会让人以为能把一个活着的实例再创建一遍。
- */
-export interface PluginRestorableInstance {
-  // 分身实例 ID
-  instance_id: string
-  // 该实例相对源插件 ID 的后缀，直接回填创建表单即可触发恢复
-  suffix: string
-  // 停用前登记的展示名称
-  plugin_name?: string | null
-  // 停用前登记的描述
-  plugin_desc?: string | null
-  // 是否留有业务参数
-  has_config: boolean
-}
-
 // 插件侧栏全页导航项（与后端 PluginSidebarNavItem 对齐）
 export interface PluginSidebarNavItem {
   plugin_id: string
@@ -1378,58 +1238,6 @@ export interface TorrentInfo {
   freedate_diff: string
   // 种子类型
   category: string
-}
-
-// 字幕信息
-export interface SubtitleInfo {
-  // 站点ID
-  site?: number
-  // 站点名称
-  site_name?: string
-  // 站点Cookie
-  site_cookie?: string
-  // 站点UA
-  site_ua?: string
-  // 站点是否使用代理
-  site_proxy?: boolean
-  // 站点优先级
-  site_order?: number
-  // 字幕标题
-  title?: string
-  // 字幕描述
-  description?: string
-  // 字幕下载链接
-  enclosure?: string
-  // 详情页面
-  page_url?: string
-  // 语言
-  language?: string
-  // 语言图标
-  language_icon?: string
-  // 字幕大小
-  size?: number
-  // 发布时间
-  pubdate?: string
-  // 已过时间
-  date_elapsed?: string
-  // 点击/下载次数
-  grabs?: number
-  // 上传者
-  uploader?: string
-  // 举报页面
-  report_url?: string
-  // 种子ID
-  torrent_id?: string
-  // 字幕ID
-  subtitle_id?: string
-  // 下载文件名
-  file_name?: string
-  // 识别元数据
-  meta_info?: MetaInfo
-  // SxxExx
-  season_episode?: string
-  // 集列表
-  episode_list?: number[]
 }
 
 // 识别元数据

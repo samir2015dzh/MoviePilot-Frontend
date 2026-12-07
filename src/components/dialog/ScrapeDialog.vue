@@ -133,15 +133,13 @@ const mediaIdLabel = computed(() => {
   const labels: Partial<Record<MediaDataSource, string>> = {
     themoviedb: t('dialog.reorganize.tmdbId'),
     douban: t('dialog.reorganize.doubanId'),
-    bangumi: t('dialog.reorganize.bangumiId'),
-    anilist: t('dialog.reorganize.anilistId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
 
 const canSubmit = computed(() => {
   const normalizedMediaId = mediaId.value?.trim()
-  return isValidMediaSourceId(normalizedMediaId, mediaSource.value)
+  return isValidMediaSourceId(normalizedMediaId)
 })
 
 // 获取后台设置中的默认识别数据源，未知值兼容回退到 TheMovieDb。
@@ -160,7 +158,7 @@ function resolveMediaType(type?: string) {
 
 /** 按当前刮削来源校验原生媒体 ID。 */
 function validateMediaId(value?: string | null) {
-  return isValidMediaSourceId(value, mediaSource.value) || t('dialog.reorganize.mediaIdInvalid')
+  return isValidMediaSourceId(value) || t('dialog.reorganize.mediaIdInvalid')
 }
 
 // 选择搜索结果后同步媒体类型，减少手动填写出错。

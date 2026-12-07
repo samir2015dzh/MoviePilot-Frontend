@@ -14,10 +14,6 @@ export const catalogApiUrls = {
 export const defaultMediaSources: MediaSourceInfo[] = [
   { name: 'TheMovieDb', media_source: 'themoviedb', media_types: ['电影', '电视剧'] },
   { name: '豆瓣', media_source: 'douban', media_types: ['电影', '电视剧'] },
-  { name: 'Bangumi', media_source: 'bangumi', media_types: ['电影', '电视剧'] },
-  { name: 'AniList', media_source: 'anilist', media_types: ['电影', '电视剧'] },
-  { name: 'IMDb', media_source: 'imdb', media_types: ['电影', '电视剧'] },
-  { name: 'TVDB', media_source: 'tvdb', media_types: ['电影', '电视剧'] },
 ]
 
 /** 为未挂载应用初始化的组件测试注入后端媒体来源快照。 */

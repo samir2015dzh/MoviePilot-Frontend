@@ -25,7 +25,6 @@ interface SystemEnvInfo {
   INDEXER_VERSION?: string
   CONFIG_DIR?: string
   TZ?: string
-  USAGE_STATISTIC_SHARE?: boolean
 }
 
 interface SupportingSiteInfo {
@@ -80,125 +79,6 @@ const displayedSites = computed(() => {
   return uniqueSupportingSites.value.slice(0, 5)
 })
 
-// 版本统计对话框
-const versionStatisticDialog = ref(false)
-
-// 版本统计加载状态
-const versionStatisticLoading = ref(false)
-
-interface VersionStatisticRow {
-  version: string
-  count: number
-}
-
-interface ActiveUsersStatistic {
-  today?: number
-  last_7_days?: number
-  last_30_days?: number
-}
-
-interface UsageVersionStatistic {
-  total_users?: number
-  app_total_users?: number
-  active_users?: ActiveUsersStatistic
-  backend_versions?: VersionStatisticRow[]
-  frontend_versions?: VersionStatisticRow[]
-  app_versions?: VersionStatisticRow[]
-  ios_app_versions?: VersionStatisticRow[]
-  android_app_versions?: VersionStatisticRow[]
-  harmony_app_versions?: VersionStatisticRow[]
-  updated_at?: string
-}
-
-// 版本统计数据
-const versionStatistic = ref<UsageVersionStatistic>({})
-
-const MIN_VISIBLE_VERSION_INSTALLS = 10
-
-/** 过滤安装实例过少的版本，避免在版本统计中展示孤立记录。 */
-function filterVersionStatistics(items: unknown): VersionStatisticRow[] {
-  if (!Array.isArray(items)) return []
-
-  return items
-    .map(item => {
-      const record = (typeof item === 'object' && item !== null ? item : {}) as Record<string, unknown>
-
-      return {
-        version: String(record.version ?? '').trim(),
-        count: Number(record.count || 0),
-      }
-    })
-    .filter(item => item.version.length > 0 && item.count >= MIN_VISIBLE_VERSION_INSTALLS)
-}
-
-/** 统一各渠道 App 版本名称并合并 iOS / Android / HarmonyOS 全渠道安装统计。 */
-function mergeAppChannelVersions(stat: UsageVersionStatistic | null | undefined): VersionStatisticRow[] {
-  if (!stat) return []
-  const sourceGroups = Array.isArray(stat.app_versions)
-    ? [stat.app_versions]
-    : [stat.ios_app_versions, stat.android_app_versions, stat.harmony_app_versions]
-
-  const merged = new Map<string, number>()
-
-  for (const group of sourceGroups) {
-    if (!Array.isArray(group)) continue
-    for (const item of group) {
-      const count = Number(item?.count || 0)
-      if (!Number.isFinite(count) || count <= 0) continue
-      const normalizedVersion = String(item?.version ?? '')
-        .trim()
-        .replace(/^v(?=\d)/i, '')
-
-      if (!normalizedVersion || normalizedVersion.toLowerCase() === 'unknown') continue
-      merged.set(normalizedVersion, (merged.get(normalizedVersion) ?? 0) + count)
-    }
-  }
-
-  return Array.from(merged.entries())
-    .map(([version, count]) => ({ version, count }))
-    .sort((a, b) => b.count - a.count || a.version.localeCompare(b.version))
-}
-
-// 主程序版本统计
-const backendVersionStatistics = computed(() => filterVersionStatistics(versionStatistic.value?.backend_versions))
-
-// 全渠道 App 版本合并结果（未过滤，用于总安装数计算）
-const allAppVersionStatistics = computed(() => mergeAppChannelVersions(versionStatistic.value))
-
-// 全渠道 App 安装版本统计（合并后再按最少安装量过滤）
-const appVersionStatistics = computed(() => filterVersionStatistics(allAppVersionStatistics.value))
-
-// App 累计安装量
-const totalAppInstalls = computed(() => {
-  const explicitTotal = Number(versionStatistic.value?.app_total_users)
-  if (Number.isFinite(explicitTotal) && explicitTotal > 0) return explicitTotal
-
-  return allAppVersionStatistics.value.reduce((sum, item) => sum + item.count, 0)
-})
-
-const backendVisibleTotal = computed(() => backendVersionStatistics.value.reduce((sum, item) => sum + item.count, 0))
-const appVisibleTotal = computed(() => appVersionStatistics.value.reduce((sum, item) => sum + item.count, 0))
-const backendMaxCount = computed(() => Math.max(0, ...backendVersionStatistics.value.map(item => item.count)))
-const appMaxCount = computed(() => Math.max(0, ...appVersionStatistics.value.map(item => item.count)))
-
-/** 计算版本在当前面板中的进度条宽度百分比。 */
-function resolveVersionBarPercent(count: number, maxCount: number) {
-  if (!maxCount || count <= 0) return 0
-
-  return Math.max(4, Math.min(100, Math.round((count / maxCount) * 100)))
-}
-
-/** 格式化单个版本占可见总量的百分比文本。 */
-function formatVersionShare(count: number, total: number) {
-  if (!total || count <= 0) return '0%'
-  const ratio = (count / total) * 100
-
-  return `${ratio.toFixed(1)}%`
-}
-
-// 活跃用户统计
-const activeUsers = computed(() => versionStatistic.value?.active_users ?? {})
-
 // 系统运行秒数
 const systemUptimeSeconds = computed(() => {
   if (systemUptimeBaseSeconds.value === null) return null
@@ -214,15 +94,6 @@ const systemUptimeText = computed(() => {
 
   return formatUptimeDuration(systemUptimeSeconds.value)
 })
-
-/** 格式化版本安装统计数字为千分位展示。 */
-function formatVersionStatisticNumber(value: unknown) {
-  const numberValue = Number(value ?? 0)
-
-  if (!Number.isFinite(numberValue)) return '0'
-
-  return numberValue.toLocaleString()
-}
 
 /** 将秒数保存为运行时间基准，并记录本地同步时间。 */
 function syncSystemUptime(seconds: number | null) {
@@ -303,27 +174,6 @@ function formatUptimeDuration(totalSeconds: number) {
   return parts.slice(0, 2).join(' ')
 }
 
-// 查询版本统计
-async function queryVersionStatistic() {
-  if (!systemEnv.value.USAGE_STATISTIC_SHARE) return
-  versionStatisticLoading.value = true
-  try {
-    const statistic = await api.get<UsageVersionStatistic | null>('system/usage/statistic')
-    versionStatistic.value = statistic ?? {}
-  } catch (error) {
-    console.log(error)
-    versionStatistic.value = {}
-  } finally {
-    versionStatisticLoading.value = false
-  }
-}
-
-// 打开版本统计对话框
-async function showVersionStatisticDialog() {
-  versionStatisticDialog.value = true
-  await queryVersionStatistic()
-}
-
 // 查询系统环境变量
 async function querySystemEnv() {
   try {
@@ -400,18 +250,6 @@ onBeforeUnmount(() => {
                     <dd class="flex text-sm sm:col-span-2 sm:mt-0">
                       <span class="flex-grow flex flex-row items-center truncate">
                         <code class="truncate">{{ systemEnv.VERSION }}</code>
-                        <VTooltip v-if="systemEnv.USAGE_STATISTIC_SHARE" :text="t('setting.about.versionStatistic')">
-                          <template #activator="{ props }">
-                            <VBtn
-                              v-bind="props"
-                              icon="mdi-chart-bar"
-                              size="x-small"
-                              variant="text"
-                              class="ms-2 flex-shrink-0"
-                              @click="showVersionStatisticDialog"
-                            />
-                          </template>
-                        </VTooltip>
                       </span>
                     </dd>
                   </div>
@@ -596,128 +434,6 @@ onBeforeUnmount(() => {
         </div>
       </VCardText>
     </VCard>
-    <VDialog v-if="versionStatisticDialog" v-model="versionStatisticDialog" width="760" scrollable max-height="85vh">
-      <VCard>
-        <VCardItem>
-          <VDialogCloseBtn @click="versionStatisticDialog = false" />
-          <VCardTitle class="d-flex align-center">
-            <VIcon icon="mdi-chart-bar" class="me-2" color="primary" />
-            {{ t('setting.about.versionStatisticTitle') }}
-          </VCardTitle>
-        </VCardItem>
-        <VDivider />
-        <VProgressLinear v-if="versionStatisticLoading" indeterminate color="primary" />
-        <VCardText class="pt-4 pb-5">
-          <div class="version-stat-summary">
-            <div class="version-stat-metric">
-              <div class="text-caption text-medium-emphasis">{{ t('setting.about.totalInstallUsers') }}</div>
-              <div class="version-stat-number text-primary">
-                {{ formatVersionStatisticNumber(versionStatistic.total_users) }}
-              </div>
-            </div>
-            <div class="version-stat-metric">
-              <div class="text-caption text-medium-emphasis">{{ t('setting.about.totalAppInstalls') }}</div>
-              <div class="version-stat-number text-info">
-                {{ formatVersionStatisticNumber(totalAppInstalls) }}
-              </div>
-            </div>
-            <div class="version-stat-metric">
-              <div class="text-caption text-medium-emphasis">{{ t('setting.about.activeToday') }}</div>
-              <div class="version-stat-number">{{ formatVersionStatisticNumber(activeUsers.today) }}</div>
-            </div>
-            <div class="version-stat-metric">
-              <div class="text-caption text-medium-emphasis">{{ t('setting.about.active7Days') }}</div>
-              <div class="version-stat-number">{{ formatVersionStatisticNumber(activeUsers.last_7_days) }}</div>
-            </div>
-            <div class="version-stat-metric">
-              <div class="text-caption text-medium-emphasis">{{ t('setting.about.active30Days') }}</div>
-              <div class="version-stat-number">{{ formatVersionStatisticNumber(activeUsers.last_30_days) }}</div>
-            </div>
-          </div>
-
-          <div class="version-stat-panels mt-5">
-            <section class="version-stat-panel">
-              <header class="version-stat-panel__header">
-                <div class="d-flex align-center gap-2">
-                  <VIcon icon="mdi-server-network" size="18" color="primary" />
-                  <span class="text-subtitle-2 font-weight-bold">{{ t('setting.about.backendVersionStatistic') }}</span>
-                </div>
-                <VChip size="x-small" variant="tonal" color="primary">
-                  {{ formatVersionStatisticNumber(backendVisibleTotal) }}
-                </VChip>
-              </header>
-              <div v-if="backendVersionStatistics.length" class="version-stat-list">
-                <div v-for="item in backendVersionStatistics" :key="`backend-${item.version}`" class="version-stat-row">
-                  <div class="version-stat-row__meta">
-                    <div class="d-flex align-center gap-2 min-w-0">
-                      <code class="version-stat-code truncate">{{ item.version }}</code>
-                      <VChip
-                        v-if="systemEnv.VERSION && item.version === systemEnv.VERSION"
-                        size="x-small"
-                        color="primary"
-                        variant="tonal"
-                      >
-                        {{ t('setting.about.currentTag') }}
-                      </VChip>
-                    </div>
-                    <div class="version-stat-row__numbers">
-                      <span class="font-weight-medium">{{ formatVersionStatisticNumber(item.count) }}</span>
-                      <span class="version-stat-share">{{ formatVersionShare(item.count, backendVisibleTotal) }}</span>
-                    </div>
-                  </div>
-                  <div class="version-stat-bar">
-                    <div
-                      class="version-stat-bar__fill version-stat-bar__fill--primary"
-                      :style="{ width: `${resolveVersionBarPercent(item.count, backendMaxCount)}%` }"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div v-else class="version-stat-empty text-medium-emphasis">
-                {{ t('setting.about.noVersionStatisticData') }}
-              </div>
-            </section>
-
-            <section class="version-stat-panel">
-              <header class="version-stat-panel__header">
-                <div class="d-flex align-center gap-2">
-                  <VIcon icon="mdi-cellphone-link" size="18" color="info" />
-                  <span class="text-subtitle-2 font-weight-bold">{{ t('setting.about.appVersionStatistic') }}</span>
-                </div>
-                <VChip size="x-small" variant="tonal" color="info">
-                  {{ formatVersionStatisticNumber(appVisibleTotal) }}
-                </VChip>
-              </header>
-              <div v-if="appVersionStatistics.length" class="version-stat-list">
-                <div v-for="item in appVersionStatistics" :key="`app-${item.version}`" class="version-stat-row">
-                  <div class="version-stat-row__meta">
-                    <code class="version-stat-code truncate">{{ item.version }}</code>
-                    <div class="version-stat-row__numbers">
-                      <span class="font-weight-medium">{{ formatVersionStatisticNumber(item.count) }}</span>
-                      <span class="version-stat-share">{{ formatVersionShare(item.count, appVisibleTotal) }}</span>
-                    </div>
-                  </div>
-                  <div class="version-stat-bar">
-                    <div
-                      class="version-stat-bar__fill version-stat-bar__fill--info"
-                      :style="{ width: `${resolveVersionBarPercent(item.count, appMaxCount)}%` }"
-                    />
-                  </div>
-                </div>
-              </div>
-              <div v-else class="version-stat-empty text-medium-emphasis">
-                {{ t('setting.about.noVersionStatisticData') }}
-              </div>
-            </section>
-          </div>
-
-          <div v-if="versionStatistic.updated_at" class="mt-4 d-flex align-center text-caption text-medium-emphasis">
-            <VIcon icon="mdi-clock-outline" size="14" class="me-1" />
-            {{ t('setting.about.lastUpdated') }}: {{ versionStatistic.updated_at }}
-          </div>
-        </VCardText>
-      </VCard>
-    </VDialog>
   </VDialog>
 </template>
 
@@ -732,133 +448,5 @@ onBeforeUnmount(() => {
 
 .section {
   margin-block: 0.5rem 2.5rem;
-}
-
-.version-stat-summary {
-  display: grid;
-  gap: 0.75rem;
-  grid-template-columns: repeat(auto-fit, minmax(7.25rem, 1fr));
-}
-
-.version-stat-metric {
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 0.75rem;
-  background-color: rgba(var(--v-theme-on-surface), 0.025);
-  padding-block: 0.75rem;
-  padding-inline: 0.875rem;
-}
-
-.version-stat-number {
-  font-size: 1.375rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-  line-height: 1.85rem;
-  margin-block-start: 0.2rem;
-}
-
-.version-stat-panels {
-  display: grid;
-  gap: 1rem;
-  grid-template-columns: 1fr;
-}
-
-@media (width >= 640px) {
-  .version-stat-panels {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-.version-stat-panel {
-  display: flex;
-  flex-direction: column;
-  border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  border-radius: 0.875rem;
-  background-color: rgba(var(--v-theme-on-surface), 0.02);
-  overflow: hidden;
-}
-
-.version-stat-panel__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border-block-end: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  padding-block: 0.75rem;
-  padding-inline: 1rem;
-}
-
-.version-stat-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  max-block-size: 21rem;
-  overflow-y: auto;
-  padding-block: 0.875rem;
-  padding-inline: 1rem;
-}
-
-.version-stat-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-}
-
-.version-stat-row__meta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.85rem;
-  gap: 0.5rem;
-}
-
-.version-stat-row__numbers {
-  display: flex;
-  flex-shrink: 0;
-  align-items: baseline;
-  font-variant-numeric: tabular-nums;
-  gap: 0.45rem;
-}
-
-.version-stat-share {
-  color: rgba(var(--v-theme-on-surface), 0.56);
-  font-size: 0.75rem;
-  min-inline-size: 2.8rem;
-  text-align: end;
-}
-
-.version-stat-code {
-  border-radius: 0.3rem;
-  background-color: rgba(var(--v-theme-on-surface), 0.06);
-  font-size: 0.8125rem;
-  padding-block: 0.1rem;
-  padding-inline: 0.4rem;
-}
-
-.version-stat-bar {
-  border-radius: 999px;
-  background-color: rgba(var(--v-theme-on-surface), 0.08);
-  block-size: 0.375rem;
-  inline-size: 100%;
-  overflow: hidden;
-}
-
-.version-stat-bar__fill {
-  border-radius: 999px;
-  block-size: 100%;
-  transition: inline-size 0.25s ease;
-}
-
-.version-stat-bar__fill--primary {
-  background-color: rgb(var(--v-theme-primary));
-}
-
-.version-stat-bar__fill--info {
-  background-color: rgb(var(--v-theme-info));
-}
-
-.version-stat-empty {
-  font-size: 0.85rem;
-  padding-block: 2.25rem;
-  padding-inline: 1rem;
-  text-align: center;
 }
 </style>

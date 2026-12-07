@@ -232,7 +232,7 @@ function fieldDefinition(
     allow_custom_values: allowCustomValues,
     source_support: {
       douban: 'unavailable',
-      bangumi: 'native',
+      bilibili: 'native',
       themoviedb: 'partial',
     },
   }
@@ -273,7 +273,7 @@ const defaultProps = {
   sourceOptions: [
     { value: 'themoviedb', title: 'TheMovieDB' },
     { value: 'douban', title: '豆瓣' },
-    { value: 'bangumi', title: 'Bangumi' },
+    { value: 'bilibili', title: '哔哩哔哩' },
   ] as ClassificationSourceOption[],
 }
 
@@ -476,13 +476,13 @@ describe('ClassificationConditionBuilder', () => {
     const hints = screen.getByTestId('source-support-hints')
     expect(hints).toHaveTextContent('TheMovieDB：部分支持')
     expect(hints).toHaveTextContent('豆瓣：不可用')
-    expect(hints).not.toHaveTextContent('bangumi')
+    expect(hints).not.toHaveTextContent('哔哩哔哩')
     expect(screen.getByTestId('source-scope-note')).toHaveTextContent('多个来源表示任一来源即可命中')
 
     await result.rerender({
       ...defaultProps,
       modelValue: { field: 'media.title', operator: 'equals', value: '标题' },
-      sources: ['bangumi'],
+      sources: ['bilibili'],
     })
     expect(screen.queryByTestId('source-support-hints')).not.toBeInTheDocument()
   })
@@ -543,7 +543,7 @@ describe('分类字典的真实输入控件', () => {
     const definition = fieldDefinition('media.genre_names', '来源风格', 'string_list', ['contains_any'])
     definition.source_options = {
       douban: [{ value: '动画', label: '动画' }],
-      anilist: [{ value: 'Action', label: '动作' }],
+      migu: [{ value: 'Action', label: '动作' }],
     }
     const modelValue: ClassificationConditionNode = {
       field: definition.id,
@@ -555,12 +555,12 @@ describe('分类字典的真实输入控件', () => {
     })
     await user.click(screen.getByRole('textbox', { name: '条件值列表' }))
     expect(await screen.findByRole('option', { name: '动画 · 豆瓣' })).toBeInTheDocument()
-    expect(screen.queryByRole('option', { name: '动作 · Action · anilist' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: '动作 · Action · migu' })).not.toBeInTheDocument()
     await user.keyboard('{Escape}')
-    await result.rerender({ sources: ['anilist'] })
+    await result.rerender({ sources: ['migu'] })
     expect(result.emitted()['update:modelValue']).toBeUndefined()
     await user.click(screen.getByRole('textbox', { name: '条件值列表' }))
-    await user.click(await screen.findByRole('option', { name: '动作 · Action · anilist' }))
+    await user.click(await screen.findByRole('option', { name: '动作 · Action · migu' }))
     expect((result.emitted()['update:modelValue'] as unknown[][]).at(-1)?.[0]).toEqual({
       ...modelValue,
       value: ['自定义风格', 'Action'],

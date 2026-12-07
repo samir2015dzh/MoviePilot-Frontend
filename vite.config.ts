@@ -342,7 +342,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/components/dialog/SiteResourceDialog.vue',
         'src/components/dialog/SiteUserDataDialog.vue',
         'src/components/dialog/AddDownloadDialog.vue',
-        'src/components/dialog/AddSubtitleDownloadDialog.vue',
         'src/components/dialog/ReorganizeDialog.vue',
         'src/components/dialog/TransferQueueDialog.vue',
         'src/components/dialog/PluginConfigDialog.vue',
@@ -356,7 +355,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/components/cards/MediaCard.vue',
         'src/components/cards/SiteCard.vue',
         'src/components/cards/DownloadingCard.vue',
-        'src/components/cards/PluginFolderCard.vue',
         'src/components/cards/PluginCard.vue',
         'src/components/cards/PluginAppCard.vue',
         'src/components/dialog/PluginMarketDetailDialog.vue',
@@ -580,12 +578,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           functions: 80,
           lines: 80,
           statements: 80,
-        },
-        'src/components/cards/PluginFolderCard.vue': {
-          branches: 80,
-          functions: 85,
-          lines: 85,
-          statements: 85,
         },
         'src/components/dialog/PluginMarketSettingDialog.vue': {
           branches: 85,
@@ -906,12 +898,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           statements: 90,
         },
         'src/components/dialog/AddDownloadDialog.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/components/dialog/AddSubtitleDownloadDialog.vue': {
           branches: 75,
           functions: 80,
           lines: 80,

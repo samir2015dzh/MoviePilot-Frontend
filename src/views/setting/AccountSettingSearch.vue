@@ -34,7 +34,6 @@ const selectedSites = ref<number[]>([])
 interface SearchSystemSettings {
   Basic: {
     SEARCH_MULTIPLE_NAME: boolean
-    DOWNLOAD_SUBTITLE: boolean
     AUTO_DOWNLOAD_USER: string | string[] | null
     TORRENT_TAG: string
   }
@@ -43,7 +42,6 @@ interface SearchSystemSettings {
 const SystemSettings = ref<SearchSystemSettings>({
   Basic: {
     SEARCH_MULTIPLE_NAME: false,
-    DOWNLOAD_SUBTITLE: false,
     AUTO_DOWNLOAD_USER: null,
     TORRENT_TAG: 'MOVIEPILOT',
   },
@@ -262,14 +260,6 @@ useSilentSettingRefresh(() => loadPageData(true), {
                 v-model="SystemSettings.Basic.SEARCH_MULTIPLE_NAME"
                 :label="t('setting.search.multipleNameSearch')"
                 :hint="t('setting.search.multipleNameSearchHint')"
-                persistent-hint
-              />
-            </VCol>
-            <VCol cols="12" md="6">
-              <VSwitch
-                v-model="SystemSettings.Basic.DOWNLOAD_SUBTITLE"
-                :label="t('setting.search.downloadSubtitle')"
-                :hint="t('setting.search.downloadSubtitleHint')"
                 persistent-hint
               />
             </VCol>

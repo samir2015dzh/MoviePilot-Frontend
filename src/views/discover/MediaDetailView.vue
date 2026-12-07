@@ -4,7 +4,6 @@ import { getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
 import { getSharedData, invalidateSharedData, invalidateSharedDataKey } from '@/utils/sharedDataCache'
 import PersonCardSlideView from './PersonCardSlideView.vue'
 import MediaCardSlideView from './MediaCardSlideView.vue'
-import MediaCommentView from './MediaCommentView.vue'
 import api from '@/api'
 import { ApiRequestError, isApiRequestCancellation } from '@/api/client'
 import type {
@@ -265,11 +264,6 @@ const selectedSites = ref<number[]>([])
 // 搜索方式 title/imdbid
 const searchType = ref('title')
 
-interface MediaSearchOptions {
-  season?: number | null
-  episode?: number | null
-}
-
 interface EpisodeGroupInfo {
   id: string
   name: string
@@ -280,12 +274,6 @@ interface EpisodeGroupInfo {
 interface EpisodeGroupOption extends EpisodeGroupInfo {
   icon: string
 }
-
-// 站点选择后待执行的搜索类型
-const pendingSearchResultType = ref<'torrent' | 'subtitle'>('torrent')
-
-// 站点选择后待执行的季集参数
-const pendingSearchOptions = ref<MediaSearchOptions>({})
 
 // 可用剧集组
 const episodeGroups = ref<EpisodeGroupInfo[]>([])
@@ -720,16 +708,6 @@ function getTvdbLink() {
   return `https://www.thetvdb.com/series/${id}`
 }
 
-// 拼装Bangumi地址
-function getBangumiLink() {
-  return `https://bgm.tv/subject/${mediaDetail.value.bangumi_id}`
-}
-
-// 拼装 AniList 地址
-function getAniListLink() {
-  return `https://anilist.co/anime/${mediaDetail.value.anilist_id}`
-}
-
 // 拼装集图片地址
 function getEpisodeImage(stillPath: string) {
   if (!stillPath) return ''
@@ -858,11 +836,9 @@ function joinArray(arr: string[]) {
 }
 
 // 开始搜索
-function handleSearch(resultType: 'torrent' | 'subtitle' = 'torrent', options: MediaSearchOptions = {}) {
+function handleSearch() {
   const identity = getMediaSubscribeIdentity(mediaDetail.value)
   if (!identity) return
-  const season = options.season ?? mediaDetail.value.season
-  const episode = options.episode ?? null
   router.push({
     path: '/resource',
     query: {
@@ -872,10 +848,8 @@ function handleSearch(resultType: 'torrent' | 'subtitle' = 'torrent', options: M
       area: searchType.value,
       title: mediaDetail.value.title,
       year: mediaDetail.value.year,
-      season,
-      episode,
+      season: mediaDetail.value.season,
       sites: selectedSites.value.join(','),
-      result_type: resultType,
     },
   })
 }
@@ -900,32 +874,21 @@ const subscribeActions = useMediaSubscribe({
   onEditRemove: onSubscribeEditRemove,
 })
 
-// 搜索前弹出站点选择框，确认后执行资源或字幕搜索。
-async function clickSearch(
-  type: string,
-  resultType: 'torrent' | 'subtitle' = 'torrent',
-  options: MediaSearchOptions = {},
-) {
+// 搜索前弹出站点选择框，确认后执行资源搜索。
+async function clickSearch(type: string) {
   searchType.value = type
-  pendingSearchResultType.value = resultType
-  pendingSearchOptions.value = options
   await Promise.all([querySites(), querySelectedSites()])
   if (allSites.value?.length > 0) {
     openSearchSiteDialog()
   } else {
-    handleSearch(pendingSearchResultType.value, pendingSearchOptions.value)
+    handleSearch()
   }
 }
 
 // 搜索多站点
 function searchSites(sites: number[]) {
   selectedSites.value = sites
-  handleSearch(pendingSearchResultType.value, pendingSearchOptions.value)
-}
-
-// 搜索字幕
-async function handleSubtitleSearch() {
-  await clickSearch('title', 'subtitle')
+  handleSearch()
 }
 
 onBeforeMount(() => {
@@ -1021,12 +984,6 @@ onUnmounted(() => {
                 </VList>
               </VMenu>
             </VBtn>
-            <VBtn variant="tonal" color="info" class="media-action-button" rounded="pill" @click="handleSubtitleSearch">
-              <template #prepend>
-                <VIcon icon="mdi-subtitles-outline" />
-              </template>
-              {{ t('media.actions.searchSubtitle') }}
-            </VBtn>
           </div>
         </div>
       </div>
@@ -1120,32 +1077,6 @@ onUnmounted(() => {
                 >
                   <VIcon icon="mdi-link" size="16" />
                   <span class="ms-1">TheTvDb</span>
-                </div>
-              </a>
-              <a
-                v-if="mediaDetail.bangumi_id"
-                class="mb-2 mr-2 inline-flex last:mr-0"
-                :href="getBangumiLink()"
-                target="_blank"
-              >
-                <div
-                  class="media-source-link-chip inline-flex cursor-pointer items-center rounded-full border border-[var(--mp-border)] bg-[var(--mp-muted)] px-2.5 py-1 text-sm text-[var(--mp-fg)] transition hover:border-[var(--mp-input)] hover:bg-[var(--mp-list-row-hover)]"
-                >
-                  <VIcon icon="mdi-link" size="16" />
-                  <span class="ms-1">Bangumi</span>
-                </div>
-              </a>
-              <a
-                v-if="mediaDetail.anilist_id"
-                class="mb-2 mr-2 inline-flex last:mr-0"
-                :href="getAniListLink()"
-                target="_blank"
-              >
-                <div
-                  class="media-source-link-chip inline-flex cursor-pointer items-center rounded-full border border-[var(--mp-border)] bg-[var(--mp-muted)] px-2.5 py-1 text-sm text-[var(--mp-fg)] transition hover:border-[var(--mp-input)] hover:bg-[var(--mp-list-row-hover)]"
-                >
-                  <VIcon icon="mdi-link" size="16" />
-                  <span class="ms-1">AniList</span>
                 </div>
               </a>
             </div>
@@ -1438,31 +1369,6 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div v-else-if="mediaDetail.bangumi_id || mediaDetail.anilist_id" class="media-overview-right">
-          <div class="media-facts">
-            <div v-if="mediaDetail.vote_average" class="media-ratings">
-              <VRating v-model="mediaDetail.vote_average" density="compact" length="10" class="ma-2" readonly />
-            </div>
-            <div v-if="mediaDetail.bangumi_id" class="media-fact">
-              <span>ID</span>
-              <span class="media-fact-value num">{{ mediaDetail.bangumi_id }}</span>
-            </div>
-            <div v-if="mediaDetail.anilist_id" class="media-fact">
-              <span>ID</span>
-              <span class="media-fact-value num">{{ mediaDetail.anilist_id }}</span>
-            </div>
-            <div v-if="mediaDetail.original_title" class="media-fact">
-              <span>{{ t('media.info.originalTitle') }}</span>
-              <span class="media-fact-value">{{ mediaDetail.original_title }}</span>
-            </div>
-            <div v-if="mediaDetail.release_date" class="media-fact border-b-0">
-              <span>{{ t('media.info.releaseDate') }}</span>
-              <span class="media-fact-value num">
-                {{ mediaDetail.release_date }}
-              </span>
-            </div>
-          </div>
-        </div>
       </div>
       <div v-if="mediaDetail.tmdb_id">
         <PersonCardSlideView
@@ -1484,22 +1390,6 @@ onUnmounted(() => {
           type="douban"
         />
       </div>
-      <div v-else-if="mediaDetail.bangumi_id">
-        <PersonCardSlideView
-          :apipath="`bangumi/credits/${mediaDetail.bangumi_id}`"
-          :linkurl="`/credits/bangumi/credits/${mediaDetail.bangumi_id}?title=${t('media.castAndCrew')}&type=bangumi`"
-          :title="t('media.castAndCrew')"
-          type="bangumi"
-        />
-      </div>
-      <div v-else-if="mediaDetail.anilist_id">
-        <PersonCardSlideView
-          :apipath="`anilist/credits/${mediaDetail.anilist_id}`"
-          :linkurl="`/credits/anilist/credits/${mediaDetail.anilist_id}?title=${t('media.castAndCrew')}&type=anilist`"
-          :title="t('media.castAndCrew')"
-          type="anilist"
-        />
-      </div>
       <div v-if="mediaDetail.tmdb_id">
         <MediaCardSlideView
           :apipath="`tmdb/recommend/${mediaDetail.tmdb_id}/${mediaProps.type}`"
@@ -1518,29 +1408,12 @@ onUnmounted(() => {
           :title="t('media.recommendations')"
         />
       </div>
-      <div v-else-if="mediaDetail.bangumi_id">
-        <MediaCardSlideView
-          :apipath="`bangumi/recommend/${mediaDetail.bangumi_id}`"
-          :linkurl="`/browse/bangumi/recommend/${mediaDetail.bangumi_id}?title=${t('media.recommendations')}`"
-          :title="t('media.recommendations')"
-        />
-      </div>
-      <div v-else-if="mediaDetail.anilist_id">
-        <MediaCardSlideView
-          :apipath="`anilist/recommend/${mediaDetail.anilist_id}`"
-          :linkurl="`/browse/anilist/recommend/${mediaDetail.anilist_id}?title=${t('media.recommendations')}`"
-          :title="t('media.recommendations')"
-        />
-      </div>
       <div v-if="mediaDetail.tmdb_id">
         <MediaCardSlideView
           :apipath="`tmdb/similar/${mediaDetail.tmdb_id}/${mediaProps.type}`"
           :linkurl="`/browse/tmdb/similar/${mediaDetail.tmdb_id}/${mediaProps.type}?title=${t('media.similar')}`"
           :title="t('media.similar')"
         />
-      </div>
-      <div v-if="mediaDetail.douban_id">
-        <MediaCommentView :doubanid="mediaDetail.douban_id" :type="mediaProps.type" />
       </div>
     </div>
   </div>
@@ -1803,7 +1676,7 @@ a.crew-name {
 
 .media-action-secondary {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--media-action-gap);
 }
 

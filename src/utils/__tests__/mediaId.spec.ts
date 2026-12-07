@@ -11,24 +11,23 @@ describe('media source identity utils', () => {
 
   it.each([
     ['themoviedb', ['themoviedb']],
-    [' douban, bangumi,unknown,douban ', ['douban', 'bangumi', 'unknown']],
+    [' douban, bilibili,unknown,douban ', ['douban', 'bilibili', 'unknown']],
     [' Acme.Video,invalid:source,acme.video ', ['acme.video']],
     [
-      ['douban', 'anilist,bangumi', null, 'douban'],
-      ['douban', 'anilist', 'bangumi'],
+      ['douban', 'migu,bilibili', null, 'douban'],
+      ['douban', 'migu', 'bilibili'],
     ],
     [undefined, []],
   ])('normalizes route media sources from %j', (value, expected) => {
     expect(parseMediaDataSources(value)).toEqual(expected)
   })
 
-  it('validates source-specific IDs without assuming every provider uses numeric IDs', () => {
-    expect(isValidMediaSourceId('', 'themoviedb')).toBe(true)
-    expect(isValidMediaSourceId('   ', 'douban')).toBe(true)
-    expect(isValidMediaSourceId(0, 'themoviedb')).toBe(false)
-    expect(isValidMediaSourceId('0', 'bilibili')).toBe(false)
-    expect(isValidMediaSourceId('tt0111161', 'imdb')).toBe(true)
-    expect(isValidMediaSourceId('0111161', 'imdb')).toBe(false)
-    expect(isValidMediaSourceId('BV1xx411c7mD', 'bilibili')).toBe(true)
+  it('validates native IDs without assuming every provider uses numeric IDs', () => {
+    expect(isValidMediaSourceId('')).toBe(true)
+    expect(isValidMediaSourceId('   ')).toBe(true)
+    expect(isValidMediaSourceId(0)).toBe(false)
+    expect(isValidMediaSourceId('0')).toBe(false)
+    expect(isValidMediaSourceId('0111161')).toBe(true)
+    expect(isValidMediaSourceId('BV1xx411c7mD')).toBe(true)
   })
 })

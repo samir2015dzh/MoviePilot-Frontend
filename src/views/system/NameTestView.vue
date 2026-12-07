@@ -50,8 +50,6 @@ interface MediaIdentity {
 
 /** 媒体源的展示信息，在结果和解析阶段共用。 */
 interface MediaSourceDisplay {
-  icon?: string
-  iconColor?: string
   image?: string
   key: string
   label: string
@@ -66,21 +64,13 @@ interface NameTestForm {
 }
 
 const MEDIA_SOURCE_LABELS: Record<string, string> = {
-  anilist: 'AniList',
-  bangumi: 'Bangumi',
   douban: 'Douban',
   themoviedb: 'TheMovieDb',
 }
 
 const MEDIA_SOURCE_LOGOS: Record<string, string> = {
-  bangumi: getLogoUrl('bangumi'),
   douban: getLogoUrl('douban'),
   themoviedb: getLogoUrl('tmdb'),
-}
-
-// 无专属 logo 的数据源使用品牌色图标展示
-const MEDIA_SOURCE_ICONS: Record<string, { icon: string; color: string }> = {
-  anilist: { icon: 'mdi-alpha-a-circle', color: '#02a9ff' },
 }
 
 const emit = defineEmits<{ close: [] }>()
@@ -178,10 +168,6 @@ function getMediaOfficialLink(media: MediaInfo, source: string, mediaId: string)
     }
     case 'douban':
       return `https://movie.douban.com/subject/${encodedId}`
-    case 'bangumi':
-      return `https://bgm.tv/subject/${encodedId}`
-    case 'anilist':
-      return `https://anilist.co/anime/${encodedId}`
     default:
       return undefined
   }
@@ -205,11 +191,8 @@ function getMediaIdentity(media?: MediaInfo): MediaIdentity | undefined {
 const mediaIdentity = computed(() => getMediaIdentity(mediaInfo.value))
 const recognizedMediaSource = computed<MediaSourceDisplay>(() => {
   const sourceKey = mediaIdentity.value?.sourceKey || nameTestForm.source
-  const iconInfo = MEDIA_SOURCE_ICONS[sourceKey]
 
   return {
-    icon: iconInfo?.icon,
-    iconColor: iconInfo?.color,
     image: MEDIA_SOURCE_LOGOS[sourceKey],
     key: sourceKey,
     label: mediaIdentity.value?.source || MEDIA_SOURCE_LABELS[sourceKey] || sourceKey,
@@ -647,12 +630,6 @@ async function saveCustomWords() {
                     class="media-source-logo"
                     :src="step.source.image"
                     :alt="step.source.label"
-                  />
-                  <VIcon
-                    v-else-if="step.source.icon"
-                    class="media-source-logo"
-                    :color="step.source.iconColor || '#02a9ff'"
-                    :icon="step.source.icon"
                   />
                   <span>{{ step.source.label }}</span>
                 </span>

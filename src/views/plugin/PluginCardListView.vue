@@ -9,15 +9,6 @@ import {
   installPluginFromSource,
   requiresExplicitPluginSourceInstall,
 } from '@/api/pluginSource'
-import {
-  assignPluginToFolder,
-  createPluginFolder,
-  deletePluginFolder,
-  listPluginFolders,
-  removePluginFromFolder,
-  replacePluginFolderMembers,
-  updatePluginFolder,
-} from '@/api/pluginFolders'
 import type {
   Plugin,
   PluginInstallOutcome,
@@ -29,7 +20,7 @@ import NoDataFound from '@/components/states/NoDataFound.vue'
 import { getPluginTabs } from '@/router/i18n-menu'
 import { useDynamicButton, type DynamicButtonMenuItem } from '@/composables/useDynamicButton'
 import { useI18n } from 'vue-i18n'
-import PluginMixedSortCard from '@/components/cards/PluginMixedSortCard.vue'
+import PluginCard from '@/components/cards/PluginCard.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import { usePWA } from '@/composables/usePWA'
 import { useDynamicHeaderTab } from '@/composables/useDynamicHeaderTab'
@@ -47,32 +38,22 @@ const userStore = useUserStore()
 const pluginRuntimeStore = usePluginRuntimeStore()
 const pluginSidebarNavStore = usePluginSidebarNavStore()
 
-/** 用户保存的插件与文件夹混合顺序。 */
+/**
+ * 用户保存的插件展示顺序（user/config/PluginOrder）。
+ *
+ * 插件文件夹删除前这里还会混存 type 为 folder 的文件夹项；读取时丢弃，保存时只写插件项。
+ */
 interface PluginOrderItem {
   id: string
-  type: 'folder' | 'plugin'
+  type: 'plugin'
   order: number
 }
 
-/** 插件文件夹的成员和展示配置。 */
-interface PluginFolderConfig {
-  plugins: string[]
-  order: number
-  background: string
-  icon: string
-  color: string
-  gradient: string
-  showIcon: boolean
-}
-
-type PluginFolderEntry = PluginFolderConfig | string[]
-type PluginFolderMap = Record<string, PluginFolderEntry>
 type PluginSortKey = 'count' | 'average_rating' | 'plugin_name' | 'plugin_author' | 'repo_url' | 'add_time'
 
 // 市场卡片、拖拽排序和市场设置只在对应标签/操作中需要，延迟到真正使用时加载。
 const Draggable = defineAsyncComponent(() => import('vuedraggable').then(module => module.default))
 const PluginAppCard = defineAsyncComponent(() => import('@/components/cards/PluginAppCard.vue'))
-const PluginFolderCreateDialog = defineAsyncComponent(() => import('@/components/dialog/PluginFolderCreateDialog.vue'))
 const PluginMarketSettingDialog = defineAsyncComponent(
   () => import('@/components/dialog/PluginMarketSettingDialog.vue'),
 )
@@ -149,17 +130,6 @@ registerHeaderTab({
         refreshMarket()
       },
       show: computed(() => activeTab.value === 'market'),
-    },
-    {
-      icon: 'mdi-arrow-left',
-      variant: 'text',
-      color: 'gray',
-      class: 'settings-icon-button',
-      permission: 'admin',
-      action: () => {
-        backToMain()
-      },
-      show: computed(() => activeTab.value === 'installed' && !!currentFolder.value),
     },
   ],
 })
@@ -303,7 +273,6 @@ const pluginActions: Ref<{ [key: string]: boolean }> = ref({})
 // 提示框
 const $toast = useToast()
 
-let folderCreateDialogController: ReturnType<typeof openSharedDialog> | null = null
 let searchDialogController: ReturnType<typeof openSharedDialog> | null = null
 
 // 过滤表单
@@ -317,14 +286,6 @@ const filterForm = reactive({
   // 插件库
   repo: [] as string[],
 })
-
-// 默认背景
-const defaultGradient =
-  'linear-gradient(rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.4) 100%), linear-gradient(135deg, rgba(33, 150, 243, 0.7) 0%, rgba(33, 150, 243, 0.8) 100%)'
-// 默认文件夹图标
-const defaultIcon = 'mdi-folder'
-// 默认文件夹颜色
-const defaultColor = '#2196F3'
 
 // 计算过滤表单是否全部为空
 const isFilterFormEmpty = computed(() => {
@@ -395,215 +356,54 @@ const labelFilterOptions = ref<string[]>([])
 // 插件库过滤项
 const repoFilterOptions = ref<string[]>([])
 
-// 插件文件夹配置
-const pluginFolders = ref<PluginFolderMap>({})
-
-// 文件夹排序
-const folderOrder = ref<string[]>([])
-
-// 当前查看的文件夹
-const currentFolder = ref('')
-
-// 新建文件夹对话框
-// 新文件夹名称
-const newFolderName = ref('')
-
-const pluginByIdMap = computed(() => new Map(dataList.value.map(plugin => [plugin.id, plugin])))
+// 插件 ID → 用户保存的展示顺序
 const orderValueMap = computed(() => {
   const map = new Map<string, number>()
 
   orderConfig.value.forEach((item, index) => {
-    map.set(`${item.type || 'plugin'}:${item.id}`, item.order ?? index)
+    map.set(item.id, item.order ?? index)
   })
 
   return map
 })
 
-const folderedPluginIds = computed(() => {
-  const pluginIds = new Set<string>()
-
-  Object.values(pluginFolders.value).forEach(folderData => {
-    const plugins = Array.isArray(folderData) ? folderData : folderData.plugins || []
-    plugins.forEach((pluginId: string) => pluginIds.add(pluginId))
-  })
-
-  return pluginIds
-})
-
 const canDragSort = computed(() => sortMode.value && activeTab.value === 'installed')
-const shouldVirtualizeInstalledMainList = computed(() => !sortMode.value && !currentFolder.value)
-const shouldVirtualizeInstalledFolderList = computed(() => !sortMode.value && !!currentFolder.value)
+const shouldVirtualizeInstalledList = computed(() => !sortMode.value)
 const installedScrollToIndex = computed(() => {
-  if (sortMode.value || currentFolder.value) {
+  if (sortMode.value) {
     return undefined
   }
 
   const targetPluginId = installScrollPluginId.value || pluginId.value
   if (!targetPluginId) return undefined
 
-  const targetIndex = mixedSortList.value.findIndex(item => item.type === 'plugin' && item.id === targetPluginId)
+  const targetIndex = sortablePluginList.value.findIndex(plugin => plugin.id === targetPluginId)
 
   return targetIndex >= 0 ? targetIndex : undefined
 })
 
-// 获取文件夹内筛选后的插件
-const getFilteredFolderPlugins = (folderName: string) => {
-  const folderData = pluginFolders.value[folderName]
-  const folderPluginIds = Array.isArray(folderData) ? folderData : folderData?.plugins || []
-
-  // 获取文件夹内的插件并应用筛选条件
-  const folderPlugins: Plugin[] = []
-  folderPluginIds.forEach((pluginId: string) => {
-    const plugin = pluginByIdMap.value.get(pluginId)
-    if (plugin) {
-      folderPlugins.push(plugin)
-    }
-  })
-
-  // 应用筛选条件
-  return folderPlugins.filter(plugin => {
-    if (!installedFilter.value && !hasUpdateFilter.value && !enabledFilter.value) return true
-    if (hasUpdateFilter.value && enabledFilter.value) {
-      return plugin.has_update && plugin.state
-    }
-    if (hasUpdateFilter.value) return plugin.has_update
-    if (enabledFilter.value) return plugin.state
-    if (installedFilter.value) {
-      return plugin.plugin_name?.toLowerCase().includes((installedFilter.value as string).toLowerCase())
-    }
-    if (installedFilter.value) {
-      return plugin.plugin_name?.toLowerCase().includes((installedFilter.value as string).toLowerCase())
-    }
-    if (installedFilter.value) {
-      return plugin.plugin_name?.toLowerCase().includes((installedFilter.value as string).toLowerCase())
-    }
-    return true
-  })
-}
-
-// 显示的插件列表（考虑文件夹筛选）
-const displayedPlugins = computed(() => {
-  if (!currentFolder.value) {
-    // 主列表：显示未归类的插件
-    return filteredDataList.value.filter(plugin => !folderedPluginIds.value.has(plugin.id))
-  } else {
-    // 文件夹内：返回筛选后的插件
-    return getFilteredFolderPlugins(currentFolder.value)
-  }
-})
-
-// 混合排序项目类型
-interface MixedSortItem {
-  type: 'folder' | 'plugin'
-  id: string
-  data: Plugin | { name: string; pluginCount: number; config: Partial<PluginFolderConfig> }
-  order: number
-}
-
-// 混合排序列表（包含文件夹和插件）
-const mixedSortList = ref<MixedSortItem[]>([])
-
-// 可拖拽的插件列表（文件夹内用）
-const draggableFolderPlugins = ref<Plugin[]>([])
+// 按用户顺序展示的已安装插件（排序模式下即拖拽列表）
+const sortablePluginList = ref<Plugin[]>([])
 
 // 是否正在拖拽排序中
 const isDraggingSortMode = ref(false)
 
-// 显示的文件夹列表（按排序显示）
-const displayedFolders = computed(() => {
-  if (currentFolder.value) return [] // 在文件夹内不显示其他文件夹
-
-  const folderNames = Object.keys(pluginFolders.value)
-
-  // 按排序显示文件夹
-  const sortedFolderNames = [...folderOrder.value].filter(name => folderNames.includes(name))
-  // 添加不在排序中的新文件夹
-  const unsortedFolders = folderNames.filter(name => !folderOrder.value.includes(name))
-  sortedFolderNames.push(...unsortedFolders)
-
-  return sortedFolderNames
-    .map(folderName => {
-      const folderData = pluginFolders.value[folderName]
-      const config = Array.isArray(folderData) ? {} : folderData
-
-      // 获取筛选后的插件数量
-      const filteredPlugins = getFilteredFolderPlugins(folderName)
-
-      return {
-        name: folderName,
-        pluginCount: filteredPlugins.length,
-        config: config,
-      }
-    })
-    .filter(folder => {
-      // 当有筛选条件时，只显示包含筛选后插件的文件夹
-      if (installedFilter.value || hasUpdateFilter.value || enabledFilter.value) {
-        return folder.pluginCount > 0
-      }
-      return true
-    })
-})
-
-// 更新混合排序列表
-function updateMixedSortList() {
+// 按保存的顺序重建已安装插件列表；未配置顺序的插件排在后面并保持原有相对顺序
+function updateSortablePluginList() {
   if (isDraggingSortMode.value) return // 拖拽排序时跳过更新
 
-  if (!currentFolder.value) {
-    // 主列表：创建混合列表
-    const items: MixedSortItem[] = []
-
-    // 始终使用全局排序配置来创建混合列表
-    const allItems: MixedSortItem[] = []
-
-    // 添加文件夹项目
-    displayedFolders.value.forEach(folder => {
-      allItems.push({
-        type: 'folder',
-        id: folder.name,
-        data: folder,
-        order: orderValueMap.value.get(`folder:${folder.name}`) ?? 999,
-      })
-    })
-
-    // 添加插件项目
-    displayedPlugins.value.forEach(plugin => {
-      allItems.push({
-        type: 'plugin',
-        id: plugin.id || '',
-        data: plugin,
-        order: orderValueMap.value.get(`plugin:${plugin.id}`) ?? 999,
-      })
-    })
-
-    // 按order排序
-    allItems.sort((a, b) => a.order - b.order)
-
-    // 转换为MixedSortItem格式
-    allItems.forEach((item, index) => {
-      items.push({
-        type: item.type,
-        id: item.id,
-        data: item.data,
-        order: index,
-      })
-    })
-
-    // 按order排序
-    items.sort((a, b) => a.order - b.order)
-    mixedSortList.value = items
-  } else {
-    // 文件夹内：只更新插件列表
-    draggableFolderPlugins.value = [...displayedPlugins.value]
-  }
+  sortablePluginList.value = [...filteredDataList.value].sort(
+    (a, b) => (orderValueMap.value.get(a.id) ?? 999) - (orderValueMap.value.get(b.id) ?? 999),
+  )
 }
 
-// 监听相关数据变化，更新混合排序列表
+// 监听相关数据变化，更新排序列表
 watch(
-  [displayedPlugins, displayedFolders, orderConfig, folderOrder, installedFilter, hasUpdateFilter, enabledFilter],
+  [filteredDataList, orderConfig],
   () => {
     // 只有在非拖拽状态下才更新
     if (!isDraggingSortMode.value) {
-      updateMixedSortList()
+      updateSortablePluginList()
     }
   },
   {
@@ -612,29 +412,21 @@ watch(
   },
 )
 
-// 监听文件夹切换，更新列表
-watch(currentFolder, () => {
-  // 只有在非拖拽状态下才更新
-  if (!isDraggingSortMode.value) {
-    updateMixedSortList()
-  }
-})
-
 // 加载插件顺序
 async function loadPluginOrderConfig() {
   try {
-    const response = await api.get<{ value?: Array<string | Partial<PluginOrderItem>> }>('/user/config/PluginOrder')
+    const response = await api.get<{ value?: Array<string | Partial<{ id: string; type: string; order: number }>> }>(
+      '/user/config/PluginOrder',
+    )
     if (response?.value) {
-      const serverData = response.value as Array<string | Partial<PluginOrderItem>>
-      // 兼容服务端的旧格式和新格式
+      const serverData = response.value
+      // 兼容服务端的旧格式（插件 ID 数组）和新格式（带类型的顺序项）
       if (serverData.length > 0 && typeof serverData[0] === 'object' && serverData[0] && 'type' in serverData[0]) {
-        orderConfig.value = serverData.map((item, index) => {
-          const orderItem = item as Partial<PluginOrderItem>
-          return {
-            id: orderItem.id || '',
-            type: orderItem.type === 'folder' ? 'folder' : 'plugin',
-            order: orderItem.order ?? index,
-          }
+        orderConfig.value = serverData.flatMap((item, index) => {
+          if (typeof item !== 'object' || !item) return []
+          // 已删除的插件文件夹留下的 folder 项直接丢弃，原文件夹内插件按各自顺序平铺。
+          if (item.type === 'folder' || !item.id) return []
+          return [{ id: item.id, type: 'plugin' as const, order: item.order ?? index }]
         })
       } else {
         // 旧格式，转换为新格式
@@ -651,53 +443,9 @@ async function loadPluginOrderConfig() {
   }
 }
 
-/** 保存插件混合顺序，业务失败与 HTTP 失败使用同一回滚路径。 */
+/** 保存插件顺序，业务失败与 HTTP 失败使用同一回滚路径。 */
 async function savePluginOrderConfig(items: PluginOrderItem[]) {
   await api.post('/user/config/PluginOrder', items, { feedback: 'silent' })
-}
-
-function clonePluginFolders(source: PluginFolderMap = pluginFolders.value): PluginFolderMap {
-  return Object.fromEntries(
-    Object.entries(source).map(([name, folder]) => [
-      name,
-      Array.isArray(folder) ? [...folder] : { ...folder, plugins: [...folder.plugins] },
-    ]),
-  )
-}
-
-interface FolderStateSnapshot {
-  currentFolder: string
-  folderOrder: string[]
-  folders: PluginFolderMap
-}
-
-/** 捕获一次文件夹写操作开始前的完整本地快照。 */
-function captureFolderState(): FolderStateSnapshot {
-  return {
-    currentFolder: currentFolder.value,
-    folderOrder: [...folderOrder.value],
-    folders: clonePluginFolders(),
-  }
-}
-
-function restoreFolderState(snapshot: FolderStateSnapshot) {
-  pluginFolders.value = clonePluginFolders(snapshot.folders)
-  folderOrder.value = [...snapshot.folderOrder]
-  currentFolder.value = snapshot.currentFolder
-}
-
-/** 多个持久化事实发生部分提交时，按服务端快照重建排序状态。 */
-async function reloadPersistedOrderingState() {
-  await loadPluginOrderConfig()
-  await loadPluginFolders()
-  sortPluginOrder()
-}
-
-/** 文件夹增量写失败后优先读取服务端，校准失败时才恢复本地快照。 */
-async function reloadPluginFoldersAfterFailure(snapshot: FolderStateSnapshot) {
-  if (!(await loadPluginFolders(true))) {
-    restoreFolderState(snapshot)
-  }
 }
 
 // 按order的顺序对插件进行排序
@@ -710,71 +458,32 @@ function sortPluginOrder() {
   }
   // PluginOrder 是用户级展示顺序，未配置的插件保留后端持久化安装清单顺序。
   dataList.value.sort((a, b) => {
-    const aIndex = orderValueMap.value.get(`plugin:${a.id}`) ?? Number.MAX_SAFE_INTEGER
-    const bIndex = orderValueMap.value.get(`plugin:${b.id}`) ?? Number.MAX_SAFE_INTEGER
+    const aIndex = orderValueMap.value.get(a.id) ?? Number.MAX_SAFE_INTEGER
+    const bIndex = orderValueMap.value.get(b.id) ?? Number.MAX_SAFE_INTEGER
 
     return aIndex - bIndex
   })
 }
 
-// 保存混合排序
-async function saveMixedSortOrder() {
-  const folderSnapshot = captureFolderState()
+// 记录拖拽开始，拖拽期间不按数据变化重建列表
+function onSortStart() {
+  isDraggingSortMode.value = true
+}
+
+// 保存拖拽后的插件顺序
+async function saveSortOrder() {
   const previousOrder = orderConfig.value.map(item => ({ ...item }))
   const previousFilteredData = [...filteredDataList.value]
 
   try {
-    // 分离文件夹和插件，并记录它们的全局排序位置
-    const newFolderOrder: string[] = []
-    const newPluginOrder: Plugin[] = []
-    const globalOrder: { type: 'folder' | 'plugin'; id: string; order: number }[] = []
-
-    mixedSortList.value.forEach((item, index) => {
-      globalOrder.push({
-        type: item.type,
-        id: item.id,
-        order: index,
-      })
-
-      if (item.type === 'folder') {
-        newFolderOrder.push(item.id)
-      } else if (item.type === 'plugin') {
-        newPluginOrder.push(item.data as Plugin)
-      }
-    })
-
-    // 更新文件夹排序并设置order属性
-    folderOrder.value = newFolderOrder
-    newFolderOrder.forEach((folderName, index) => {
-      if (pluginFolders.value[folderName]) {
-        // 找到该文件夹在全局排序中的位置
-        const globalOrderItem = globalOrder.find(item => item.type === 'folder' && item.id === folderName)
-        const folderData = pluginFolders.value[folderName]
-        if (!Array.isArray(folderData)) {
-          folderData.order = globalOrderItem ? globalOrderItem.order : index
-        }
-      }
-    })
-
-    // 添加文件夹中的插件到插件列表末尾
-    Object.values(pluginFolders.value).forEach(folderData => {
-      const plugins = Array.isArray(folderData) ? folderData : folderData.plugins || []
-      plugins.forEach((id: string) => {
-        const folderPlugin = pluginByIdMap.value.get(id)
-        if (folderPlugin && !newPluginOrder.find(p => p.id === id)) {
-          newPluginOrder.push(folderPlugin)
-        }
-      })
-    })
-
+    const newPluginOrder = [...sortablePluginList.value]
     // 更新插件列表
     filteredDataList.value = newPluginOrder
 
-    // 保存插件排序配置（包含全局排序信息）
-    const orderObj = globalOrder.map(item => ({
-      id: item.id,
-      type: item.type,
-      order: item.order,
+    const orderObj: PluginOrderItem[] = newPluginOrder.map((plugin, index) => ({
+      id: plugin.id,
+      type: 'plugin',
+      order: index,
     }))
     orderConfig.value = orderObj
 
@@ -782,7 +491,6 @@ async function saveMixedSortOrder() {
     await savePluginOrderConfig(orderObj)
   } catch (error) {
     console.error(error)
-    restoreFolderState(folderSnapshot)
     orderConfig.value = previousOrder
     filteredDataList.value = previousFilteredData
     $toast.error(t('plugin.operationFailed'))
@@ -790,75 +498,8 @@ async function saveMixedSortOrder() {
     // 清除拖拽标志
     isDraggingSortMode.value = false
 
-    // 在清除拖拽标志后更新混合排序列表显示
-    updateMixedSortList()
-  }
-}
-
-// 保存文件夹内插件顺序
-async function saveFolderPluginOrder() {
-  if (!currentFolder.value) return
-
-  const folderSnapshot = captureFolderState()
-  const previousOrder = orderConfig.value.map(item => ({ ...item }))
-  let orderPersisted = false
-
-  try {
-    // 更新文件夹内插件顺序
-    const folderData = pluginFolders.value[currentFolder.value]
-    if (folderData) {
-      const newPluginIds = draggableFolderPlugins.value.map(plugin => plugin.id)
-      const previousFolderData = folderSnapshot.folders[currentFolder.value]
-      const expectedPluginIds = Array.isArray(previousFolderData)
-        ? [...previousFolderData]
-        : [...(previousFolderData?.plugins || [])]
-
-      if (Array.isArray(folderData)) {
-        // 旧格式，直接替换数组
-        pluginFolders.value[currentFolder.value] = newPluginIds
-      } else {
-        // 新格式，更新plugins字段
-        folderData.plugins = newPluginIds
-      }
-
-      // 更新全局排序配置中文件夹内插件的顺序
-      const folderOrderItem = orderConfig.value.find(item => item.type === 'folder' && item.id === currentFolder.value)
-      const folderGlobalOrder = folderOrderItem?.order ?? 999
-
-      // 为文件夹内的插件分配连续的order值
-      newPluginIds.forEach((pluginId, index) => {
-        const existingItem = orderConfig.value.find(item => item.type === 'plugin' && item.id === pluginId)
-        if (existingItem) {
-          existingItem.order = folderGlobalOrder + 0.1 + index * 0.01 // 使用小数确保在文件夹后面
-        } else {
-          orderConfig.value.push({
-            id: pluginId,
-            type: 'plugin',
-            order: folderGlobalOrder + 0.1 + index * 0.01,
-          })
-        }
-      })
-
-      // 保存全局排序配置
-      await savePluginOrderConfig(orderConfig.value)
-      orderPersisted = true
-
-      // 只条件替换当前文件夹成员，避免覆盖其他文件夹和展示配置。
-      await replacePluginFolderMembers(currentFolder.value, newPluginIds, expectedPluginIds)
-    }
-  } catch (error) {
-    console.error(error)
-    if (orderPersisted) {
-      await reloadPersistedOrderingState()
-    } else {
-      restoreFolderState(folderSnapshot)
-      orderConfig.value = previousOrder
-    }
-    $toast.error(t('plugin.operationFailed'))
-  } finally {
-    // 清除拖拽标志
-    isDraggingSortMode.value = false
-    updateMixedSortList()
+    // 在清除拖拽标志后更新列表显示
+    updateSortablePluginList()
   }
 }
 
@@ -1000,7 +641,6 @@ async function installPlugin(
   // 避免更新期间因重新插入卡片或启用筛选而改变当前列表与滚动位置。
   if (!isUpdate) {
     sortMode.value = false
-    currentFolder.value = ''
     filterMarketPluginDialog.value = false
     installedFilter.value = null
     hasUpdateFilter.value = false
@@ -1057,7 +697,6 @@ async function installPlugin(
     // 首次安装成功后定位新插件；更新完成时尊重用户在等待期间选择的新位置。
     if (!isUpdate) {
       activeTab.value = 'installed'
-      currentFolder.value = ''
       installedFilter.value = null
       hasUpdateFilter.value = false
       enabledFilter.value = false
@@ -1263,7 +902,6 @@ async function revealRoutePlugin() {
   if (!targetPluginId) return
 
   activeTab.value = 'installed'
-  currentFolder.value = ''
   installedFilter.value = null
   hasUpdateFilter.value = false
   enabledFilter.value = false
@@ -1499,7 +1137,7 @@ function applyPluginRating(pluginRating: PluginRating) {
 
 // 加载所有数据
 /**
- * 依次刷新已安装列表、市场列表、统计与文件夹。
+ * 依次刷新已安装列表、市场列表与统计。
  * @param onInstalledReady 已安装列表就绪后立即执行的回调；深链打开目标插件只依赖已安装数据，不必等待远程市场请求。
  */
 async function refreshData(context: KeepAliveRefreshContext = {}, onInstalledReady?: () => Promise<void>) {
@@ -1507,8 +1145,6 @@ async function refreshData(context: KeepAliveRefreshContext = {}, onInstalledRea
   await onInstalledReady?.()
   await fetchUninstalledPlugins(false, context)
   await getPluginMarketMetrics()
-  // 重新加载文件夹配置，确保分身插件能正确显示在文件夹中
-  await loadPluginFolders()
 }
 
 /** 只有列表、评分和统计均来自同一轮请求时才发布市场快照。 */
@@ -1619,7 +1255,6 @@ async function pluginInstalled() {
   // 市场卡片和详情弹窗都可能通过 install 事件回调到这里；无论入口如何，
   // 安装成功后都必须收口到“我的插件”，避免市场列表中的其它本地候选被误认为已安装。
   activeTab.value = 'installed'
-  currentFolder.value = ''
   filterMarketPluginDialog.value = false
   installedFilter.value = null
   hasUpdateFilter.value = false
@@ -1665,8 +1300,6 @@ async function refreshActiveTabData(context: KeepAliveRefreshContext = {}) {
   await fetchInstalledPlugins(context)
   await fetchUninstalledPlugins(false, context)
   await getPluginMarketMetrics()
-  // 文件夹配置可能在其它入口被插件操作改变，重新进入时同步一次。
-  await loadPluginFolders()
 }
 
 // 处理掉github地址的前缀
@@ -1711,7 +1344,6 @@ function loadMarketMore({ done }: { done: (status: 'ok' | 'empty' | 'loading' | 
 onMounted(async () => {
   isPluginPageActive.value = true
   await loadPluginOrderConfig()
-  await loadPluginFolders() // 加载文件夹配置
   // 全局入口带目标插件进入时，已安装列表和运行时状态就绪即打开，市场列表与统计随后补齐。
   await refreshData({}, async () => {
     if (userStore.superUser) await pluginRuntimeStore.refresh()
@@ -1774,7 +1406,6 @@ onDeactivated(() => {
 
 onUnmounted(() => {
   isPluginPageActive.value = false
-  folderCreateDialogController?.close()
   searchDialogController?.close()
 })
 
@@ -1812,7 +1443,6 @@ const showSearchAction = computed(() => activeTab.value === 'installed' || activ
 const canAdmin = computed(() =>
   hasPermission(buildUserPermissionContext(userStore.superUser, userStore.permissions), 'admin'),
 )
-const showNewFolderAction = computed(() => activeTab.value === 'installed' && !currentFolder.value && canAdmin.value)
 const showMarketSettingAction = computed(() => activeTab.value === 'market' && canAdmin.value)
 
 const pluginDynamicMenuItems = computed(() => {
@@ -1827,15 +1457,6 @@ const pluginDynamicMenuItems = computed(() => {
       action: openPluginSearchDialog,
     },
   ]
-
-  if (showNewFolderAction.value) {
-    items.push({
-      titleKey: 'plugin.newFolder',
-      icon: 'mdi-folder-plus',
-      permission: 'admin',
-      action: showNewFolderDialog,
-    })
-  }
 
   if (showMarketSettingAction.value) {
     items.push({
@@ -1856,445 +1477,6 @@ useDynamicButton({
   permission: 'admin',
   show: computed(() => appMode.value && showSearchAction.value && isRefreshed.value),
 })
-
-// 获取插件文件夹配置
-async function loadPluginFolders(preserveOnError = false): Promise<boolean> {
-  try {
-    const foldersData = await listPluginFolders()
-
-    // 处理旧格式兼容性（array）和新格式（object with config）
-    const processedFolders: Record<string, PluginFolderConfig> = {}
-    const order: string[] = []
-
-    Object.keys(foldersData).forEach(folderName => {
-      const folderData = foldersData[folderName]
-
-      if (Array.isArray(folderData)) {
-        // 旧格式：直接是插件数组
-        processedFolders[folderName] = {
-          plugins: folderData,
-          order: order.length,
-          icon: defaultIcon,
-          color: defaultColor,
-          gradient: defaultGradient,
-          background: '',
-          showIcon: true,
-        }
-      } else if (folderData && typeof folderData === 'object') {
-        // 新格式：包含配置的对象
-        processedFolders[folderName] = {
-          plugins: folderData.plugins || [],
-          order: folderData.order ?? order.length,
-          icon: folderData.icon || defaultIcon,
-          color: folderData.color || defaultColor,
-          gradient: folderData.gradient || defaultGradient,
-          background: folderData.background || '',
-          showIcon: folderData.showIcon !== undefined ? folderData.showIcon : true,
-        }
-      }
-
-      order.push(folderName)
-    })
-
-    pluginFolders.value = processedFolders
-
-    // 设置文件夹排序 - 使用全局排序配置
-    const folderNames = Object.keys(processedFolders)
-    folderOrder.value = folderNames.sort((a, b) => {
-      const aOrder = orderValueMap.value.get(`folder:${a}`) ?? processedFolders[a].order ?? 999
-      const bOrder = orderValueMap.value.get(`folder:${b}`) ?? processedFolders[b].order ?? 999
-
-      return aOrder - bOrder
-    })
-    return true
-  } catch (error) {
-    console.error(error)
-    if (!preserveOnError) {
-      pluginFolders.value = {}
-      folderOrder.value = []
-    }
-    return false
-  }
-}
-
-// 创建新文件夹
-async function createNewFolder() {
-  const folderName = newFolderName.value.trim()
-  if (!folderName) {
-    $toast.error(t('plugin.folderNameEmpty'))
-    return
-  }
-
-  if (pluginFolders.value[folderName]) {
-    $toast.error(t('plugin.folderExists'))
-    return
-  }
-
-  const snapshot = captureFolderState()
-
-  try {
-    // 直接在本地添加文件夹
-    pluginFolders.value[folderName] = {
-      plugins: [],
-      order: folderOrder.value.length,
-      icon: defaultIcon,
-      color: defaultColor,
-      gradient: defaultGradient,
-      background: '',
-      showIcon: true,
-    }
-
-    // 添加到排序列表
-    folderOrder.value.push(folderName)
-
-    // 只创建目标文件夹，展示默认值由前端兼容层负责。
-    await createPluginFolder(folderName)
-
-    folderCreateDialogController?.close()
-    folderCreateDialogController = null
-    newFolderName.value = ''
-    $toast.success(t('plugin.folderCreateSuccess'))
-  } catch (error) {
-    console.error(error)
-    await reloadPluginFoldersAfterFailure(snapshot)
-    $toast.error(t('plugin.operationFailed'))
-  }
-}
-
-// 打开文件夹
-function openFolder(folderName: string) {
-  currentFolder.value = folderName
-}
-
-// 返回主列表
-function backToMain() {
-  currentFolder.value = ''
-}
-
-// 重命名文件夹
-async function renameFolder(
-  oldName: string,
-  newName: string,
-  onComplete?: (success: boolean) => void,
-): Promise<boolean> {
-  const normalizedName = newName.trim()
-  if (!normalizedName) {
-    $toast.error(t('plugin.folderNameEmpty'))
-    onComplete?.(false)
-    return false
-  }
-  if (pluginFolders.value[normalizedName]) {
-    $toast.error(t('plugin.folderExists'))
-    onComplete?.(false)
-    return false
-  }
-
-  const snapshot = captureFolderState()
-  const previousOrder = orderConfig.value.map(item => ({ ...item }))
-  let folderPersisted = false
-  try {
-    // 更新本地状态
-    const folderData = pluginFolders.value[oldName] || { plugins: [] }
-    pluginFolders.value[normalizedName] = folderData
-    delete pluginFolders.value[oldName]
-
-    // 更新排序列表
-    const orderIndex = folderOrder.value.indexOf(oldName)
-    if (orderIndex >= 0) {
-      folderOrder.value[orderIndex] = normalizedName
-    }
-
-    // 如果正在查看该文件夹，更新当前文件夹名
-    if (currentFolder.value === oldName) {
-      currentFolder.value = normalizedName
-    }
-
-    const nextOrder = orderConfig.value.map(item =>
-      item.type === 'folder' && item.id === oldName ? { ...item, id: normalizedName } : item,
-    )
-    orderConfig.value = nextOrder
-
-    await updatePluginFolder(oldName, { new_name: normalizedName })
-    folderPersisted = true
-    if (nextOrder.some((item, index) => item.id !== previousOrder[index]?.id)) {
-      await savePluginOrderConfig(nextOrder)
-    }
-
-    $toast.success(t('plugin.folderRenameSuccess'))
-    onComplete?.(true)
-    return true
-  } catch (error) {
-    console.error(error)
-    if (folderPersisted) {
-      await reloadPersistedOrderingState()
-    } else {
-      await reloadPluginFoldersAfterFailure(snapshot)
-      orderConfig.value = previousOrder
-    }
-    $toast.error(t('plugin.folderRenameFailed'))
-    onComplete?.(false)
-    return false
-  }
-}
-
-// 删除文件夹
-async function deleteFolder(folderName: string) {
-  const snapshot = captureFolderState()
-  const previousOrder = orderConfig.value.map(item => ({ ...item }))
-  let folderPersisted = false
-  try {
-    delete pluginFolders.value[folderName]
-
-    // 从排序列表中移除
-    folderOrder.value = folderOrder.value.filter(name => name !== folderName)
-
-    // 如果正在查看该文件夹，返回主列表
-    if (currentFolder.value === folderName) {
-      currentFolder.value = ''
-    }
-
-    const nextOrder = orderConfig.value.filter(item => !(item.type === 'folder' && item.id === folderName))
-    orderConfig.value = nextOrder
-
-    await deletePluginFolder(folderName)
-    folderPersisted = true
-    if (nextOrder.length !== previousOrder.length) {
-      await savePluginOrderConfig(nextOrder)
-    }
-
-    $toast.success(t('plugin.folderDeleteSuccess'))
-  } catch (error) {
-    console.error(error)
-    if (folderPersisted) {
-      await reloadPersistedOrderingState()
-    } else {
-      await reloadPluginFoldersAfterFailure(snapshot)
-      orderConfig.value = previousOrder
-    }
-    $toast.error(t('plugin.folderDeleteFailed'))
-  }
-}
-
-// 显示新建文件夹对话框
-function showNewFolderDialog() {
-  newFolderName.value = ''
-  folderCreateDialogController = openSharedDialog(
-    PluginFolderCreateDialog,
-    { name: newFolderName.value },
-    {
-      create: createNewFolder,
-      'update:name': (value: string) => {
-        newFolderName.value = value
-        folderCreateDialogController?.updateProps({ name: value })
-      },
-    },
-    { closeOn: ['close'] },
-  )
-}
-
-// 移出文件夹
-async function removeFromFolder(pluginId: string) {
-  if (!currentFolder.value) return
-
-  const snapshot = captureFolderState()
-  try {
-    // 从当前文件夹中移除插件
-    const folderData = pluginFolders.value[currentFolder.value]
-    const plugins = Array.isArray(folderData) ? folderData : folderData?.plugins || []
-    const index = plugins.indexOf(pluginId)
-    if (index > -1) {
-      plugins.splice(index, 1)
-      if (!Array.isArray(folderData)) {
-        folderData.plugins = plugins
-      }
-
-      await removePluginFromFolder(currentFolder.value, pluginId)
-
-      $toast.success(t('plugin.removeFromFolderSuccess'))
-    }
-  } catch (error) {
-    console.error(error)
-    await reloadPluginFoldersAfterFailure(snapshot)
-    $toast.error(t('plugin.operationFailed'))
-  }
-}
-
-// 更新文件夹配置
-async function updateFolderConfig(
-  folderName: string,
-  config: Partial<PluginFolderConfig>,
-  onComplete?: (success: boolean) => void,
-): Promise<boolean> {
-  const snapshot = captureFolderState()
-  try {
-    // 更新本地配置
-    if (pluginFolders.value[folderName]) {
-      pluginFolders.value[folderName] = {
-        ...pluginFolders.value[folderName],
-        ...config,
-      }
-
-      await updatePluginFolder(folderName, {
-        background: config.background,
-        color: config.color,
-        gradient: config.gradient,
-        icon: config.icon,
-        showIcon: config.showIcon,
-      })
-      $toast.success(t('folder.folderSettingsSaved'))
-    }
-    onComplete?.(true)
-    return true
-  } catch (error) {
-    console.error(error)
-    await reloadPluginFoldersAfterFailure(snapshot)
-    $toast.error(t('plugin.saveFolderConfigFailed'))
-    onComplete?.(false)
-    return false
-  }
-}
-
-// 当前拖拽的插件ID
-const currentDraggedPluginId = ref('')
-
-// 处理拖拽到文件夹的事件
-async function handleDropToFolder(event: DragEvent, folderName: string) {
-  event.preventDefault()
-  event.stopPropagation()
-  const target = event.currentTarget as HTMLElement
-  target.classList.remove('drag-over')
-
-  // 使用跟踪的插件ID
-  const pluginId = currentDraggedPluginId.value
-
-  if (!pluginId) {
-    return
-  }
-
-  const snapshot = captureFolderState()
-  try {
-    // 检查是否是文件夹名（忽略文件夹拖入文件夹的情况）
-    if (Object.keys(pluginFolders.value).includes(pluginId)) {
-      return
-    }
-
-    // 验证插件ID
-    const plugin = pluginByIdMap.value.get(pluginId)
-
-    if (!plugin) {
-      return
-    }
-
-    // 获取目标文件夹数据
-    const targetFolderData = pluginFolders.value[folderName] || { plugins: [] }
-    const targetPlugins = Array.isArray(targetFolderData) ? targetFolderData : targetFolderData.plugins || []
-
-    // 检查插件是否已在此文件夹中
-    if (targetPlugins.includes(pluginId)) {
-      $toast.warning('插件已在此文件夹中')
-      return
-    }
-
-    // 从其他文件夹中移除该插件
-    Object.keys(pluginFolders.value).forEach(fname => {
-      if (fname !== folderName) {
-        const folderData = pluginFolders.value[fname]
-        const plugins = Array.isArray(folderData) ? folderData : folderData.plugins || []
-        const index = plugins.indexOf(pluginId)
-        if (index > -1) {
-          plugins.splice(index, 1)
-          if (!Array.isArray(folderData)) {
-            folderData.plugins = plugins
-          }
-        }
-      }
-    })
-
-    // 从主列表中移除（如果存在）
-    const mainIndex = mixedSortList.value.findIndex(item => item.type === 'plugin' && item.id === pluginId)
-    if (mainIndex > -1) {
-      mixedSortList.value.splice(mainIndex, 1)
-    }
-
-    // 添加到目标文件夹
-    if (!pluginFolders.value[folderName]) {
-      pluginFolders.value[folderName] = {
-        plugins: [],
-        order: folderOrder.value.length,
-        icon: defaultIcon,
-        color: defaultColor,
-        gradient: defaultGradient,
-        background: '',
-        showIcon: true,
-      }
-    }
-
-    const targetFolder = pluginFolders.value[folderName]
-    if (Array.isArray(targetFolder)) {
-      targetFolder.push(pluginId)
-    } else {
-      targetFolder.plugins = targetFolder.plugins || []
-      targetFolder.plugins.push(pluginId)
-    }
-
-    await assignPluginToFolder(folderName, pluginId)
-
-    // 更新混合排序列表
-    updateMixedSortList()
-
-    $toast.success(`插件已移动到文件夹 "${folderName}"`)
-  } catch (error) {
-    console.error(error)
-    await reloadPluginFoldersAfterFailure(snapshot)
-    isDraggingSortMode.value = false
-    currentDraggedPluginId.value = ''
-    updateMixedSortList()
-    $toast.error('操作失败')
-  }
-}
-
-// 记录拖拽起点对应的插件 ID
-function onDragStartPlugin(evt: { oldIndex?: number; item?: HTMLElement }) {
-  // 设置拖拽模式标志
-  isDraggingSortMode.value = true
-
-  // 从oldIndex获取插件ID
-  const oldIndex = evt.oldIndex
-  if (oldIndex !== undefined) {
-    if (currentFolder.value) {
-      const plugin = draggableFolderPlugins.value[oldIndex]
-      if (plugin && plugin.id) {
-        currentDraggedPluginId.value = plugin.id
-        return
-      }
-    } else {
-      const item = mixedSortList.value[oldIndex]
-      if (item && item.id) {
-        currentDraggedPluginId.value = item.id
-        return
-      }
-    }
-  }
-
-  // 从拖拽元素获取
-  const item = evt.item
-  if (item && item.dataset && item.dataset.pluginId) {
-    currentDraggedPluginId.value = item.dataset.pluginId
-    return
-  }
-
-  // 查找data-plugin-id属性
-  const pluginCard = item?.querySelector('[data-plugin-id]')
-  if (pluginCard) {
-    currentDraggedPluginId.value = pluginCard.getAttribute('data-plugin-id') || ''
-    return
-  }
-
-  // 直接从元素属性获取
-  if (item && item.getAttribute && item.getAttribute('data-plugin-id')) {
-    currentDraggedPluginId.value = item.getAttribute('data-plugin-id') || ''
-  }
-}
 </script>
 
 <template>
@@ -2478,157 +1660,68 @@ function onDragStartPlugin(evt: { oldIndex?: number; item?: HTMLElement }) {
             </div>
           </VAlert>
 
-          <!-- 文件夹和插件网格 -->
-          <div v-if="(mixedSortList.length > 0 || displayedPlugins.length > 0) && isRefreshed">
-            <!-- 混合排序列表（文件夹和插件） -->
-            <template v-if="!currentFolder">
-              <!-- 主列表：使用draggable进行混合排序 -->
-              <Draggable
-                v-if="canDragSort"
-                v-model="mixedSortList"
-                @end="saveMixedSortOrder"
-                @start="onDragStartPlugin"
-                item-key="id"
-                tag="div"
-                class="grid gap-4 grid-plugin-card"
-                group="mixed"
-              >
-                <template #item="{ element }">
-                  <PluginMixedSortCard
-                    :item="element"
-                    :plugin-statistics="PluginStatistics"
-                    :plugin-actions="pluginActions"
+          <!-- 插件网格 -->
+          <div v-if="sortablePluginList.length > 0 && isRefreshed">
+            <Draggable
+              v-if="canDragSort"
+              v-model="sortablePluginList"
+              @end="saveSortOrder"
+              @start="onSortStart"
+              item-key="id"
+              tag="div"
+              class="grid gap-4 grid-plugin-card"
+              group="plugins"
+            >
+              <template #item="{ element }">
+                <div class="plugin-sort-item h-full" :data-plugin-id="element.id">
+                  <PluginCard
+                    :count="lookupPluginStatistic(element.id)"
+                    :plugin="element"
+                    :action="pluginActions[element.id] || false"
+                    :sortable="true"
                     :runtime-settling="isPluginRuntimeSettling(element.id)"
                     :installing="installingPluginIds.has(element.id)"
                     :updating="updatingPluginIds.has(element.id)"
-                    :sortable="true"
-                    @open-folder="openFolder"
-                    @delete-folder="deleteFolder"
-                    @rename-folder="(oldName, newName, onComplete) => renameFolder(oldName, newName, onComplete)"
-                    @update-folder-config="
-                      (folderName, config, onComplete) => updateFolderConfig(folderName, config, onComplete)
-                    "
-                    @refresh-data="refreshData"
+                    @remove="refreshData()"
+                    @save="refreshData()"
                     @rating="applyPluginRating"
                     @source-transition="transitionPluginSource"
                     @update="installPlugin"
-                    @action-done="
-                      pluginId => {
-                        pluginActions[pluginId] = false
-                      }
-                    "
-                    @drop-to-folder="(event, folderName) => handleDropToFolder(event, folderName)"
+                    @action-done="pluginActions[element.id] = false"
                   />
-                </template>
-              </Draggable>
-              <ProgressiveCardGrid
-                v-else-if="shouldVirtualizeInstalledMainList"
-                :items="mixedSortList"
-                :get-item-key="item => `${item.type}:${item.id}`"
-                :min-item-width="264"
-                :estimated-item-height="156"
-                :scroll-to-index="installedScrollToIndex"
-              >
-                <template #default="{ item }">
-                  <PluginMixedSortCard
-                    :item="item"
-                    :plugin-statistics="PluginStatistics"
-                    :plugin-actions="pluginActions"
-                    :runtime-settling="isPluginRuntimeSettling(item.id)"
-                    :installing="installingPluginIds.has(item.id)"
-                    :updating="updatingPluginIds.has(item.id)"
-                    :sortable="false"
-                    @open-folder="openFolder"
-                    @delete-folder="deleteFolder"
-                    @rename-folder="(oldName, newName, onComplete) => renameFolder(oldName, newName, onComplete)"
-                    @update-folder-config="
-                      (folderName, config, onComplete) => updateFolderConfig(folderName, config, onComplete)
-                    "
-                    @refresh-data="refreshData"
-                    @rating="applyPluginRating"
-                    @source-transition="transitionPluginSource"
-                    @update="installPlugin"
-                    @action-done="
-                      pluginId => {
-                        pluginActions[pluginId] = false
-                      }
-                    "
-                    @drop-to-folder="(event, folderName) => handleDropToFolder(event, folderName)"
-                  />
-                </template>
-              </ProgressiveCardGrid>
-            </template>
-
-            <template v-else>
-              <!-- 文件夹内：使用draggable排序 + 移出按钮 -->
-              <Draggable
-                v-if="canDragSort"
-                v-model="draggableFolderPlugins"
-                @end="saveFolderPluginOrder"
-                @start="onDragStartPlugin"
-                item-key="id"
-                tag="div"
-                class="grid gap-4 grid-plugin-card"
-                group="plugins"
-              >
-                <template #item="{ element }">
-                  <PluginMixedSortCard
-                    :item="{ type: 'plugin', id: element.id, data: element, order: 0 }"
-                    :plugin-statistics="PluginStatistics"
-                    :plugin-actions="pluginActions"
-                    :runtime-settling="isPluginRuntimeSettling(element.id)"
-                    :installing="installingPluginIds.has(element.id)"
-                    :updating="updatingPluginIds.has(element.id)"
-                    :sortable="true"
-                    :show-remove-button="true"
-                    @refresh-data="refreshData"
-                    @rating="applyPluginRating"
-                    @source-transition="transitionPluginSource"
-                    @update="installPlugin"
-                    @action-done="
-                      pluginId => {
-                        pluginActions[pluginId] = false
-                      }
-                    "
-                    @remove-from-folder="removeFromFolder"
-                  />
-                </template>
-              </Draggable>
-              <ProgressiveCardGrid
-                v-else-if="shouldVirtualizeInstalledFolderList"
-                :items="draggableFolderPlugins"
-                :get-item-key="item => item.id"
-                :min-item-width="264"
-                :estimated-item-height="156"
-              >
-                <template #default="{ item }">
-                  <PluginMixedSortCard
-                    :item="{ type: 'plugin', id: item.id, data: item, order: 0 }"
-                    :plugin-statistics="PluginStatistics"
-                    :plugin-actions="pluginActions"
-                    :runtime-settling="isPluginRuntimeSettling(item.id)"
-                    :installing="installingPluginIds.has(item.id)"
-                    :updating="updatingPluginIds.has(item.id)"
-                    :sortable="false"
-                    :show-remove-button="true"
-                    @refresh-data="refreshData"
-                    @rating="applyPluginRating"
-                    @source-transition="transitionPluginSource"
-                    @update="installPlugin"
-                    @action-done="
-                      pluginId => {
-                        pluginActions[pluginId] = false
-                      }
-                    "
-                    @remove-from-folder="removeFromFolder"
-                  />
-                </template>
-              </ProgressiveCardGrid>
-            </template>
+                </div>
+              </template>
+            </Draggable>
+            <ProgressiveCardGrid
+              v-else-if="shouldVirtualizeInstalledList"
+              :items="sortablePluginList"
+              :get-item-key="item => item.id"
+              :min-item-width="264"
+              :estimated-item-height="156"
+              :scroll-to-index="installedScrollToIndex"
+            >
+              <template #default="{ item }">
+                <PluginCard
+                  :count="lookupPluginStatistic(item.id)"
+                  :plugin="item"
+                  :action="pluginActions[item.id] || false"
+                  :sortable="false"
+                  :runtime-settling="isPluginRuntimeSettling(item.id)"
+                  :installing="installingPluginIds.has(item.id)"
+                  :updating="updatingPluginIds.has(item.id)"
+                  @remove="refreshData()"
+                  @save="refreshData()"
+                  @rating="applyPluginRating"
+                  @source-transition="transitionPluginSource"
+                  @update="installPlugin"
+                  @action-done="pluginActions[item.id] = false"
+                />
+              </template>
+            </ProgressiveCardGrid>
           </div>
 
           <NoDataFound
-            v-if="displayedFolders.length === 0 && displayedPlugins.length === 0 && isRefreshed"
+            v-if="filteredDataList.length === 0 && isRefreshed"
             error-code="404"
             :error-title="t('common.noData')"
             :error-description="
@@ -2714,15 +1807,6 @@ function onDragStartPlugin(evt: { oldIndex?: number; item?: HTMLElement }) {
         @click="openMarketSettingDialog"
       />
       <VFab
-        v-if="showNewFolderAction"
-        icon="mdi-folder-plus"
-        color="success"
-        variant="tonal"
-        appear
-        class="compact-fab compact-fab--secondary"
-        @click="showNewFolderDialog"
-      />
-      <VFab
         icon="mdi-magnify"
         color="primary"
         appear
@@ -2744,6 +1828,20 @@ function onDragStartPlugin(evt: { oldIndex?: number; item?: HTMLElement }) {
 .plugin-card-list-view--app-shell,
 :global(.layout-wrapper.layout-app-shell) .plugin-card-list-view--fab-clearance {
   padding-block-end: 1rem;
+}
+
+// 排序模式下 SortableJS 给被拖拽项加的状态类，保持拖拽边界清晰。
+.plugin-sort-item {
+  &.sortable-chosen {
+    opacity: 0.5;
+  }
+
+  &.sortable-ghost {
+    border: 2px dashed #2196f3;
+    border-radius: var(--app-surface-radius);
+    background: rgba(33, 150, 243, 10%);
+    opacity: 0.3;
+  }
 }
 
 // 避免 VList / VListItem 默认溢出裁切 outlined 浮动标签与聚焦描边，并为多选标签预留清晰间距。

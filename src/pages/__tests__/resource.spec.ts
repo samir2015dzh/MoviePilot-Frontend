@@ -1,4 +1,4 @@
-import type { Context, SearchDiagnostics, SearchSourcePage, SubtitleInfo } from '@/api/types'
+import type { Context, SearchDiagnostics, SearchSourcePage } from '@/api/types'
 import ResourcePage from '@/pages/resource.vue'
 import { DEFAULT_PERMISSIONS } from '@/utils/permission'
 import { createSearchDiagnostics } from '@tests/support/fixtures/searchDiagnostics'
@@ -107,7 +107,7 @@ interface SearchRouteCase {
   displayTitle: string
   expectedPath: string
   query: Record<string, string>
-  result: Context | SubtitleInfo
+  result: Context
   streamParams: Record<string, string>
 }
 
@@ -135,15 +135,6 @@ function createTorrent(overrides: TorrentOverrides = {}): Context {
   } as Context
 }
 
-function createSubtitle(title: string): SubtitleInfo {
-  return {
-    enclosure: `https://example.test/${title}.srt`,
-    site_name: 'Subtitle Site',
-    subtitle_id: title,
-    title,
-  }
-}
-
 const TorrentCardStub = defineComponent({
   props: {
     torrent: { type: Object, required: true },
@@ -157,26 +148,6 @@ const TorrentItemStub = defineComponent({
     torrent: { type: Object, required: true },
   },
   template: '<article data-testid="torrent-row">{{ torrent.torrent_info.title }}</article>',
-})
-
-const SubtitleCardStub = defineComponent({
-  props: {
-    subtitle: { type: Object, required: true },
-    mediaSource: String,
-    mediaId: String,
-  },
-  template:
-    '<article data-testid="subtitle-card" :data-media-source="mediaSource || \'\'" :data-media-id="mediaId || \'\'">{{ subtitle.title }}</article>',
-})
-
-const SubtitleItemStub = defineComponent({
-  props: {
-    subtitle: { type: Object, required: true },
-    mediaSource: String,
-    mediaId: String,
-  },
-  template:
-    '<article data-testid="subtitle-row" :data-media-source="mediaSource || \'\'" :data-media-id="mediaId || \'\'">{{ subtitle.title }}</article>',
 })
 
 const ProgressiveCardGridStub = defineComponent({
@@ -240,8 +211,6 @@ const pageStubs = {
   LoadingBanner: PassThroughStub,
   ProgressiveCardGrid: ProgressiveCardGridStub,
   ResourceSearchEmptyState: ResourceSearchEmptyStateStub,
-  SubtitleCard: SubtitleCardStub,
-  SubtitleItem: SubtitleItemStub,
   Teleport: true,
   TorrentCard: TorrentCardStub,
   TorrentFilterBar: TorrentFilterBarStub,
@@ -336,7 +305,7 @@ async function latestEventSource(expectedCount = 1) {
   return EventSourceFake.instances[expectedCount - 1]
 }
 
-function finishStream(source: EventSourceFake, items: Array<Context | SubtitleInfo>) {
+function finishStream(source: EventSourceFake, items: Context[]) {
   source.message({
     items,
     total_items: items.length,
@@ -403,7 +372,6 @@ const searchRouteCases: SearchRouteCase[] = [
       area: 'CN',
       media_id: '42',
       media_source: 'themoviedb',
-      result_type: 'torrent',
       season: '2',
       sites: '1',
       title: '媒体标题',
@@ -422,48 +390,14 @@ const searchRouteCases: SearchRouteCase[] = [
     },
   },
   {
-    apiEndpoint: 'search/subtitle/title',
-    apiParams: { keyword: '字幕标题', sites: '2' },
-    displayTitle: '字幕标题结果',
-    expectedPath: '/api/v1/search/subtitle/title/stream',
-    query: { keyword: '字幕标题', result_type: 'subtitle', sites: '2' },
-    result: createSubtitle('字幕标题结果'),
-    streamParams: { keyword: '字幕标题', sites: '2' },
-  },
-  {
-    apiEndpoint: 'search/subtitle/media/84',
-    apiParams: {
-      episode: '3',
-      media_source: 'themoviedb',
-      mtype: '电视剧',
-      season: '2',
-      sites: '2',
-      title: '字幕媒体',
-      year: '2025',
-    },
-    displayTitle: '字幕媒体结果',
-    expectedPath: '/api/v1/search/subtitle/media/84/stream',
-    query: {
-      episode: '3',
-      media_id: '84',
-      media_source: 'themoviedb',
-      result_type: 'subtitle',
-      season: '2',
-      sites: '2',
-      title: '字幕媒体',
-      type: '电视剧',
-      year: '2025',
-    },
-    result: createSubtitle('字幕媒体结果'),
-    streamParams: {
-      episode: '3',
-      media_source: 'themoviedb',
-      mtype: '电视剧',
-      season: '2',
-      sites: '2',
-      title: '字幕媒体',
-      year: '2025',
-    },
+    // 站点字幕功能已删除，旧链接或旧记录里的字幕模式回退为普通资源搜索。
+    apiEndpoint: 'search/title',
+    apiParams: { keyword: '旧字幕标题', sites: '2' },
+    displayTitle: '旧字幕模式资源结果',
+    expectedPath: '/api/v1/search/title/stream',
+    query: { keyword: '旧字幕标题', result_type: 'subtitle', sites: '2' },
+    result: createTorrent({ title: '旧字幕模式资源结果' }),
+    streamParams: { keyword: '旧字幕标题', sites: '2' },
   },
 ]
 
@@ -492,7 +426,7 @@ describe('resource page search flow', () => {
   })
 
   it('shows diagnostics only after the current successful terminal event', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '诊断测试', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '诊断测试' } })
     const source = await latestEventSource()
     source.message({ type: 'replace', items: [], diagnostics: createSearchDiagnostics(), value: 100 })
     expect(screen.queryByRole('status', { name: '本页搜索情况' })).not.toBeInTheDocument()
@@ -517,9 +451,9 @@ describe('resource page search flow', () => {
   })
 
   it('ignores diagnostics from a canceled stream and supports old backend events', async () => {
-    const rendered = await renderResource({ path: '/resource', query: { keyword: '旧搜索', result_type: 'torrent' } })
+    const rendered = await renderResource({ path: '/resource', query: { keyword: '旧搜索' } })
     const old = await latestEventSource()
-    await rendered.router.push({ path: '/resource', query: { keyword: '新搜索', result_type: 'torrent' } })
+    await rendered.router.push({ path: '/resource', query: { keyword: '新搜索' } })
     const current = await latestEventSource(2)
     old.message({ type: 'done', diagnostics: createSearchDiagnostics() })
     finishStream(current, [createTorrent({ title: '新结果' })])
@@ -528,7 +462,7 @@ describe('resource page search flow', () => {
   })
 
   it('replaces page diagnostics on continuation instead of presenting accumulated results as page counts', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '分页诊断', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '分页诊断' } })
     const first = await latestEventSource()
     finishPage(first, [createTorrent({ name: '第一页媒体', title: '第一页资源' })])
     await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
@@ -542,7 +476,7 @@ describe('resource page search flow', () => {
   })
 
   it('keeps pagination available after filtering returns zero rows and advances only on a click', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '分页零条', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '分页零条' } })
     const first = await latestEventSource()
     finishPage(first, [])
     const buttons = await screen.findAllByRole('button', { name: '继续加载' })
@@ -567,7 +501,7 @@ describe('resource page search flow', () => {
   })
 
   it.each([false, true])('shows each site failure once across keyword sources (batched=%s)', async batched => {
-    await renderResource({ path: '/resource', query: { keyword: '失败提示', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '失败提示' } })
     const first = await latestEventSource()
     const error = '站点请求或页面解析失败（返回登录或权限提示页）'
     const sources: SearchSourcePage[] = ['title', 'english-title', 'alias'].map(source => ({
@@ -593,7 +527,7 @@ describe('resource page search flow', () => {
   })
 
   it.each(['site', 'connection'])('retries the same page after a %s failure', async failure => {
-    await renderResource({ path: '/resource', query: { keyword: '失败续搜', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '失败续搜' } })
     finishPage(await latestEventSource(), [createTorrent({ title: '已显示资源' })])
     await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
     const failed = await latestEventSource(2)
@@ -615,13 +549,13 @@ describe('resource page search flow', () => {
   })
 
   it('ignores a late continuation after a new search starts', async () => {
-    const rendered = await renderResource({ path: '/resource', query: { keyword: '旧搜索', result_type: 'torrent' } })
+    const rendered = await renderResource({ path: '/resource', query: { keyword: '旧搜索' } })
     const first = await latestEventSource()
     finishPage(first, [createTorrent({ title: '原资源' })])
     await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
     const continuation = await latestEventSource(2)
     const late = continuation.onmessage
-    await rendered.router.push({ path: '/resource', query: { keyword: '新搜索', result_type: 'torrent' } })
+    await rendered.router.push({ path: '/resource', query: { keyword: '新搜索' } })
     const fresh = await latestEventSource(3)
     finishStream(fresh, [createTorrent({ title: '新结果' })])
     late?.(
@@ -640,7 +574,7 @@ describe('resource page search flow', () => {
 
   it.each(['card', 'row'])('appends the next page in %s view without reordering or scrolling', async view => {
     localStorage.setItem('MPTorrentsViewType', view)
-    await renderResource({ path: '/resource', query: { keyword: '追加搜索', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '追加搜索' } })
     const oldFirst = createTorrent({ name: '第一组', title: '原资源一' })
     const oldSecond = createTorrent({ name: '第二组', title: '原资源二' })
     oldFirst.torrent_info.pri_order = 2
@@ -689,7 +623,7 @@ describe('resource page search flow', () => {
   })
 
   it('keeps every repeated record within the original card grouping', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '原有分组', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '原有分组' } })
     const original = createTorrent({ title: '原版本' })
     const first = await latestEventSource()
     finishPage(first, [original])
@@ -710,7 +644,7 @@ describe('resource page search flow', () => {
     'does not merge next-page records sharing the same %s',
     async identity => {
       localStorage.setItem('MPTorrentsViewType', 'row')
-      await renderResource({ path: '/resource', query: { keyword: '保留重复资源', result_type: 'torrent' } })
+      await renderResource({ path: '/resource', query: { keyword: '保留重复资源' } })
       const original = createTorrent({ title: '第一页记录' })
       const repeated = createTorrent({
         title: '下一页记录',
@@ -735,7 +669,7 @@ describe('resource page search flow', () => {
   )
 
   it('preserves the selected site filter when the next page arrives', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '保留筛选', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '保留筛选' } })
     const first = await latestEventSource()
     finishPage(first, [createTorrent({ title: '原资源' })])
     await screen.findByText('原资源')
@@ -761,7 +695,6 @@ describe('resource page search flow', () => {
   it.each(searchRouteCases)(
     'projects route input into the $apiEndpoint stream and exact fallback request',
     async ({ apiEndpoint, apiParams, displayTitle, expectedPath, query, result, streamParams }) => {
-      const paged = query.result_type !== 'subtitle'
       mocks.apiGet.mockResolvedValueOnce({ data: [result], success: true })
       const rendered = await renderResource({ path: '/resource', query })
       const source = await latestEventSource()
@@ -770,7 +703,8 @@ describe('resource page search flow', () => {
       expect(streamUrl.pathname).toBe(expectedPath)
       expect(Object.fromEntries(streamUrl.searchParams)).toEqual({
         ...streamParams,
-        ...(paged ? { manual_paging: 'true', page: '0' } : {}),
+        manual_paging: 'true',
+        page: '0',
         _ts: expect.any(String),
         locale: 'zh-CN',
       })
@@ -782,20 +716,15 @@ describe('resource page search flow', () => {
         expect(mocks.apiGet).toHaveBeenCalledWith(apiEndpoint, { params: { ...apiParams, _ts: expect.any(String) } }),
       )
       expect(await screen.findByText(displayTitle)).toBeInTheDocument()
-      if (query.result_type === 'subtitle') {
-        expect(screen.getByTestId('subtitle-card')).toHaveAttribute('data-media-source', query.media_source ?? '')
-        expect(screen.getByTestId('subtitle-card')).toHaveAttribute('data-media-id', query.media_id ?? '')
-      }
+      expect(screen.getByTestId('torrent-card')).toBeInTheDocument()
       await waitFor(() => expect(rendered.router.currentRoute.value.query).toEqual({}))
 
       const storedParams = JSON.parse(localStorage.getItem('MP_ResourceSearchParams') || '{}')
       expect(storedParams).toEqual({
         area: query.area ?? '',
-        episode: query.episode ?? '',
         keyword: query.keyword ?? '',
         media_id: query.media_id ?? '',
         media_source: query.media_source ?? '',
-        result_type: query.result_type === 'subtitle' ? 'subtitle' : 'torrent',
         season: query.season ?? '',
         sites: query.sites ?? '',
         title: query.title ?? '',
@@ -811,7 +740,8 @@ describe('resource page search flow', () => {
     mocks.apiGet.mockResolvedValueOnce({
       success: true,
       data: {
-        params: { keyword: '上次关键词', result_type: 'invalid', sites: '3' },
+        // 旧版本保存的字幕搜索模式不再生效，按普通资源搜索恢复。
+        params: { keyword: '上次关键词', result_type: 'subtitle', sites: '3' },
         results: [restored],
       },
     })
@@ -823,11 +753,9 @@ describe('resource page search flow', () => {
     expect(mocks.apiGet).toHaveBeenCalledWith('search/last/context')
     expect(JSON.parse(localStorage.getItem('MP_ResourceSearchParams') || '{}')).toEqual({
       area: '',
-      episode: '',
       keyword: '上次关键词',
       media_id: '',
       media_source: '',
-      result_type: 'torrent',
       season: '',
       sites: '3',
       title: '',
@@ -844,7 +772,7 @@ describe('resource page search flow', () => {
     mocks.apiGet.mockResolvedValueOnce({
       success: true,
       data: {
-        params: { keyword: '上次关键词', result_type: 'torrent' },
+        params: { keyword: '上次关键词' },
         results: [malformed, createTorrent({ title: '重启后恢复的资源' })],
       },
     })
@@ -864,7 +792,7 @@ describe('resource page search flow', () => {
     mocks.apiGet.mockResolvedValueOnce({
       success: true,
       data: {
-        params: { keyword: '上次关键词', result_type: 'torrent' },
+        params: { keyword: '上次关键词' },
         results: Array.from({ length: 74 }, () => malformed),
       },
     })
@@ -880,7 +808,7 @@ describe('resource page search flow', () => {
   it('migrates a legacy composite media keyword only when restoring local search state', async () => {
     localStorage.setItem(
       'MP_ResourceSearchParams',
-      JSON.stringify({ keyword: 'tmdb:77', result_type: 'torrent', sites: '6', title: '旧版媒体' }),
+      JSON.stringify({ keyword: 'tmdb:77', sites: '6', title: '旧版媒体' }),
     )
 
     await renderResource()
@@ -908,7 +836,7 @@ describe('resource page search flow', () => {
   it('ignores a zero media ID instead of starting a media identity search', async () => {
     await renderResource({
       path: '/resource',
-      query: { media_id: '0', media_source: 'themoviedb', result_type: 'torrent' },
+      query: { media_id: '0', media_source: 'themoviedb' },
     })
 
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('search/last/context'))
@@ -919,7 +847,7 @@ describe('resource page search flow', () => {
   it('does not automatically repeat a completed empty search when KeepAlive reactivates', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '没有结果', result_type: 'torrent' },
+      query: { keyword: '没有结果' },
     })
     const source = await latestEventSource()
     finishStream(source, [])
@@ -934,7 +862,7 @@ describe('resource page search flow', () => {
   it('keeps the search context visible and can retry directly from the empty state', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '冷门资源', result_type: 'torrent' },
+      query: { keyword: '冷门资源' },
     })
     const source = await latestEventSource()
     finishStream(source, [])
@@ -954,7 +882,7 @@ describe('resource page search flow', () => {
   it('offers to clear filters when existing resources are hidden by the current filter', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '筛选空态', result_type: 'torrent' },
+      query: { keyword: '筛选空态' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ site: 'Site B', title: '筛选后可恢复资源' })])
@@ -978,15 +906,9 @@ describe('resource page search flow', () => {
   it.each([
     {
       item: createTorrent({ title: '流式资源预览' }),
-      query: { keyword: '流式资源', result_type: 'torrent' },
+      query: { keyword: '流式资源' },
       testId: 'torrent-card',
       title: '流式资源预览',
-    },
-    {
-      item: createSubtitle('流式字幕预览'),
-      query: { keyword: '流式字幕', result_type: 'subtitle' },
-      testId: 'subtitle-card',
-      title: '流式字幕预览',
     },
   ])('shows $title from an append event before the final result arrives', async ({ item, query, testId, title }) => {
     await renderResource({ path: '/resource', query })
@@ -1015,7 +937,7 @@ describe('resource page search flow', () => {
   it('shows the SSE business error instead of replacing it with the generic empty-state message', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '业务失败', result_type: 'torrent' },
+      query: { keyword: '业务失败' },
     })
     const source = await latestEventSource()
 
@@ -1032,7 +954,7 @@ describe('resource page search flow', () => {
   it('restores the default empty-state message when a new search succeeds without results', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '业务失败', result_type: 'torrent' },
+      query: { keyword: '业务失败' },
     })
     const failedSource = await latestEventSource()
     failedSource.message({
@@ -1044,7 +966,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '正常空结果', result_type: 'torrent' },
+      query: { keyword: '正常空结果' },
     })
     const emptySource = await latestEventSource(2)
     finishStream(emptySource, [])
@@ -1056,7 +978,7 @@ describe('resource page search flow', () => {
   it('shows a friendly message when all candidate resources are filtered out', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '过滤空结果', result_type: 'torrent' },
+      query: { keyword: '过滤空结果' },
     })
     const source = await latestEventSource()
 
@@ -1085,7 +1007,7 @@ describe('resource page search flow', () => {
   it('shows a friendly message when the done event reports filtered candidates for title search', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '标题过滤空结果', result_type: 'torrent' },
+      query: { keyword: '标题过滤空结果' },
     })
     const source = await latestEventSource()
 
@@ -1102,7 +1024,7 @@ describe('resource page search flow', () => {
   })
 
   it('distinguishes an invalid rule configuration from candidates that simply do not match', async () => {
-    await renderResource({ path: '/resource', query: { keyword: '旧规则搜索', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '旧规则搜索' } })
     const source = await latestEventSource()
     const diagnostics = createSearchDiagnostics()
     diagnostics.stage_counts = { candidates: 146, retained: 0 }
@@ -1121,7 +1043,7 @@ describe('resource page search flow', () => {
     'clears completed SSE pagination when the initial search falls back to HTTP (batched=%s)',
     async batched => {
       mocks.apiGet.mockResolvedValueOnce({ success: true, data: [createTorrent({ title: 'HTTP 回退资源' })] })
-      await renderResource({ path: '/resource', query: { keyword: '首页断流回退', result_type: 'torrent' } })
+      await renderResource({ path: '/resource', query: { keyword: '首页断流回退' } })
       const first = await latestEventSource()
       const items = Array.from({ length: batched ? 49 : 1 }, (_, index) =>
         createTorrent({ title: `SSE 资源-${index}` }),
@@ -1146,7 +1068,7 @@ describe('resource page search flow', () => {
     mocks.apiGet.mockResolvedValueOnce({ data: [], success: true })
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '降级空结果', result_type: 'torrent' },
+      query: { keyword: '降级空结果' },
     })
     const source = await latestEventSource()
 
@@ -1160,7 +1082,7 @@ describe('resource page search flow', () => {
   it('ignores heartbeat messages and accepts final results carried only by the done event', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '收尾结果', result_type: 'torrent' },
+      query: { keyword: '收尾结果' },
     })
     const source = await latestEventSource()
     const result = createTorrent({ title: '仅在完成消息返回' })
@@ -1184,7 +1106,7 @@ describe('resource page search flow', () => {
     const newResult = createTorrent({ title: '静默刷新结果' })
     await renderResource({
       path: '/resource',
-      query: { keyword: '可刷新', result_type: 'torrent' },
+      query: { keyword: '可刷新' },
     })
     const source = await latestEventSource()
     finishStream(source, [oldResult])
@@ -1214,7 +1136,7 @@ describe('resource page search flow', () => {
   it('reuses fresh results without searching sites again when KeepAlive reactivates', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '新鲜结果', result_type: 'torrent' },
+      query: { keyword: '新鲜结果' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '刚搜到的结果' })])
@@ -1230,7 +1152,7 @@ describe('resource page search flow', () => {
   it('keeps existing results when a background silent refresh returns no resources', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '站点限流', result_type: 'torrent' },
+      query: { keyword: '站点限流' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '离开前的结果' })])
@@ -1253,7 +1175,7 @@ describe('resource page search flow', () => {
   it('keeps existing results and clears a stale failure after a failed silent refresh is followed by an empty success', async () => {
     await renderResource({
       path: '/resource',
-      query: { keyword: '静默刷新空态', result_type: 'torrent' },
+      query: { keyword: '静默刷新空态' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '刷新前结果' })])
@@ -1277,7 +1199,7 @@ describe('resource page search flow', () => {
     localStorage.setItem('MPTorrentsViewType', 'removed-view')
     await renderResource({
       path: '/resource',
-      query: { keyword: '视图回退', result_type: 'torrent' },
+      query: { keyword: '视图回退' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '可见卡片结果' })])
@@ -1290,7 +1212,7 @@ describe('resource page search flow', () => {
     localStorage.setItem('MPTorrentsViewType', 'row')
     await renderResource({
       path: '/resource',
-      query: { keyword: '视图切换', result_type: 'torrent' },
+      query: { keyword: '视图切换' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '切换视图结果' })])
@@ -1308,7 +1230,7 @@ describe('resource page search flow', () => {
   it('clears filters for a new route search', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '首次搜索', result_type: 'torrent' },
+      query: { keyword: '首次搜索' },
     })
     const firstSource = await latestEventSource()
     finishStream(firstSource, [createTorrent({ title: '首次结果' })])
@@ -1317,7 +1239,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '第二次搜索', result_type: 'torrent' },
+      query: { keyword: '第二次搜索' },
     })
     const secondSource = await latestEventSource(2)
     finishStream(secondSource, [createTorrent({ title: '第二次结果' })])
@@ -1334,7 +1256,7 @@ describe('resource page search flow', () => {
     )
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '旧搜索', result_type: 'torrent' },
+      query: { keyword: '旧搜索' },
     })
     const firstSource = await latestEventSource()
     firstSource.fail()
@@ -1342,7 +1264,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '新搜索', result_type: 'torrent' },
+      query: { keyword: '新搜索' },
     })
     const secondSource = await latestEventSource(2)
     finishStream(secondSource, [createTorrent({ title: '新结果' })])
@@ -1362,7 +1284,7 @@ describe('resource page search flow', () => {
         resolveRequest = resolve
       }),
     )
-    const initialQuery = { keyword: '卸载中的降级请求', result_type: 'torrent' }
+    const initialQuery = { keyword: '卸载中的降级请求' }
     const rendered = await renderResource({ path: '/resource', query: initialQuery })
     const source = await latestEventSource()
     source.fail()
@@ -1378,7 +1300,7 @@ describe('resource page search flow', () => {
   })
 
   it('closes an active stream and ignores its completion when the page unmounts', async () => {
-    const initialQuery = { keyword: '卸载中的流', result_type: 'torrent' }
+    const initialQuery = { keyword: '卸载中的流' }
     const rendered = await renderResource({ path: '/resource', query: initialQuery })
     const source = await latestEventSource()
     expect(rendered.router.currentRoute.value.query).toEqual(initialQuery)
@@ -1396,7 +1318,7 @@ describe('resource page search flow', () => {
   it('settles an active refresh stream when a newer route search replaces it', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '初始搜索', result_type: 'torrent' },
+      query: { keyword: '初始搜索' },
     })
     const initialSource = await latestEventSource()
     finishStream(initialSource, [createTorrent({ title: '初始结果' })])
@@ -1407,7 +1329,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '替代搜索', result_type: 'torrent' },
+      query: { keyword: '替代搜索' },
     })
     const replacementSource = await latestEventSource(3)
     expect(refreshSource.closed).toBe(true)
@@ -1421,7 +1343,7 @@ describe('resource page search flow', () => {
   it('does not run a background search when another route updates the global query while the page is cached', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '前台搜索', result_type: 'torrent' },
+      query: { keyword: '前台搜索' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '前台结果' })])
@@ -1451,7 +1373,7 @@ describe('resource page search flow', () => {
   it('keeps an in-flight 25% search out of the visible Dashboard window after route deactivation', async () => {
     vi.useFakeTimers()
 
-    const rendered = await renderResourceRouteLifecycle({ keyword: '离页渐进搜索', result_type: 'torrent' })
+    const rendered = await renderResourceRouteLifecycle({ keyword: '离页渐进搜索' })
     const source = await latestEventSource()
     source.message({
       items: [createTorrent({ title: '离页前预览结果' })],
@@ -1501,7 +1423,7 @@ describe('resource page search flow', () => {
   })
 
   it('keeps a completed static result out of the visible Dashboard window after leaving resource', async () => {
-    const rendered = await renderResourceRouteLifecycle({ keyword: '已完成静态结果', result_type: 'torrent' })
+    const rendered = await renderResourceRouteLifecycle({ keyword: '已完成静态结果' })
     const source = await latestEventSource()
     const result = createTorrent({ title: '已完成静态资源' })
     finishStream(source, [result])
@@ -1529,7 +1451,7 @@ describe('resource page search flow', () => {
   it('keeps the query of other routes when a search finishes after navigating away', async () => {
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '待完成搜索', result_type: 'torrent' },
+      query: { keyword: '待完成搜索' },
     })
     await latestEventSource()
     const replaceSpy = vi.spyOn(rendered.router, 'replace')
@@ -1573,7 +1495,7 @@ describe('resource page search flow', () => {
     )
     const rendered = await renderResource({
       path: '/resource',
-      query: { keyword: '旧失败搜索', result_type: 'torrent' },
+      query: { keyword: '旧失败搜索' },
     })
     const firstSource = await latestEventSource()
     firstSource.fail()
@@ -1581,7 +1503,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '当前空搜索', result_type: 'torrent' },
+      query: { keyword: '当前空搜索' },
     })
     const secondSource = await latestEventSource(2)
     finishStream(secondSource, [])
@@ -1605,7 +1527,7 @@ describe('resource page search flow', () => {
 
     await rendered.router.push({
       path: '/resource',
-      query: { keyword: '当前搜索', result_type: 'torrent', sites: '2' },
+      query: { keyword: '当前搜索', sites: '2' },
     })
     const source = await latestEventSource()
     finishStream(source, [createTorrent({ title: '当前结果' })])
@@ -1614,7 +1536,7 @@ describe('resource page search flow', () => {
     resolveLastContext({
       success: true,
       data: {
-        params: { keyword: '过期搜索', result_type: 'torrent', sites: '1' },
+        params: { keyword: '过期搜索', sites: '1' },
         results: [createTorrent({ title: '过期结果' })],
       },
     })
@@ -1629,7 +1551,7 @@ describe('resource page search flow', () => {
 
   it.each([true, false])('retries an interrupted result batch with can_continue=%s', async canContinue => {
     localStorage.setItem('MPTorrentsViewType', 'row')
-    await renderResource({ path: '/resource', query: { keyword: '分块断线续页', result_type: 'torrent' } })
+    await renderResource({ path: '/resource', query: { keyword: '分块断线续页' } })
     finishPage(await latestEventSource(), [createTorrent({ title: '首页资源' })])
     await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
     const next = await latestEventSource(2)
@@ -1660,7 +1582,7 @@ describe('resource page search flow', () => {
     'does not append a completed page twice after disconnecting before done (batched=%s)',
     async batched => {
       localStorage.setItem('MPTorrentsViewType', 'row')
-      await renderResource({ path: '/resource', query: { keyword: '断线续页', result_type: 'torrent' } })
+      await renderResource({ path: '/resource', query: { keyword: '断线续页' } })
       finishPage(await latestEventSource(), [createTorrent({ title: '首页资源' })])
       await fireEvent.click((await screen.findAllByRole('button', { name: '继续加载' }))[0])
       const next = await latestEventSource(2)

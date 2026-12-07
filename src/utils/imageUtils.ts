@@ -3,8 +3,6 @@
  * 用于在生产环境中正确引用静态资源
  */
 
-import { getActivePinia } from 'pinia'
-
 // 导入所有 logo 图标
 import qbittorrentLogo from '@/assets/images/logos/qbittorrent.png'
 import embyLogo from '@/assets/images/logos/emby.png'
@@ -16,17 +14,13 @@ import mediaserverLogo from '@/assets/images/logos/mediaserver.png'
 import notificationLogo from '@/assets/images/logos/notification.png'
 import doubanLogo from '@/assets/images/logos/douban.png'
 import githubLogo from '@/assets/images/logos/github.png'
-import anilistLogo from '@/assets/images/logos/anilist.png'
-import imdbLogo from '@/assets/images/logos/imdb.png'
 import traceMoeLogo from '@/assets/images/logos/tracemoe.png'
 import tmdbLogo from '@/assets/images/logos/tmdb.png'
 import fanartLogo from '@/assets/images/logos/fanart.webp'
 import pythonLogo from '@/assets/images/logos/python.png'
 import pluginLogo from '@/assets/images/logos/plugin.png'
 import siteLogo from '@/assets/images/logos/site.webp'
-import bangumiLogo from '@/assets/images/logos/bangumi.png'
 import doubanBlackLogo from '@/assets/images/logos/douban-black.png'
-import { useGlobalSettingsStore } from '@/stores'
 
 // 图标映射表
 const logoMap: Record<string, string> = {
@@ -40,26 +34,13 @@ const logoMap: Record<string, string> = {
   notification: notificationLogo,
   douban: doubanLogo,
   github: githubLogo,
-  anilist: anilistLogo,
-  imdb: imdbLogo,
   tracemoe: traceMoeLogo,
   tmdb: tmdbLogo,
   fanart: fanartLogo,
   python: pythonLogo,
   plugin: pluginLogo,
   site: siteLogo,
-  bangumi: bangumiLogo,
   'douban-black': doubanBlackLogo,
-}
-
-const BANGUMI_IMAGE_HOSTS = new Set(['bgm.tv', 'bangumi.tv', 'bangumi.lol'])
-const BANGUMI_IMAGE_HOST_SUFFIXES = ['.bgm.tv', '.bangumi.tv', '.bangumi.lol']
-
-type BangumiImageProxyMode = 'query' | 'host' | 'path'
-
-interface BangumiImageProxyBase {
-  url: string
-  mode: BangumiImageProxyMode
 }
 
 /**
@@ -69,88 +50,6 @@ interface BangumiImageProxyBase {
  */
 export function getLogoUrl(logoName: string): string {
   return logoMap[logoName] || ''
-}
-
-/**
- * 判断是否为需要强制走后端代理的 Bangumi 图片。
- * @param url 图片地址
- * @returns 是否为 Bangumi 图片地址
- */
-export function isBangumiImageUrl(url: string): boolean {
-  if (!url) return false
-  try {
-    const hostname = new URL(url).hostname.toLowerCase().replace(/\.$/, '')
-    return BANGUMI_IMAGE_HOSTS.has(hostname) || BANGUMI_IMAGE_HOST_SUFFIXES.some(suffix => hostname.endsWith(suffix))
-  } catch {
-    return false
-  }
-}
-
-/**
- * 读取 Bangumi 图片代理配置。
- * @returns 当前全局设置中的 Bangumi 图片代理配置
- */
-function getBangumiImageProxySettings(): { enabled: boolean; baseUrl: string } {
-  const pinia = getActivePinia()
-  if (!pinia) return { enabled: false, baseUrl: '' }
-
-  const settings = useGlobalSettingsStore(pinia).globalSettings
-  return {
-    enabled: settings.BANGUMI_PROXY_ENABLE === true,
-    baseUrl: String(settings.BANGUMI_IMAGE_DOMAIN || '').trim(),
-  }
-}
-
-/**
- * 归一化 Bangumi 图片代理地址，并根据写法确定拼接模式。
- * @param baseUrl 图片代理 Base URL
- * @returns 可用的代理地址与拼接模式，无效地址返回 null
- */
-function normalizeBangumiImageProxyBaseUrl(baseUrl: string): BangumiImageProxyBase | null {
-  const rawUrl = baseUrl.trim()
-  if (!rawUrl) return null
-
-  const candidate = rawUrl.includes('://') ? rawUrl : `https://${rawUrl}`
-  let parsed: URL
-  try {
-    parsed = new URL(candidate)
-  } catch {
-    return null
-  }
-  if (!['http:', 'https:'].includes(parsed.protocol) || !parsed.hostname || parsed.hash) {
-    return null
-  }
-
-  if (parsed.search) return { url: candidate, mode: 'query' }
-  let normalizedUrl = candidate
-  while (normalizedUrl.endsWith('/')) normalizedUrl = normalizedUrl.slice(0, -1)
-  return {
-    url: normalizedUrl,
-    mode: rawUrl.endsWith('/') ? 'host' : 'path',
-  }
-}
-
-/**
- * 将 Bangumi 原始图片地址转换为配置的图片代理地址。
- * @param imageUrl Bangumi 原始图片地址
- * @param baseUrl 图片代理 Base URL
- * @returns 图片代理地址；配置无效或地址不匹配时返回原地址
- */
-function buildBangumiImageProxyUrl(imageUrl: string, baseUrl: string): string {
-  if (!isBangumiImageUrl(imageUrl)) return imageUrl
-  const proxyBase = normalizeBangumiImageProxyBaseUrl(baseUrl)
-  if (!proxyBase) return imageUrl
-
-  const sourceUrl = new URL(imageUrl)
-  const proxyUrl = new URL(proxyBase.url)
-  if (proxyBase.mode === 'query') {
-    return `${proxyBase.url}${encodeURIComponent(imageUrl)}`
-  }
-  if (proxyBase.mode === 'host') {
-    if (sourceUrl.hostname.toLowerCase() === proxyUrl.hostname.toLowerCase()) return imageUrl
-    return `${proxyBase.url}${sourceUrl.pathname}${sourceUrl.search}`
-  }
-  return `${proxyBase.url}/${imageUrl}`
 }
 
 /** 后端图片代理参数。 */
@@ -207,11 +106,6 @@ function isSameOriginUrl(url: string): boolean {
 export function getDisplayImageUrl(url: string, useCache = false): string {
   if (!url || !/^https?:\/\//i.test(url) || isSameOriginUrl(url)) return url
   const encodedUrl = encodeURIComponent(url)
-  const bangumiSettings = getBangumiImageProxySettings()
-  if (isBangumiImageUrl(url) && bangumiSettings.enabled) {
-    const proxiedUrl = buildBangumiImageProxyUrl(url, bangumiSettings.baseUrl)
-    return getProxyImageUrl(proxiedUrl, { proxy: true, useCache })
-  }
   if (useCache) return `${import.meta.env.VITE_API_BASE_URL}system/cache/image?url=${encodedUrl}`
   if (url.includes('doubanio.com')) return getProxyImageUrl(url)
   return url

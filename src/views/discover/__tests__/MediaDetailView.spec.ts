@@ -268,28 +268,6 @@ describe('MediaDetailView detail and actions', () => {
       }),
     ],
     [
-      'Bangumi',
-      '8203',
-      createMediaInfo({
-        bangumi_id: '8203',
-        media_id: '8203',
-        media_source: 'bangumi',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-    ],
-    [
-      'AniList',
-      '154587',
-      createMediaInfo({
-        anilist_id: 154587,
-        media_id: '154587',
-        media_source: 'anilist',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-    ],
-    [
       'Bilibili',
       'item-8204',
       createMediaInfo({ media_id: 'item-8204', media_source: 'bilibili', tmdb_id: 8204, type: '电影' }),
@@ -449,54 +427,41 @@ describe('MediaDetailView detail and actions', () => {
     )
     expect(screen.getByLabelText('人物入口 douban')).toHaveAttribute('data-api-path', 'douban/credits/db-8402/电影')
     expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'douban/recommend/db-8402/电影')
+    // 豆瓣短评、影评已删除，详情页不再出现评论标签。
+    expect(screen.queryByRole('tab', { name: /短评|影评/ })).not.toBeInTheDocument()
 
     await fireEvent.click(screen.getByText('豆瓣'))
     expect(mocks.openDoubanApp).toHaveBeenCalledWith('db-8402', '电影', '豆瓣独立电影', '2026')
   })
 
-  it('renders Bangumi-only facts, external link, credits, and recommendations', async () => {
-    const media = createMediaInfo({
-      bangumi_id: '8403',
-      media_id: '8403',
-      media_source: 'bangumi',
-      original_title: 'Bangumi Original',
-      release_date: '2026-03-03',
-      title: 'Bangumi 独立条目',
-      tmdb_id: undefined,
-      type: '电视剧',
-    })
-    await renderDetail({ media, mediaId: '8403', type: '电视剧' })
+  it.each([
+    ['bangumi', { bangumi_id: '8403' }],
+    ['anilist', { anilist_id: 154587 }],
+  ])(
+    'still shows a legacy %s detail without the removed source links, credits, or recommendations',
+    async (source, legacyIds) => {
+      // Bangumi、AniList 数据源已删除；旧链接或旧数据仍携带这些来源时，详情页照常显示基础信息。
+      const media = {
+        ...createMediaInfo({
+          media_id: '8403',
+          media_source: source,
+          original_title: 'Legacy Original',
+          release_date: '2026-03-03',
+          title: '旧来源条目',
+          tmdb_id: undefined,
+          type: '电视剧',
+        }),
+        ...legacyIds,
+      } as MediaInfo
+      await renderDetail({ media, mediaId: '8403', type: '电视剧' })
 
-    expect(await screen.findByRole('heading', { name: /Bangumi 独立条目/ })).toBeInTheDocument()
-    expect(screen.getByText('Bangumi Original')).toBeInTheDocument()
-    expect(screen.getByText('2026-03-03')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Bangumi/ })).toHaveAttribute('href', 'https://bgm.tv/subject/8403')
-    expect(screen.getByLabelText('人物入口 bangumi')).toHaveAttribute('data-api-path', 'bangumi/credits/8403')
-    expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'bangumi/recommend/8403')
-    expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
-  })
-
-  it('renders AniList-only facts, external link, credits, and recommendations', async () => {
-    const media = createMediaInfo({
-      anilist_id: 154587,
-      media_id: '154587',
-      media_source: 'anilist',
-      original_title: '葬送のフリーレン',
-      release_date: '2023-09-29',
-      title: '葬送的芙莉莲',
-      tmdb_id: undefined,
-      type: '电视剧',
-    })
-    await renderDetail({ media, mediaId: '154587', type: '电视剧' })
-
-    expect(await screen.findByRole('heading', { name: /葬送的芙莉莲/ })).toBeInTheDocument()
-    expect(screen.getByText('葬送のフリーレン')).toBeInTheDocument()
-    expect(screen.getByText('2023-09-29')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /AniList/ })).toHaveAttribute('href', 'https://anilist.co/anime/154587')
-    expect(screen.getByLabelText('人物入口 anilist')).toHaveAttribute('data-api-path', 'anilist/credits/154587')
-    expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'anilist/recommend/154587')
-    expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
-  })
+      expect(await screen.findByRole('heading', { name: /旧来源条目/ })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Bangumi|AniList/ })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(`人物入口 ${source}`)).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('媒体入口 推荐')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
+    },
+  )
 
   it('hides search and subscribe actions without permissions', async () => {
     const { container } = await renderDetail({
@@ -505,12 +470,11 @@ describe('MediaDetailView detail and actions', () => {
 
     expect(await screen.findByRole('heading', { name: /详情测试电影/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /搜索资源/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /搜索字幕/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^订阅$/ })).not.toBeInTheDocument()
     expect(container.querySelector('.media-actions')).toBeNull()
   })
 
-  it('places subscription first above two auxiliary actions for library items', async () => {
+  it('places subscription first above the resource search action for library items', async () => {
     const { container } = await renderDetail({
       existsResponse: { data: { item: { id: 'library-actions' } }, success: true },
     })
@@ -520,14 +484,15 @@ describe('MediaDetailView detail and actions', () => {
     expect(actions?.firstElementChild).toHaveClass('media-action-button--primary')
     expect(actions?.querySelector('.media-action-button--primary')).not.toHaveClass('v-btn--size-large')
     expect(screen.getByRole('button', { name: /^订阅$/ })).toBeVisible()
-    expect(secondary?.children).toHaveLength(2)
+    expect(secondary?.children).toHaveLength(1)
     expect(secondary?.querySelector('.media-action-button')).not.toHaveClass('v-btn--size-large')
     expect(secondary?.textContent).toContain('搜索资源')
-    expect(secondary?.textContent).toContain('搜索字幕')
+    // 站点字幕功能已删除，详情页不再提供搜索字幕入口。
+    expect(secondary?.textContent).not.toContain('搜索字幕')
     expect(secondary?.textContent).not.toContain('播放')
   })
 
-  it('keeps two available auxiliary actions in a compact group without a subscribe permission', async () => {
+  it('keeps the resource search action in a compact group without a subscribe permission', async () => {
     const { container } = await renderDetail({
       permissions: { manage: false, search: true, subscribe: false },
     })
@@ -535,9 +500,8 @@ describe('MediaDetailView detail and actions', () => {
     const secondary = actions?.querySelector('.media-action-secondary')
 
     expect(actions?.querySelector('.media-action-button--primary')).toBeNull()
-    expect(secondary?.children).toHaveLength(2)
+    expect(secondary?.children).toHaveLength(1)
     expect(secondary?.textContent).toContain('搜索资源')
-    expect(secondary?.textContent).toContain('搜索字幕')
   })
 
   it('shows library status without a play action when search and subscription are unavailable', async () => {
@@ -551,24 +515,24 @@ describe('MediaDetailView detail and actions', () => {
     expect(screen.queryByRole('button', { name: /在线播放/ })).not.toBeInTheDocument()
   })
 
-  it('routes subtitle searches directly when no sites are enabled', async () => {
-    const media = createMediaInfo({ season: 2, title: '字幕剧', tmdb_id: 8501, type: '电视剧' })
+  it('routes title resource searches directly when no sites are enabled', async () => {
+    const user = userEvent.setup()
+    const media = createMediaInfo({ season: 2, title: '标题剧', tmdb_id: 8501, type: '电视剧' })
     await renderDetail({ media, type: '电视剧' })
 
-    await fireEvent.click(await screen.findByRole('button', { name: /搜索字幕/ }))
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
     expect(mocks.routerPush).toHaveBeenCalledWith({
       path: '/resource',
       query: {
         area: 'title',
-        episode: null,
         media_id: '8501',
         media_source: 'themoviedb',
-        result_type: 'subtitle',
         season: 2,
         sites: '',
-        title: '字幕剧',
+        title: '标题剧',
         type: '电视剧',
         year: '2026',
       },
@@ -588,10 +552,8 @@ describe('MediaDetailView detail and actions', () => {
       path: '/resource',
       query: {
         area: 'imdbid',
-        episode: null,
         media_id: '8502',
         media_source: 'themoviedb',
-        result_type: 'torrent',
         season: 3,
         sites: '',
         title: '资源剧',
@@ -605,7 +567,9 @@ describe('MediaDetailView detail and actions', () => {
     const site = createSubscribeSite({ id: 91, is_active: true, name: '搜索站点' })
     await renderDetail({ selectedSites: [91], sites: [site] })
 
-    await fireEvent.click(await screen.findByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     const [, props, events] = mocks.openSharedDialog.mock.calls[0] as [
@@ -618,7 +582,7 @@ describe('MediaDetailView detail and actions', () => {
     events.search([91])
     expect(mocks.routerPush).toHaveBeenCalledWith(
       expect.objectContaining({
-        query: expect.objectContaining({ result_type: 'subtitle', sites: '91' }),
+        query: expect.objectContaining({ area: 'title', sites: '91' }),
       }),
     )
   })
@@ -630,7 +594,9 @@ describe('MediaDetailView detail and actions', () => {
       http.get(selectedSitesUrl, () => HttpResponse.json({ message: '设置失败' }, { status: 500 })),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
     expect(mocks.openSharedDialog).not.toHaveBeenCalled()
@@ -644,7 +610,9 @@ describe('MediaDetailView detail and actions', () => {
       http.get(selectedSitesUrl, () => apiJson({})),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     const [, props] = mocks.openSharedDialog.mock.calls[0] as [unknown, { selected: number[]; sites: Site[] }]
@@ -659,15 +627,15 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
-  it('does not query TMDB episode groups for an AniList detail with an auxiliary TMDB ID', async () => {
+  it('does not query TMDB episode groups for a Douban detail with an auxiliary TMDB ID', async () => {
     const episodeGroupsRequest = vi.fn()
     const groupSeasonsRequest = vi.fn()
     const media = createSubscribeTv({
-      anilist_id: 154587,
+      douban_id: '154587',
       episode_group: 'auxiliary-group',
       media_id: '154587',
-      media_source: 'anilist',
-      title: 'AniList 主来源剧集',
+      media_source: 'douban',
+      title: '豆瓣主来源剧集',
       tmdb_id: 8700,
     })
 
@@ -681,7 +649,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
       type: '电视剧',
     })
 
-    expect(await screen.findByRole('heading', { name: /AniList 主来源剧集/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /豆瓣主来源剧集/ })).toBeInTheDocument()
     await flushPromises()
     expect(episodeGroupsRequest).not.toHaveBeenCalled()
     expect(groupSeasonsRequest).not.toHaveBeenCalled()
@@ -1384,7 +1352,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
 })
 
 describe('共享 TMDB 对应关系', () => {
-  it.each(['douban', 'bangumi', 'anilist'] as const)('为 %s 详情补充精确 TMDB 季链接并保留原身份', async source => {
+  it.each(['douban', 'bilibili'] as const)('为 %s 详情补充精确 TMDB 季链接并保留原身份', async source => {
     const mappingRequest = vi.fn()
     const media = createMediaInfo({
       title: '共享动画详情',
@@ -1394,8 +1362,6 @@ describe('共享 TMDB 对应关系', () => {
       season: 1,
       tmdb_id: undefined,
       douban_id: source === 'douban' ? '123' : undefined,
-      bangumi_id: source === 'bangumi' ? 123 : undefined,
-      anilist_id: source === 'anilist' ? 123 : undefined,
     })
     await renderDetail({
       media,
@@ -1505,12 +1471,12 @@ describe('共享 TMDB 对应关系', () => {
 
   it('共享关系优先于原来源详情的辅助 TMDB ID，并使用共享季号', async () => {
     await renderDetail({
-      media: createMediaInfo({ media_source: 'anilist', media_id: '123', tmdb_id: 999, type: '电视剧' }),
+      media: createMediaInfo({ media_source: 'douban', media_id: '123', tmdb_id: 999, type: '电视剧' }),
       setupHandlers: () =>
         server.use(
           http.get('http://localhost/api/v1/media/mapping', () =>
             apiJson({
-              media_source: 'anilist',
+              media_source: 'douban',
               media_id: '123',
               type: 'tv',
               season: null,

@@ -34,12 +34,6 @@ function getPersonImage() {
   } else if (personProps.person?.source === 'douban') {
     if (!personInfo.value?.avatar) return personIcon
     url = typeof personInfo.value?.avatar === 'object' ? personInfo.value?.avatar?.normal : personInfo.value?.avatar
-  } else if (personProps.person?.source === 'bangumi') {
-    if (!personInfo.value?.images) return personIcon
-    url = personInfo.value?.images?.medium
-  } else if (personProps.person?.source === 'anilist') {
-    if (!personInfo.value?.images) return personIcon
-    url = personInfo.value?.images?.large || personInfo.value?.images?.medium
   } else {
     return personIcon
   }
@@ -54,12 +48,7 @@ function getPersonName() {
 
 // 人物角色
 function getPersonCharacter() {
-  if (personProps.person?.source === 'bangumi') {
-    if (!personInfo.value?.career) return ''
-    return personInfo.value?.career.join('、')
-  } else {
-    return personInfo.value?.character
-  }
+  return personInfo.value?.character
 }
 
 // 人物详情

@@ -136,10 +136,6 @@ const mediaIdLabel = computed(() => {
   const labels: Partial<Record<MediaDataSource, string>> = {
     themoviedb: t('dialog.reorganize.tmdbId'),
     douban: t('dialog.reorganize.doubanId'),
-    bangumi: t('dialog.reorganize.bangumiId'),
-    anilist: t('dialog.reorganize.anilistId'),
-    imdb: 'IMDb ID',
-    tvdb: 'TVDB ID',
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
@@ -247,7 +243,7 @@ async function addDownload() {
     }
 
     const normalizedMediaId = mediaId.value?.trim()
-    if (normalizedMediaId && isValidMediaSourceId(normalizedMediaId, mediaSource.value)) {
+    if (normalizedMediaId && isValidMediaSourceId(normalizedMediaId)) {
       payload.media_source = mediaSource.value
       payload.media_id = normalizedMediaId
     }
@@ -423,9 +419,7 @@ onMounted(() => {
               :disabled="mediaType === ''"
               :label="mediaIdLabel"
               :placeholder="t('dialog.reorganize.mediaIdPlaceholder')"
-              :rules="[
-                (value: any) => isValidMediaSourceId(value, mediaSource) || t('dialog.reorganize.mediaIdInvalid'),
-              ]"
+              :rules="[(value: any) => isValidMediaSourceId(value) || t('dialog.reorganize.mediaIdInvalid')]"
               append-inner-icon="mdi-magnify"
               prepend-inner-icon="mdi-identifier"
               variant="underlined"

@@ -182,8 +182,8 @@ describe('SubscribeEditDialog', () => {
     const record = createSubscribe({
       id: 810,
       media_id: '154587',
-      media_source: 'anilist',
-      name: 'AniList 编辑测试剧',
+      media_source: 'douban',
+      name: '豆瓣编辑测试剧',
       season: 1,
       type: '电视剧',
     })
@@ -193,7 +193,7 @@ describe('SubscribeEditDialog', () => {
 
     await renderDialog({ subid: 810 })
 
-    expect(await screen.findByText('AniList 编辑测试剧 S01')).toBeInTheDocument()
+    expect(await screen.findByText('豆瓣编辑测试剧 S01')).toBeInTheDocument()
     expect(episodeGroupsRequested).not.toHaveBeenCalled()
   })
 

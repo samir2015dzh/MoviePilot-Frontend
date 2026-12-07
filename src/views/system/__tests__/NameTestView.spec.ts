@@ -97,16 +97,6 @@ describe('NameTestView media identity', () => {
       { media_id: '1295644', media_source: 'douban', title: '测试电影', type: '电影', year: '1994' },
       'https://movie.douban.com/subject/1295644',
     ],
-    [
-      'Bangumi',
-      { media_id: '485', media_source: 'bangumi', title: '测试动画', type: '电视剧', year: '2026' },
-      'https://bgm.tv/subject/485',
-    ],
-    [
-      'AniList',
-      { media_id: '154587', media_source: 'anilist', title: '测试番剧', type: '电视剧', year: '2026' },
-      'https://anilist.co/anime/154587',
-    ],
   ])('formats %s and links its native media ID', async (sourceLabel, media, expectedLink) => {
     await renderRecognizedMedia(media)
 
@@ -123,11 +113,37 @@ describe('NameTestView media identity', () => {
     expect(sourceDisplay.querySelector('.media-source-logo')).toBeInTheDocument()
   })
 
+  it.each(['bangumi', 'anilist'])(
+    'shows a legacy %s recognition result with its raw source and an unlinked media ID',
+    async source => {
+      // Bangumi、AniList 数据源已删除；旧插件或缓存仍返回这些来源时，结果照常显示且不生成外站链接。
+      mocks.apiGet.mockResolvedValueOnce({
+        media_info: { media_id: '485', media_source: source, title: '测试动画', type: '电视剧', year: '2026' },
+        meta_info: { apply_words: [], name: '测试动画', org_string: 'Test.Release' },
+        torrent_info: {},
+      })
+      await renderWithProviders(NameTestView, {
+        initialState: { globalSettings: { data: { RECOGNIZE_SOURCE: 'themoviedb' } } },
+      })
+      const user = userEvent.setup()
+
+      await user.type(screen.getByLabelText('标题'), 'Test.Release')
+      await user.click(screen.getByRole('button', { name: '识别' }))
+
+      const mediaId = await screen.findByText('485')
+      expect(mediaId.closest('a')).toBeNull()
+      const sourceDisplay = screen.getByTestId('recognition-source')
+      expect(sourceDisplay).toHaveAttribute('data-source', source)
+      expect(sourceDisplay).toHaveAccessibleName(source)
+      expect(sourceDisplay.querySelector('.media-source-logo')).not.toBeInTheDocument()
+    },
+  )
+
   it('shows the recognized media type and category below metadata', async () => {
     await renderRecognizedMedia({
       category: '动漫',
       media_id: '485',
-      media_source: 'bangumi',
+      media_source: 'douban',
       title: '测试动画',
       type: '电视剧',
       year: '2026',
@@ -164,7 +180,7 @@ describe('NameTestView media identity', () => {
     expect(mocks.toastSuccess).toHaveBeenCalledWith('识别词已保存到识别词表末尾')
   })
 
-  it('sends Bangumi through the unified media source parameter', async () => {
+  it('sends Douban through the unified media source parameter', async () => {
     mocks.apiGet.mockResolvedValueOnce({})
     await renderWithProviders(NameTestView, {
       initialState: {
@@ -176,12 +192,12 @@ describe('NameTestView media identity', () => {
     const user = userEvent.setup()
 
     await user.click(screen.getByLabelText('识别数据源'))
-    await user.click(await screen.findByRole('option', { name: 'Bangumi' }))
+    await user.click(await screen.findByRole('option', { name: '豆瓣' }))
     await user.type(screen.getByLabelText('标题'), '[Group] 测试动画 - 01')
     await user.click(screen.getByRole('button', { name: '识别' }))
 
     expect(mocks.apiGet).toHaveBeenCalledWith('media/recognize', {
-      params: expect.objectContaining({ media_source: 'bangumi' }),
+      params: expect.objectContaining({ media_source: 'douban' }),
     })
   })
 

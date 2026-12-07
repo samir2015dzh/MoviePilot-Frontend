@@ -14,7 +14,7 @@ import { isMediaDataSource } from '@/utils/mediaId'
 type AuxiliaryMediaIdKey =
   'tmdb_id' | 'imdb_id' | 'tvdb_id' | 'douban_id' | 'bangumi_id' | 'anilist_id' | 'anidb_id' | 'collection_id'
 
-// 插件输入只接受统一主身份；各来源辅助 ID 仍可存在于后端返回的 MediaInfo 中用于展示。
+// 插件输入只接受统一主身份；各来源辅助 ID（含已删除来源的旧字段）一律剔除，不转发给后端。
 const auxiliaryMediaIdKeys = new Set<AuxiliaryMediaIdKey>([
   'tmdb_id',
   'imdb_id',

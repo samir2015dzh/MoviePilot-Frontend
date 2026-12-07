@@ -15,22 +15,11 @@ describe('image URL helpers', () => {
     expect(getDisplayImageUrl(image, true)).toContain(`system/cache/image?url=${encodeURIComponent(image)}`)
   })
 
-  it('proxies Bangumi images through the backend when the setting is enabled', () => {
+  it('ignores a legacy Bangumi image proxy setting now that the Bangumi source is removed', () => {
     const image = 'https://lain.bgm.tv/pic/cover.jpg?size=large'
     useGlobalSettingsStore().setData({
       BANGUMI_PROXY_ENABLE: true,
       BANGUMI_IMAGE_DOMAIN: 'https://image-proxy.example/?url=',
-    })
-
-    const rewrittenImage = `https://image-proxy.example/?url=${encodeURIComponent(image)}`
-    expect(getDisplayImageUrl(image)).toContain(`system/img/1?imgurl=${encodeURIComponent(rewrittenImage)}`)
-  })
-
-  it('keeps Bangumi images direct when the proxy setting is disabled', () => {
-    const image = 'https://img.bangumi.tv/pic/cover.jpg'
-    useGlobalSettingsStore().setData({
-      BANGUMI_PROXY_ENABLE: false,
-      BANGUMI_IMAGE_DOMAIN: 'https://image-proxy.example/',
     })
 
     expect(getDisplayImageUrl(image)).toBe(image)
