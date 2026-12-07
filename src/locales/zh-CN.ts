@@ -803,7 +803,6 @@ export default {
     },
     actions: {
       searchResource: '搜索资源',
-      searchSubtitle: '搜索字幕',
       subscribe: '订阅',
     },
     tmdbLookup: {
@@ -1038,7 +1037,6 @@ export default {
       },
     },
     searchResults: '资源搜索结果',
-    subtitleSearchResults: '字幕搜索结果',
     keyword: '关键词',
     title: '标题',
     year: '年份',
@@ -2776,9 +2774,7 @@ export default {
       historySearch: '相关的历史记录',
       siteResources: '站点资源',
       searchInSites: '在站点中搜索种子资源',
-      searchSubtitlesInSites: '在站点中搜索字幕资源',
       relatedResources: '相关资源',
-      relatedSubtitles: '相关字幕',
       emptySearchHint: '输入关键字开始搜索',
       openSearch: '打开搜索',
       mediaSourceFor: '{type}搜索数据源',

@@ -59,7 +59,6 @@ const SubscribeItems = ref<Subscribe[]>([])
 const chooseSiteDialog = ref(false)
 const selectedSites = ref<number[]>([])
 const allSites = ref<Site[]>([])
-const siteSearchType = ref<'torrent' | 'subtitle'>('torrent')
 
 // 定义事件
 const emit = defineEmits(['close', 'update:modelValue'])
@@ -365,15 +364,14 @@ async function queryAllSites() {
   }
 }
 
-/** 打开指定资源类型的站点选择对话框。 */
-async function openSiteDialog(type: 'torrent' | 'subtitle' = 'torrent') {
-  siteSearchType.value = type
+/** 打开站点资源搜索的站点选择对话框。 */
+async function openSiteDialog() {
   await loadUserSitePreferences()
   await queryAllSites()
   chooseSiteDialog.value = true
 }
 
-/** 按当前搜索类型刷新站点选择列表。 */
+/** 刷新站点选择列表。 */
 async function reloadSearchSites() {
   await queryAllSites()
 }
@@ -394,10 +392,6 @@ const matchedSubscribeItems = computed(() => {
 function searchSites(sites: number[]) {
   chooseSiteDialog.value = false
   selectedSites.value = sites
-  if (siteSearchType.value === 'subtitle') {
-    searchSubtitle()
-    return
-  }
   searchTorrent()
 }
 
@@ -412,23 +406,6 @@ function searchTorrent() {
     query: {
       keyword: searchWord.value,
       area: 'title',
-      result_type: 'torrent',
-      sites: selectedSites.value.join(','),
-    },
-  })
-  closeSearch()
-}
-
-/** 使用当前关键词搜索字幕资源。 */
-function searchSubtitle() {
-  if (!searchWord.value || !hasSearchPermission.value) return
-  saveRecentSearches(searchWord.value)
-  router.push({
-    path: '/resource',
-    query: {
-      keyword: searchWord.value,
-      area: 'title',
-      result_type: 'subtitle',
       sites: selectedSites.value.join(','),
     },
   })
@@ -794,34 +771,7 @@ onMounted(() => {
                   variant="tonal"
                   color="primary"
                   rounded="pill"
-                  @click.stop="openSiteDialog('torrent')"
-                >
-                  {{ t('dialog.searchBar.selectSites') }}
-                </VBtn>
-              </template>
-            </VListItem>
-
-            <VListItem density="comfortable" link @click="searchSubtitle" class="search-result-item mx-2 my-1">
-              <template #prepend>
-                <div class="result-icon-wrapper">
-                  <VIcon icon="mdi-subtitles-outline" size="small" color="medium-emphasis" />
-                </div>
-              </template>
-              <VListItemTitle class="font-weight-medium text-body-2">{{
-                t('dialog.searchBar.searchSubtitlesInSites')
-              }}</VListItemTitle>
-              <VListItemSubtitle class="text-caption text-medium-emphasis">
-                {{ t('common.search') }} <span class="primary-text font-weight-medium">{{ searchWord }}</span>
-                {{ t('dialog.searchBar.relatedSubtitles') }}
-              </VListItemSubtitle>
-              <template #append>
-                <VBtn
-                  v-if="hasManagePermission"
-                  size="x-small"
-                  variant="tonal"
-                  color="primary"
-                  rounded="pill"
-                  @click.stop="openSiteDialog('subtitle')"
+                  @click.stop="openSiteDialog"
                 >
                   {{ t('dialog.searchBar.selectSites') }}
                 </VBtn>

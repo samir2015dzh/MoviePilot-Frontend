@@ -4,11 +4,9 @@ import ResourceSearchEmptyState from '@/components/states/ResourceSearchEmptySta
 import SearchDiagnosticsPanel from '@/components/states/SearchDiagnosticsPanel.vue'
 import { hasRuleConfigurationError, normalizeSearchDiagnostics } from '@/utils/searchDiagnostics'
 import api from '@/api'
-import type { Context, MediaDataSource, SearchDiagnostics, SearchSourcePage, SubtitleInfo } from '@/api/types'
+import type { Context, MediaDataSource, SearchDiagnostics, SearchSourcePage } from '@/api/types'
 import TorrentCard from '@/components/cards/TorrentCard.vue'
 import TorrentItem from '@/components/cards/TorrentItem.vue'
-import SubtitleCard from '@/components/cards/SubtitleCard.vue'
-import SubtitleItem from '@/components/cards/SubtitleItem.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
 import TorrentFilterBar from '@/components/filter/TorrentFilterBar.vue'
 import { useI18n } from 'vue-i18n'
@@ -57,15 +55,13 @@ interface SearchParams {
   title: string
   year: string
   season: string
-  episode: string
   sites: string
-  result_type: string
 }
 
 interface LastSearchContextResponse {
   diagnostics?: unknown
   params?: Partial<SearchParams>
-  results?: Array<Context | SubtitleInfo>
+  results?: Array<Context>
 }
 
 const resourceSearchParamsStorageKey = 'MP_ResourceSearchParams'
@@ -94,9 +90,7 @@ function createSearchParams(query: LocationQuery): SearchParams {
     title: query?.title?.toString() ?? '',
     year: query?.year?.toString() ?? '',
     season: query?.season?.toString() ?? '',
-    episode: query?.episode?.toString() ?? '',
     sites: query?.sites?.toString() ?? '',
-    result_type: query?.result_type?.toString() === 'subtitle' ? 'subtitle' : 'torrent',
   }
 }
 
@@ -110,9 +104,7 @@ function normalizeSearchParams(params?: Partial<SearchParams> | null): SearchPar
     title: params?.title?.toString() ?? '',
     year: params?.year?.toString() ?? '',
     season: params?.season?.toString() ?? '',
-    episode: params?.episode?.toString() ?? '',
     sites: params?.sites?.toString() ?? '',
-    result_type: params?.result_type?.toString() === 'subtitle' ? 'subtitle' : 'torrent',
   }
 }
 
@@ -258,12 +250,6 @@ const year = computed(() => activeSearchParams.value.year)
 // 搜索季
 const season = computed(() => activeSearchParams.value.season)
 
-// 搜索结果类型
-const resultType = computed(() => (activeSearchParams.value.result_type === 'subtitle' ? 'subtitle' : 'torrent'))
-
-// 是否为字幕搜索
-const isSubtitleSearch = computed(() => resultType.value === 'subtitle')
-
 // 视图类型，从localStorage中读取上次的选择
 const viewType = ref<TorrentViewType>(normalizeTorrentViewType(localStorage.getItem('MPTorrentsViewType')))
 
@@ -291,9 +277,6 @@ const enableFilterAnimation = ref(true)
 
 // 原始数据列表（未筛选）
 const rawDataList = ref<Array<Context>>([])
-
-// 原始字幕数据列表
-const rawSubtitleDataList = ref<Array<SubtitleInfo>>([])
 
 // 筛选后的数据列表（用于行视图）
 const filteredRowDataList = ref<Array<Context>>([])
@@ -370,23 +353,16 @@ const searchStreamDoneCloseDelay = 1500
 
 const streamTotalCount = ref(0)
 const streamPreviewDataList = ref<Array<Context>>([])
-const streamPreviewSubtitleDataList = ref<Array<SubtitleInfo>>([])
 
 // 搜索过程中还没有任何可展示结果时，显示骨架卡片，等搜索结束后再切换为空态。
 const isSearchLoading = computed(() => {
   if (!isSearchProgressVisible.value) return false
 
-  return isSubtitleSearch.value
-    ? rawSubtitleDataList.value.length === 0 && streamPreviewSubtitleDataList.value.length === 0
-    : rawDataList.value.length === 0 && streamPreviewDataList.value.length === 0
+  return rawDataList.value.length === 0 && streamPreviewDataList.value.length === 0
 })
 
 const displayResourceCount = computed(() =>
-  progressActive.value
-    ? streamTotalCount.value
-    : isSubtitleSearch.value
-      ? rawSubtitleDataList.value.length
-      : torrentFilter.totalFilteredCount.value,
+  progressActive.value ? streamTotalCount.value : torrentFilter.totalFilteredCount.value,
 )
 
 // 搜索中只显示进度区域，避免结果抬头和进度条同时占用顶部空间。
@@ -396,9 +372,7 @@ const showResultHeader = computed(() => isRefreshed.value && !progressActive.val
 let streamCandidateCount = 0
 
 let pendingStreamItems: Array<Context> = []
-let pendingSubtitleStreamItems: Array<SubtitleInfo> = []
 const streamReplaceBatchCollector = new SearchReplaceBatchCollector<Context>()
-const subtitleReplaceBatchCollector = new SearchReplaceBatchCollector<SubtitleInfo>()
 let streamFlushTimer: ReturnType<typeof setTimeout> | null = null
 let streamFinalResultApplied = false
 const clientPagination = useSearchPagination()
@@ -434,8 +408,6 @@ watch([() => torrentFilter.sortField.value, () => torrentFilter.sortType.value],
 
 // 续页只保留已有展示顺序；筛选和原有卡片分组仍处理全部记录。
 function applyFilter(append: boolean = false) {
-  if (isSubtitleSearch.value) return
-
   if (viewType.value === 'row') {
     filteredRowDataList.value = torrentFilter.filterRowData(rawDataList.value, append)
   } else {
@@ -533,14 +505,11 @@ function clearStreamFlushTimer() {
 function clearStreamPreviewState(resetFinalState: boolean = false) {
   clearStreamFlushTimer()
   pendingStreamItems = []
-  pendingSubtitleStreamItems = []
   pendingProgressText = null
   pendingProgressValue = null
   pendingStreamTotalCount = null
   streamReplaceBatchCollector.reset()
-  subtitleReplaceBatchCollector.reset()
   streamPreviewDataList.value = []
-  streamPreviewSubtitleDataList.value = []
   if (resetFinalState) {
     streamFinalResultApplied = false
   }
@@ -563,15 +532,6 @@ function flushBufferedStreamState() {
   pendingProgressText = null
   pendingProgressValue = null
   pendingStreamTotalCount = null
-
-  if (pendingSubtitleStreamItems.length) {
-    streamPreviewSubtitleDataList.value = [...pendingSubtitleStreamItems, ...streamPreviewSubtitleDataList.value].slice(
-      0,
-      streamPreviewLimit,
-    )
-    pendingSubtitleStreamItems = []
-    isRefreshed.value = true
-  }
 
   if (!pendingStreamItems.length) return
 
@@ -609,27 +569,10 @@ function setSearchParam(params: URLSearchParams, key: string, value: unknown) {
 function buildSearchStreamUrl(params: SearchParams, requestToken?: string) {
   const isMediaSearch = hasValidMediaIdentity(params)
   const url = getApiUrl(
-    params.result_type === 'subtitle'
-      ? isMediaSearch
-        ? `search/subtitle/media/${encodeURIComponent(params.media_id)}/stream`
-        : 'search/subtitle/title/stream'
-      : isMediaSearch
-        ? `search/media/${encodeURIComponent(params.media_id)}/stream`
-        : 'search/title/stream',
+    isMediaSearch ? `search/media/${encodeURIComponent(params.media_id)}/stream` : 'search/title/stream',
   )
 
-  if (params.result_type === 'subtitle' && isMediaSearch) {
-    setSearchParam(url.searchParams, 'media_source', params.media_source)
-    setSearchParam(url.searchParams, 'mtype', params.type)
-    setSearchParam(url.searchParams, 'title', params.title)
-    setSearchParam(url.searchParams, 'year', params.year)
-    setSearchParam(url.searchParams, 'season', params.season)
-    setSearchParam(url.searchParams, 'episode', params.episode)
-    setSearchParam(url.searchParams, 'sites', params.sites)
-  } else if (params.result_type === 'subtitle') {
-    setSearchParam(url.searchParams, 'keyword', params.keyword)
-    setSearchParam(url.searchParams, 'sites', params.sites)
-  } else if (isMediaSearch) {
+  if (isMediaSearch) {
     setSearchParam(url.searchParams, 'media_source', params.media_source)
     setSearchParam(url.searchParams, 'mtype', params.type)
     setSearchParam(url.searchParams, 'area', params.area)
@@ -647,10 +590,8 @@ function buildSearchStreamUrl(params: SearchParams, requestToken?: string) {
     setSearchParam(url.searchParams, '_ts', requestToken)
   }
   setSearchParam(url.searchParams, 'locale', APP_LOCALE)
-  if (params.result_type !== 'subtitle') {
-    url.searchParams.set('manual_paging', 'true')
-    url.searchParams.set('page', '0')
-  }
+  url.searchParams.set('manual_paging', 'true')
+  url.searchParams.set('page', '0')
 
   return url.toString()
 }
@@ -666,7 +607,6 @@ function resetSearchResults() {
   errorDescription.value = t('resource.noResourceFound')
   streamCandidateCount = 0
   rawDataList.value = []
-  rawSubtitleDataList.value = []
   originalDataList.value = []
   streamTotalCount.value = 0
   torrentFilter.clearAllFilters()
@@ -676,13 +616,13 @@ function resetSearchResults() {
 // 判断当前页面是否已经完成过一次带关键词的空结果搜索，避免 keep-alive 返回时自动重搜。
 // 判断已有结果是否仍在新鲜期内；新鲜期内 KeepAlive 返回直接复用，不再向站点发起整轮搜索。
 function hasFreshSearchResults() {
-  const dataLength = isSubtitleSearch.value ? rawSubtitleDataList.value.length : rawDataList.value.length
+  const dataLength = rawDataList.value.length
   if (!isRefreshed.value || dataLength === 0 || lastSearchSettledAt === 0) return false
   return Date.now() - lastSearchSettledAt < SILENT_REFRESH_MIN_INTERVAL_MS
 }
 
 function hasLoadedEmptySearchResult() {
-  const dataLength = isSubtitleSearch.value ? rawSubtitleDataList.value.length : rawDataList.value.length
+  const dataLength = rawDataList.value.length
   return isRefreshed.value && !progressActive.value && dataLength === 0 && hasSearchKeyword(activeSearchParams.value)
 }
 
@@ -714,25 +654,12 @@ function updateSearchProgress(eventData: Record<string, unknown>, flushNow: bool
 function setStreamResults(items: Context[], append: boolean = false) {
   clearStreamPreviewState()
   rawDataList.value = items
-  rawSubtitleDataList.value = []
   originalDataList.value = items
   if (!progressActive.value) {
     streamTotalCount.value = items.length
   }
   isRefreshed.value = true
   applyFilter(append)
-}
-
-// 设置字幕搜索结果
-function setSubtitleStreamResults(items: SubtitleInfo[]) {
-  clearStreamPreviewState()
-  rawSubtitleDataList.value = items
-  rawDataList.value = []
-  originalDataList.value = []
-  if (!progressActive.value) {
-    streamTotalCount.value = items.length
-  }
-  isRefreshed.value = true
 }
 
 // 追加流式搜索预览结果
@@ -742,17 +669,6 @@ function appendStreamResults(items: Context[]) {
   pendingStreamItems.unshift(...items)
   if (pendingStreamItems.length > streamPreviewBufferLimit) {
     pendingStreamItems = pendingStreamItems.slice(0, streamPreviewBufferLimit)
-  }
-  scheduleStreamFlush()
-}
-
-// 追加流式字幕搜索预览结果
-function appendSubtitleStreamResults(items: SubtitleInfo[]) {
-  if (!items.length) return
-
-  pendingSubtitleStreamItems.unshift(...items)
-  if (pendingSubtitleStreamItems.length > streamPreviewBufferLimit) {
-    pendingSubtitleStreamItems = pendingSubtitleStreamItems.slice(0, streamPreviewBufferLimit)
   }
   scheduleStreamFlush()
 }
@@ -786,13 +702,6 @@ function applyFinalStreamResults(items: Context[]) {
   applyFilteredEmptyResultMessage(items.length)
 }
 
-// 应用最终字幕搜索结果
-function applyFinalSubtitleStreamResults(items: SubtitleInfo[]) {
-  streamFinalResultApplied = true
-  flushBufferedStreamState()
-  setSubtitleStreamResults(items)
-}
-
 // 组件键包含展示位置，重复记录也能分别渲染。
 function getTorrentItemKey(item: Context, index: number) {
   const key =
@@ -801,16 +710,6 @@ function getTorrentItemKey(item: Context, index: number) {
     `${item.torrent_info?.site_name || ''}-${item.torrent_info?.title || ''}-${item.torrent_info?.description || ''}` ||
     `torrent-${index}`
   return `${key}-${index}`
-}
-
-// 获取字幕结果的key
-function getSubtitleItemKey(item: SubtitleInfo, index: number) {
-  return (
-    item.enclosure ||
-    item.page_url ||
-    `${item.site_name || ''}-${item.subtitle_id || ''}-${item.title || ''}` ||
-    `subtitle-${index}`
-  )
 }
 
 // 处理搜索流消息
@@ -831,36 +730,13 @@ function handleSearchStreamMessage(eventData: Record<string, unknown>) {
     return
   }
 
-  if (isSearchReplaceBatchEvent<Context | SubtitleInfo>(eventData)) {
-    if (isSubtitleSearch.value) {
-      const completedItems = subtitleReplaceBatchCollector.append(eventData)
-      updateSearchProgress(eventData, completedItems !== null)
-      if (completedItems) applyFinalSubtitleStreamResults(completedItems)
-    } else {
-      updateStreamCandidateCount(eventData)
-      const completedItems = streamReplaceBatchCollector.append(eventData)
-      updateSearchProgress(eventData, completedItems !== null)
-      if (completedItems) {
-        applyFinalStreamResults(completedItems)
-        updateSearchPagination(eventData)
-      }
-    }
-    return
-  }
-
-  if (isSubtitleSearch.value) {
-    const subtitleItems = Array.isArray(eventData.items) ? (eventData.items as SubtitleInfo[]) : []
-    if (eventData.type === 'append') {
-      updateSearchProgress(eventData)
-      appendSubtitleStreamResults(subtitleItems)
-    } else if (
-      eventData.type === 'replace' ||
-      (eventData.type === 'done' && subtitleItems.length > 0 && !streamFinalResultApplied)
-    ) {
-      updateSearchProgress(eventData, true)
-      applyFinalSubtitleStreamResults(subtitleItems)
-    } else {
-      updateSearchProgress(eventData)
+  if (isSearchReplaceBatchEvent<Context>(eventData)) {
+    updateStreamCandidateCount(eventData)
+    const completedItems = streamReplaceBatchCollector.append(eventData)
+    updateSearchProgress(eventData, completedItems !== null)
+    if (completedItems) {
+      applyFinalStreamResults(completedItems)
+      updateSearchPagination(eventData)
     }
     return
   }
@@ -899,40 +775,15 @@ async function searchByRequest(params: SearchParams, requestToken: string | unde
   clientPagination.reset()
   errorDescription.value = t('resource.noResourceFound')
   streamTotalCount.value = items.length
-  if (params.result_type === 'subtitle') {
-    setSubtitleStreamResults(items as SubtitleInfo[])
-  } else {
-    setStreamResults(items as Context[])
-  }
+  setStreamResults(items)
   return true
 }
 
 // 静默刷新使用普通请求，保留当前结果直到新数据完整返回，避免返回页面时露出搜索进度态。
 async function requestSearchResults(params: SearchParams, requestToken?: string) {
-  let result: Array<Context | SubtitleInfo>
+  let result: Array<Context>
   const isMediaSearch = hasValidMediaIdentity(params)
-  if (params.result_type === 'subtitle' && isMediaSearch) {
-    result = await api.get(`search/subtitle/media/${encodeURIComponent(params.media_id)}`, {
-      params: {
-        media_source: params.media_source,
-        mtype: params.type,
-        title: params.title,
-        year: params.year,
-        season: params.season,
-        episode: params.episode,
-        sites: params.sites,
-        _ts: requestToken,
-      },
-    })
-  } else if (params.result_type === 'subtitle') {
-    result = await api.get('search/subtitle/title', {
-      params: {
-        keyword: params.keyword,
-        sites: params.sites,
-        _ts: requestToken,
-      },
-    })
-  } else if (isMediaSearch) {
+  if (isMediaSearch) {
     result = await api.get(`search/media/${encodeURIComponent(params.media_id)}`, {
       params: {
         media_source: params.media_source,
@@ -1088,7 +939,7 @@ async function fetchData(options: { force?: boolean; params?: SearchParams; sile
     rememberSearchParams(currentSearchParams)
   }
   const requestToken = options.force || hasSearchKeyword(currentSearchParams) ? createSearchRequestToken() : undefined
-  const hasCurrentResults = isSubtitleSearch.value ? rawSubtitleDataList.value.length > 0 : rawDataList.value.length > 0
+  const hasCurrentResults = rawDataList.value.length > 0
   const silentRefresh = Boolean(options.silent && isRefreshed.value && hasCurrentResults)
 
   try {
@@ -1097,14 +948,10 @@ async function fetchData(options: { force?: boolean; params?: SearchParams; sile
       // 查询上次搜索结果，并同步可重放的搜索参数
       const results = await fetchLastSearchContext()
       if (requestId !== activeSearchRequestId) return
-      if (activeSearchParams.value.result_type === 'subtitle') {
-        setSubtitleStreamResults((results || []) as SubtitleInfo[])
-      } else {
-        setStreamResults((results || []) as Context[])
-      }
+      setStreamResults(results || [])
     } else if (silentRefresh) {
       // keep-alive 重新进入时后台刷新，旧结果继续显示，等新结果完整返回后一次性替换。
-      let results: Array<Context | SubtitleInfo>
+      let results: Array<Context>
       try {
         results = await requestSearchResults(currentSearchParams, requestToken)
       } catch (error) {
@@ -1123,11 +970,7 @@ async function fetchData(options: { force?: boolean; params?: SearchParams; sile
       errorDescription.value = t('resource.noResourceFound')
       searchDiagnostics.value = null
       streamTotalCount.value = results.length
-      if (currentSearchParams.result_type === 'subtitle') {
-        setSubtitleStreamResults(results as SubtitleInfo[])
-      } else {
-        setStreamResults(results as Context[])
-      }
+      setStreamResults(results)
     } else {
       resetSearchResults()
       startLoadingProgress()
@@ -1190,13 +1033,6 @@ async function refreshSearch() {
 
 // 计算当前显示的数据是否有数据
 const hasData = computed(() => {
-  if (isSubtitleSearch.value) {
-    if (progressActive.value) {
-      return streamPreviewSubtitleDataList.value.length > 0 || rawSubtitleDataList.value.length > 0
-    }
-    return rawSubtitleDataList.value.length > 0
-  }
-
   if (progressActive.value) {
     return streamPreviewDataList.value.length > 0 || rawDataList.value.length > 0
   }
@@ -1212,7 +1048,7 @@ const hasData = computed(() => {
 const emptySearchQuery = computed(() => title.value.trim() || keyword.value.trim())
 
 // 只有用户实际选择了筛选值时，空态才提供清除筛选操作。
-const hasActiveTorrentFilters = computed(() => !isSubtitleSearch.value && torrentFilter.hasActiveFilters())
+const hasActiveTorrentFilters = computed(() => torrentFilter.hasActiveFilters())
 
 // 只有存在可重放参数时才提供重新搜索操作。
 const hasRefreshableSearch = computed(
@@ -1221,9 +1057,7 @@ const hasRefreshableSearch = computed(
     Boolean(lastSearchParams.value && hasSearchKeyword(lastSearchParams.value)),
 )
 
-const ruleConfigurationError = computed(
-  () => !isSubtitleSearch.value && hasRuleConfigurationError(searchDiagnostics.value),
-)
+const ruleConfigurationError = computed(() => hasRuleConfigurationError(searchDiagnostics.value))
 const searchEmptyTitle = computed(() => {
   if (ruleConfigurationError.value) return t('resource.ruleConfigurationError')
   return errorDescription.value === t('resource.noResourceFound') ? t('torrent.noResults') : errorDescription.value
@@ -1362,7 +1196,7 @@ onUnmounted(() => {
     <div v-if="showResultHeader" class="resource-page-header d-flex justify-space-between align-center mb-3">
       <div class="resource-page-header__copy">
         <VPageContentTitle
-          :title="isSubtitleSearch ? t('resource.subtitleSearchResults') : t('resource.searchResults')"
+          :title="t('resource.searchResults')"
           class="resource-page-header__title my-0"
           style="margin-block: 0"
         />
@@ -1405,7 +1239,7 @@ onUnmounted(() => {
     </VAlert>
 
     <SearchDiagnosticsPanel
-      v-if="isRefreshed && !progressActive && !loadingNextPage && !isSubtitleSearch && searchDiagnostics"
+      v-if="isRefreshed && !progressActive && !loadingNextPage && searchDiagnostics"
       :diagnostics="searchDiagnostics"
     />
 
@@ -1413,7 +1247,7 @@ onUnmounted(() => {
     <div v-if="isRefreshed && hasData" class="search-results-container">
       <!-- 筛选栏 -->
       <TorrentFilterBar
-        v-if="!progressActive && !isSubtitleSearch"
+        v-if="!progressActive"
         :filter-form="torrentFilter.filterForm"
         :filter-options="torrentFilter.filterOptions"
         :sort-field="torrentFilter.sortField.value"
@@ -1437,29 +1271,7 @@ onUnmounted(() => {
           <!-- 卡片视图模式 -->
           <div v-if="viewType === 'card'">
             <div
-              v-if="isSubtitleSearch && progressActive && streamPreviewSubtitleDataList.length > 0"
-              class="grid gap-4 grid-torrent-card items-start"
-            >
-              <SubtitleCard
-                v-for="(item, index) in streamPreviewSubtitleDataList"
-                :key="getSubtitleItemKey(item, index)"
-                :subtitle="item"
-                class="stream-result-item"
-              />
-            </div>
-            <ProgressiveCardGrid
-              v-else-if="isSubtitleSearch && rawSubtitleDataList.length > 0"
-              :items="rawSubtitleDataList"
-              :get-item-key="getSubtitleItemKey"
-              :min-item-width="300"
-              :estimated-item-height="320"
-            >
-              <template #default="{ item }">
-                <SubtitleCard :subtitle="item" />
-              </template>
-            </ProgressiveCardGrid>
-            <div
-              v-else-if="!isSubtitleSearch && progressActive && streamPreviewDataList.length > 0"
+              v-if="progressActive && streamPreviewDataList.length > 0"
               class="grid gap-4 grid-torrent-card items-start"
             >
               <TorrentCard
@@ -1485,59 +1297,7 @@ onUnmounted(() => {
           <!-- 列表视图模式 -->
           <div v-else-if="viewType === 'row'">
             <VCard class="resource-list-container" :class="{ 'resource-list-container--desktop': isDesktopLayout }">
-              <div
-                v-if="isSubtitleSearch && progressActive && streamPreviewSubtitleDataList.length > 0"
-                class="resource-list overflow-visible"
-              >
-                <div
-                  v-for="(item, index) in streamPreviewSubtitleDataList"
-                  :key="getSubtitleItemKey(item, index)"
-                  class="stream-result-item resource-list-row"
-                  :class="{
-                    'resource-list-row--divided': index < streamPreviewSubtitleDataList.length - 1,
-                  }"
-                >
-                  <SubtitleItem :subtitle="item" />
-                  <VDivider v-if="!isDesktopLayout && index < streamPreviewSubtitleDataList.length - 1" class="my-2" />
-                </div>
-              </div>
-              <div v-else-if="isSubtitleSearch && rawSubtitleDataList.length > 0" class="resource-list">
-                <ProgressiveCardGrid
-                  :items="rawSubtitleDataList"
-                  :columns="1"
-                  :gap="isDesktopLayout ? 0 : 8"
-                  :estimated-item-height="190"
-                  :overscan-rows="6"
-                  :get-item-key="getSubtitleItemKey"
-                >
-                  <template #default="{ item, index }">
-                    <div
-                      class="resource-list-row"
-                      :class="{
-                        'resource-list-row--divided':
-                          index !== undefined
-                            ? index < rawSubtitleDataList.length - 1
-                            : item !== rawSubtitleDataList[rawSubtitleDataList.length - 1],
-                      }"
-                    >
-                      <SubtitleItem :subtitle="item" />
-                      <VDivider
-                        v-if="
-                          !isDesktopLayout &&
-                          (index !== undefined
-                            ? index < rawSubtitleDataList.length - 1
-                            : item !== rawSubtitleDataList[rawSubtitleDataList.length - 1])
-                        "
-                        class="my-2"
-                      />
-                    </div>
-                  </template>
-                </ProgressiveCardGrid>
-              </div>
-              <div
-                v-else-if="!isSubtitleSearch && progressActive && streamPreviewDataList.length > 0"
-                class="resource-list overflow-visible"
-              >
+              <div v-if="progressActive && streamPreviewDataList.length > 0" class="resource-list overflow-visible">
                 <div
                   v-for="(item, index) in streamPreviewDataList"
                   :key="getTorrentItemKey(item, index)"
@@ -1550,7 +1310,7 @@ onUnmounted(() => {
                   <VDivider v-if="!isDesktopLayout && index < streamPreviewDataList.length - 1" class="my-2" />
                 </div>
               </div>
-              <div v-else-if="!isSubtitleSearch && filteredRowDataList.length > 0" class="resource-list">
+              <div v-else-if="filteredRowDataList.length > 0" class="resource-list">
                 <ProgressiveCardGrid
                   :items="filteredRowDataList"
                   :columns="1"

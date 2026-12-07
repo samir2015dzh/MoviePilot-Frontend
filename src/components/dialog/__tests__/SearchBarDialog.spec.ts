@@ -129,7 +129,7 @@ describe('SearchBarDialog media source selection', () => {
     expect(screen.queryByText('Unrelated')).not.toBeInTheDocument()
     expect(getSearchItem('影视')).toBeInTheDocument()
     expect(screen.queryByText('搜索订阅分享')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(1)
   })
 
   it('keeps other search entries visible when a menu title is absent', async () => {
@@ -145,7 +145,9 @@ describe('SearchBarDialog media source selection', () => {
     await user.type(input, 'aLpHa')
 
     expect(screen.getByText('Alpha menu')).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(2)
+    expect(screen.getAllByRole('button', { name: '选择站点' })).toHaveLength(1)
+    // 站点字幕功能已删除，站点资源分组只剩种子搜索一项。
+    expect(screen.queryByText(/字幕/)).not.toBeInTheDocument()
   })
 
   it('gates media search entries by the search category only', async () => {

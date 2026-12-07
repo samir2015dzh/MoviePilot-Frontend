@@ -470,12 +470,11 @@ describe('MediaDetailView detail and actions', () => {
 
     expect(await screen.findByRole('heading', { name: /详情测试电影/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /搜索资源/ })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /搜索字幕/ })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^订阅$/ })).not.toBeInTheDocument()
     expect(container.querySelector('.media-actions')).toBeNull()
   })
 
-  it('places subscription first above two auxiliary actions for library items', async () => {
+  it('places subscription first above the resource search action for library items', async () => {
     const { container } = await renderDetail({
       existsResponse: { data: { item: { id: 'library-actions' } }, success: true },
     })
@@ -485,14 +484,15 @@ describe('MediaDetailView detail and actions', () => {
     expect(actions?.firstElementChild).toHaveClass('media-action-button--primary')
     expect(actions?.querySelector('.media-action-button--primary')).not.toHaveClass('v-btn--size-large')
     expect(screen.getByRole('button', { name: /^订阅$/ })).toBeVisible()
-    expect(secondary?.children).toHaveLength(2)
+    expect(secondary?.children).toHaveLength(1)
     expect(secondary?.querySelector('.media-action-button')).not.toHaveClass('v-btn--size-large')
     expect(secondary?.textContent).toContain('搜索资源')
-    expect(secondary?.textContent).toContain('搜索字幕')
+    // 站点字幕功能已删除，详情页不再提供搜索字幕入口。
+    expect(secondary?.textContent).not.toContain('搜索字幕')
     expect(secondary?.textContent).not.toContain('播放')
   })
 
-  it('keeps two available auxiliary actions in a compact group without a subscribe permission', async () => {
+  it('keeps the resource search action in a compact group without a subscribe permission', async () => {
     const { container } = await renderDetail({
       permissions: { manage: false, search: true, subscribe: false },
     })
@@ -500,9 +500,8 @@ describe('MediaDetailView detail and actions', () => {
     const secondary = actions?.querySelector('.media-action-secondary')
 
     expect(actions?.querySelector('.media-action-button--primary')).toBeNull()
-    expect(secondary?.children).toHaveLength(2)
+    expect(secondary?.children).toHaveLength(1)
     expect(secondary?.textContent).toContain('搜索资源')
-    expect(secondary?.textContent).toContain('搜索字幕')
   })
 
   it('shows library status without a play action when search and subscription are unavailable', async () => {
@@ -516,24 +515,24 @@ describe('MediaDetailView detail and actions', () => {
     expect(screen.queryByRole('button', { name: /在线播放/ })).not.toBeInTheDocument()
   })
 
-  it('routes subtitle searches directly when no sites are enabled', async () => {
-    const media = createMediaInfo({ season: 2, title: '字幕剧', tmdb_id: 8501, type: '电视剧' })
+  it('routes title resource searches directly when no sites are enabled', async () => {
+    const user = userEvent.setup()
+    const media = createMediaInfo({ season: 2, title: '标题剧', tmdb_id: 8501, type: '电视剧' })
     await renderDetail({ media, type: '电视剧' })
 
-    await fireEvent.click(await screen.findByRole('button', { name: /搜索字幕/ }))
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
     expect(mocks.routerPush).toHaveBeenCalledWith({
       path: '/resource',
       query: {
         area: 'title',
-        episode: null,
         media_id: '8501',
         media_source: 'themoviedb',
-        result_type: 'subtitle',
         season: 2,
         sites: '',
-        title: '字幕剧',
+        title: '标题剧',
         type: '电视剧',
         year: '2026',
       },
@@ -553,10 +552,8 @@ describe('MediaDetailView detail and actions', () => {
       path: '/resource',
       query: {
         area: 'imdbid',
-        episode: null,
         media_id: '8502',
         media_source: 'themoviedb',
-        result_type: 'torrent',
         season: 3,
         sites: '',
         title: '资源剧',
@@ -570,7 +567,9 @@ describe('MediaDetailView detail and actions', () => {
     const site = createSubscribeSite({ id: 91, is_active: true, name: '搜索站点' })
     await renderDetail({ selectedSites: [91], sites: [site] })
 
-    await fireEvent.click(await screen.findByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     const [, props, events] = mocks.openSharedDialog.mock.calls[0] as [
@@ -583,7 +582,7 @@ describe('MediaDetailView detail and actions', () => {
     events.search([91])
     expect(mocks.routerPush).toHaveBeenCalledWith(
       expect.objectContaining({
-        query: expect.objectContaining({ result_type: 'subtitle', sites: '91' }),
+        query: expect.objectContaining({ area: 'title', sites: '91' }),
       }),
     )
   })
@@ -595,7 +594,9 @@ describe('MediaDetailView detail and actions', () => {
       http.get(selectedSitesUrl, () => HttpResponse.json({ message: '设置失败' }, { status: 500 })),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.routerPush).toHaveBeenCalledOnce())
     expect(mocks.openSharedDialog).not.toHaveBeenCalled()
@@ -609,7 +610,9 @@ describe('MediaDetailView detail and actions', () => {
       http.get(selectedSitesUrl, () => apiJson({})),
     )
 
-    await fireEvent.click(screen.getByRole('button', { name: /搜索字幕/ }))
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: /搜索资源/ }))
+    await user.click(await screen.findByText('标题'))
 
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     const [, props] = mocks.openSharedDialog.mock.calls[0] as [unknown, { selected: number[]; sites: Site[] }]
