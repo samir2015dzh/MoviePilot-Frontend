@@ -323,18 +323,18 @@ describe('AddDownloadDialog submissions', () => {
     const user = userEvent.setup()
 
     await renderDialog({
-      recognizeSource: 'bangumi',
+      recognizeSource: 'douban',
       torrent: createTorrent({ media_id: undefined, media_source: undefined }),
     })
 
     await user.click(screen.getByRole('button', { name: '显示高级选项' }))
-    await user.type(screen.getByLabelText('Bangumi编号'), '24680')
+    await user.type(screen.getByLabelText('豆瓣编号'), '24680')
     await user.click(screen.getByRole('button', { name: '开始下载' }))
 
     await waitFor(() => expect(submitted).toHaveBeenCalledOnce())
     expect(submitted.mock.calls[0][0]).toMatchObject({
       media_id: '24680',
-      media_source: 'bangumi',
+      media_source: 'douban',
     })
   })
 
@@ -410,9 +410,9 @@ describe('AddDownloadDialog submissions', () => {
 
     await user.click(screen.getByRole('button', { name: '显示高级选项' }))
     await user.type(screen.getByLabelText('TheMovieDb编号'), '6001')
-    await user.selectOptions(screen.getByLabelText('数据源'), 'bangumi')
+    await user.selectOptions(screen.getByLabelText('数据源'), 'douban')
 
-    expect(screen.getByLabelText('Bangumi编号')).toHaveValue('')
+    expect(screen.getByLabelText('豆瓣编号')).toHaveValue('')
   })
 
   it('uses the source-native identity carried by a torrent without auxiliary ID fallback', async () => {

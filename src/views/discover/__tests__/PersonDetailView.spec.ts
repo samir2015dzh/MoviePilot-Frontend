@@ -24,72 +24,54 @@ const MediaCardListViewStub = defineComponent({
   },
 })
 
+const VImgStub = defineComponent({
+  props: { src: String },
+  setup: props => () => h('img', { src: props.src }),
+})
+
 describe('PersonDetailView', () => {
   beforeEach(() => {
-    mocks.apiGet.mockResolvedValue({
-      id: 95075,
-      source: 'anilist',
-      name: '种崎敦美',
-      original_name: 'Atsumi Tanezaki',
-      images: { large: 'https://img.example/actor.jpg' },
-      biography: '日本声优',
-      birthday: '1990-09-27',
-      place_of_birth: '大分县',
-      also_known_as: ['Atsumi Tanezaki'],
-    })
+    mocks.apiGet.mockReset()
   })
 
-  it('loads AniList staff detail and links to the AniList filmography endpoint', async () => {
-    await renderWithProviders(PersonDetailView, {
-      props: {
-        personid: '95075',
-        source: 'anilist',
-      },
-      global: {
-        stubs: {
-          MediaCardListView: MediaCardListViewStub,
-          VImg: defineComponent({
-            props: { src: String },
-            setup: props => () => h('img', { src: props.src }),
-          }),
-        },
-      },
+  it('loads Douban person detail and links to the Douban filmography endpoint', async () => {
+    mocks.apiGet.mockResolvedValue({
+      id: 1274242,
+      source: 'douban',
+      name: '周迅',
+      avatar: { normal: 'https://img.example/actor.jpg' },
+      biography: '中国女演员',
+      also_known_as: ['Zhou Xun'],
     })
 
-    expect(await screen.findByRole('heading', { name: '种崎敦美' })).toBeInTheDocument()
-    expect(mocks.apiGet).toHaveBeenCalledWith('anilist/person/95075')
+    await renderWithProviders(PersonDetailView, {
+      props: { personid: '1274242', source: 'douban' },
+      global: { stubs: { MediaCardListView: MediaCardListViewStub, VImg: VImgStub } },
+    })
+
+    expect(await screen.findByRole('heading', { name: '周迅' })).toBeInTheDocument()
+    expect(mocks.apiGet).toHaveBeenCalledWith('douban/person/1274242')
+    expect(screen.getByText('中国女演员')).toBeInTheDocument()
     await waitFor(() => {
-      expect(screen.getByLabelText('人物作品')).toHaveAttribute('data-api-path', 'anilist/person/credits/95075')
+      expect(screen.getByLabelText('人物作品')).toHaveAttribute('data-api-path', 'douban/person/credits/1274242')
     })
     expect(screen.getByRole('link', { name: /参演作品/ })).toHaveAttribute(
       'href',
-      '/browse/anilist/person/credits/95075?title=参演作品',
+      '/browse/douban/person/credits/1274242?title=参演作品',
     )
   })
 
-  it('safely renders the AniList biography as Markdown', async () => {
-    mocks.apiGet.mockResolvedValue({
-      id: 95075,
-      source: 'anilist',
-      name: '种崎敦美',
-      biography: '**日本声优**\n\n[官方网站](https://example.com)\n\n<script>alert(1)</script>',
-    })
+  it.each(['anilist', 'bangumi'])(
+    'shows the not-found state for a legacy %s person link without calling the removed endpoint',
+    async source => {
+      // AniList、Bangumi 数据源已删除，旧的人物链接不再请求对应接口，而是显示明确的出错提示。
+      await renderWithProviders(PersonDetailView, {
+        props: { personid: '95075', source },
+        global: { stubs: { MediaCardListView: MediaCardListViewStub, VImg: VImgStub } },
+      })
 
-    const { container } = await renderWithProviders(PersonDetailView, {
-      props: {
-        personid: '95075',
-        source: 'anilist',
-      },
-      global: {
-        stubs: {
-          MediaCardListView: MediaCardListViewStub,
-        },
-      },
-    })
-
-    expect(await screen.findByText('日本声优')).toHaveProperty('tagName', 'STRONG')
-    expect(screen.getByRole('link', { name: '官方网站' })).toHaveAttribute('href', 'https://example.com')
-    expect(screen.getByRole('link', { name: '官方网站' })).toHaveAttribute('rel', 'noopener noreferrer')
-    expect(container.querySelector('.person-biography script')).not.toBeInTheDocument()
-  })
+      expect(await screen.findByText('出错啦！')).toBeInTheDocument()
+      expect(mocks.apiGet).not.toHaveBeenCalled()
+    },
+  )
 })

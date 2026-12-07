@@ -719,16 +719,6 @@ function getTvdbLink() {
   return `https://www.thetvdb.com/series/${id}`
 }
 
-// 拼装Bangumi地址
-function getBangumiLink() {
-  return `https://bgm.tv/subject/${mediaDetail.value.bangumi_id}`
-}
-
-// 拼装 AniList 地址
-function getAniListLink() {
-  return `https://anilist.co/anime/${mediaDetail.value.anilist_id}`
-}
-
 // 拼装集图片地址
 function getEpisodeImage(stillPath: string) {
   if (!stillPath) return ''
@@ -1121,32 +1111,6 @@ onUnmounted(() => {
                   <span class="ms-1">TheTvDb</span>
                 </div>
               </a>
-              <a
-                v-if="mediaDetail.bangumi_id"
-                class="mb-2 mr-2 inline-flex last:mr-0"
-                :href="getBangumiLink()"
-                target="_blank"
-              >
-                <div
-                  class="media-source-link-chip inline-flex cursor-pointer items-center rounded-full border border-[var(--mp-border)] bg-[var(--mp-muted)] px-2.5 py-1 text-sm text-[var(--mp-fg)] transition hover:border-[var(--mp-input)] hover:bg-[var(--mp-list-row-hover)]"
-                >
-                  <VIcon icon="mdi-link" size="16" />
-                  <span class="ms-1">Bangumi</span>
-                </div>
-              </a>
-              <a
-                v-if="mediaDetail.anilist_id"
-                class="mb-2 mr-2 inline-flex last:mr-0"
-                :href="getAniListLink()"
-                target="_blank"
-              >
-                <div
-                  class="media-source-link-chip inline-flex cursor-pointer items-center rounded-full border border-[var(--mp-border)] bg-[var(--mp-muted)] px-2.5 py-1 text-sm text-[var(--mp-fg)] transition hover:border-[var(--mp-input)] hover:bg-[var(--mp-list-row-hover)]"
-                >
-                  <VIcon icon="mdi-link" size="16" />
-                  <span class="ms-1">AniList</span>
-                </div>
-              </a>
             </div>
           </div>
           <h2 v-if="mediaDetail.type === '电视剧' && mediaDetail.tmdb_id" class="py-4">{{ t('media.seasons') }}</h2>
@@ -1437,31 +1401,6 @@ onUnmounted(() => {
             </div>
           </div>
         </div>
-        <div v-else-if="mediaDetail.bangumi_id || mediaDetail.anilist_id" class="media-overview-right">
-          <div class="media-facts">
-            <div v-if="mediaDetail.vote_average" class="media-ratings">
-              <VRating v-model="mediaDetail.vote_average" density="compact" length="10" class="ma-2" readonly />
-            </div>
-            <div v-if="mediaDetail.bangumi_id" class="media-fact">
-              <span>ID</span>
-              <span class="media-fact-value num">{{ mediaDetail.bangumi_id }}</span>
-            </div>
-            <div v-if="mediaDetail.anilist_id" class="media-fact">
-              <span>ID</span>
-              <span class="media-fact-value num">{{ mediaDetail.anilist_id }}</span>
-            </div>
-            <div v-if="mediaDetail.original_title" class="media-fact">
-              <span>{{ t('media.info.originalTitle') }}</span>
-              <span class="media-fact-value">{{ mediaDetail.original_title }}</span>
-            </div>
-            <div v-if="mediaDetail.release_date" class="media-fact border-b-0">
-              <span>{{ t('media.info.releaseDate') }}</span>
-              <span class="media-fact-value num">
-                {{ mediaDetail.release_date }}
-              </span>
-            </div>
-          </div>
-        </div>
       </div>
       <div v-if="mediaDetail.tmdb_id">
         <PersonCardSlideView
@@ -1483,22 +1422,6 @@ onUnmounted(() => {
           type="douban"
         />
       </div>
-      <div v-else-if="mediaDetail.bangumi_id">
-        <PersonCardSlideView
-          :apipath="`bangumi/credits/${mediaDetail.bangumi_id}`"
-          :linkurl="`/credits/bangumi/credits/${mediaDetail.bangumi_id}?title=${t('media.castAndCrew')}&type=bangumi`"
-          :title="t('media.castAndCrew')"
-          type="bangumi"
-        />
-      </div>
-      <div v-else-if="mediaDetail.anilist_id">
-        <PersonCardSlideView
-          :apipath="`anilist/credits/${mediaDetail.anilist_id}`"
-          :linkurl="`/credits/anilist/credits/${mediaDetail.anilist_id}?title=${t('media.castAndCrew')}&type=anilist`"
-          :title="t('media.castAndCrew')"
-          type="anilist"
-        />
-      </div>
       <div v-if="mediaDetail.tmdb_id">
         <MediaCardSlideView
           :apipath="`tmdb/recommend/${mediaDetail.tmdb_id}/${mediaProps.type}`"
@@ -1514,20 +1437,6 @@ onUnmounted(() => {
           :linkurl="`/browse/douban/recommend/${mediaDetail.douban_id}/${mediaProps.type}?title=${t(
             'media.recommendations',
           )}`"
-          :title="t('media.recommendations')"
-        />
-      </div>
-      <div v-else-if="mediaDetail.bangumi_id">
-        <MediaCardSlideView
-          :apipath="`bangumi/recommend/${mediaDetail.bangumi_id}`"
-          :linkurl="`/browse/bangumi/recommend/${mediaDetail.bangumi_id}?title=${t('media.recommendations')}`"
-          :title="t('media.recommendations')"
-        />
-      </div>
-      <div v-else-if="mediaDetail.anilist_id">
-        <MediaCardSlideView
-          :apipath="`anilist/recommend/${mediaDetail.anilist_id}`"
-          :linkurl="`/browse/anilist/recommend/${mediaDetail.anilist_id}?title=${t('media.recommendations')}`"
           :title="t('media.recommendations')"
         />
       </div>

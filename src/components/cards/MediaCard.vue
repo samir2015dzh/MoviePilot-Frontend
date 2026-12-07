@@ -137,11 +137,10 @@ const subscribedSeasonsLoaded = ref(false)
 
 const subscribedSeasonsLoading = ref(false)
 
-// 来源角标字典
+// 来源角标字典；没有角标的来源（含已删除来源的历史数据）不显示角标。
 const sourceIconDict: Record<string, string> = {
   themoviedb: getLogoUrl('tmdb'),
   douban: getLogoUrl('douban-black'),
-  bangumi: getLogoUrl('bangumi'),
 }
 
 // 媒体卡片只消费后端统一的主来源字段。
@@ -725,16 +724,15 @@ onBeforeUnmount(() => {
             density="compact"
             rounded="sm"
             class="media-card-source-avatar absolute bottom-2 right-2"
-            v-if="!isMediaCardActive(hover.isHovering) && isImageLoaded && mediaSource && !imageLoadError"
+            v-if="
+              !isMediaCardActive(hover.isHovering) &&
+              isImageLoaded &&
+              mediaSource &&
+              sourceIconDict[mediaSource] &&
+              !imageLoadError
+            "
           >
-            <VIcon v-if="mediaSource === 'anilist'" color="#02a9ff" icon="mdi-alpha-a-circle" size="20" />
-            <VImg
-              v-else
-              cover
-              :src="sourceIconDict[mediaSource]"
-              :transition="imageRequest.transition"
-              class="shadow-lg"
-            />
+            <VImg cover :src="sourceIconDict[mediaSource]" :transition="imageRequest.transition" class="shadow-lg" />
           </VAvatar>
         </VCard>
       </div>

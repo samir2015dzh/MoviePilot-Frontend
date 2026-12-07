@@ -329,15 +329,13 @@ describe('MediaCardSlideView', () => {
         tmdb_id: undefined,
       }),
       createMediaInfo({
-        bangumi_id: 'bangumi-303',
         douban_id: undefined,
-        media_id: 'bangumi-303',
-        media_source: 'bangumi',
-        title: 'Bangumi 媒体',
+        media_id: 'migu-303',
+        media_source: 'migu',
+        title: '咪咕媒体',
         tmdb_id: undefined,
       }),
       createMediaInfo({
-        bangumi_id: undefined,
         douban_id: undefined,
         media_id: 'bilibili-404',
         media_source: 'bilibili',
@@ -345,7 +343,6 @@ describe('MediaCardSlideView', () => {
         tmdb_id: undefined,
       }),
       createMediaInfo({
-        bangumi_id: undefined,
         douban_id: undefined,
         media_id: undefined,
         title: '标题回退',
@@ -363,7 +360,7 @@ describe('MediaCardSlideView', () => {
     expect(list).toHaveAttribute('data-min-item-width', '144')
     expect(list).toHaveAttribute('data-item-gap', '16')
     expect(screen.getByLabelText('媒体横向列表键')).toHaveTextContent(
-      'themoviedb:101|douban:douban-202|bangumi:bangumi-303|bilibili:bilibili-404|themoviedb:标题回退',
+      'themoviedb:101|douban:douban-202|migu:migu-303|bilibili:bilibili-404|themoviedb:标题回退',
     )
     expect(screen.getAllByRole('article')).toHaveLength(5)
     screen.getAllByRole('article').forEach(card => expect(card).not.toHaveAttribute('data-width'))

@@ -182,7 +182,8 @@ describe('SearchBarDialog media source selection', () => {
 
   it('follows the global media search source configuration and passes multiple sources', async () => {
     const user = userEvent.setup()
-    const { router } = await renderSearchBar({ searchPermission: true, searchSource: 'themoviedb,douban' })
+    // 旧配置可能仍包含已删除的 Bangumi 来源，默认勾选时直接忽略。
+    const { router } = await renderSearchBar({ searchPermission: true, searchSource: 'themoviedb,douban,bangumi' })
     const input = await screen.findByPlaceholderText('搜索电影、剧集以及更多...')
 
     await user.type(input, '芙莉莲')
@@ -195,9 +196,7 @@ describe('SearchBarDialog media source selection', () => {
     expect(within(mediaGroup).getByRole('button', { name: '使用 豆瓣 搜索' })).toHaveClass(
       'media-source-button--active',
     )
-    expect(within(mediaGroup).getByRole('button', { name: '使用 Bangumi 搜索' })).not.toHaveClass(
-      'media-source-button--active',
-    )
+    expect(within(mediaGroup).queryByRole('button', { name: '使用 Bangumi 搜索' })).not.toBeInTheDocument()
 
     await user.click(input)
     await user.keyboard('{Enter}')
@@ -225,7 +224,7 @@ describe('SearchBarDialog media source selection', () => {
     const collectionGroup = within(collectionItem).getByRole('group', { name: '系列合集搜索数据源' })
     const personGroup = within(personItem).getByRole('group', { name: '人物搜索数据源' })
 
-    expect(within(mediaGroup).getAllByRole('button')).toHaveLength(6)
+    expect(within(mediaGroup).getAllByRole('button')).toHaveLength(2)
     expect(within(collectionGroup).getAllByRole('button')).toHaveLength(1)
     expect(within(collectionGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' })).toBeInTheDocument()
     expect(within(personGroup).getAllByRole('button')).toHaveLength(2)
@@ -239,13 +238,13 @@ describe('SearchBarDialog media source selection', () => {
       'media-source-button--active',
     )
 
-    // 追加选择 AniList 后再取消 TheMovieDb，来源应以逗号分隔传给后端。
-    await user.click(within(mediaGroup).getByRole('button', { name: '使用 AniList 搜索' }))
-    expect(within(mediaGroup).getByRole('button', { name: '使用 AniList 搜索' })).toHaveClass(
+    // 追加选择豆瓣后再取消 TheMovieDb，传给后端的来源只剩豆瓣。
+    await user.click(within(mediaGroup).getByRole('button', { name: '使用 豆瓣 搜索' }))
+    expect(within(mediaGroup).getByRole('button', { name: '使用 豆瓣 搜索' })).toHaveClass(
       'media-source-button--active',
     )
     await user.click(within(mediaGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' }))
-    expect(within(mediaGroup).getByRole('button', { name: '使用 AniList 搜索' })).toHaveClass(
+    expect(within(mediaGroup).getByRole('button', { name: '使用 豆瓣 搜索' })).toHaveClass(
       'media-source-button--active',
     )
     expect(within(mediaGroup).getByRole('button', { name: '使用 TheMovieDb 搜索' })).not.toHaveClass(
@@ -257,7 +256,7 @@ describe('SearchBarDialog media source selection', () => {
 
     await waitFor(() => {
       expect(router.currentRoute.value.query).toEqual({
-        media_source: 'anilist',
+        media_source: 'douban',
         title: '芙莉莲',
         type: 'media',
       })

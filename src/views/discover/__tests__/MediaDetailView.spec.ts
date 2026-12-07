@@ -268,28 +268,6 @@ describe('MediaDetailView detail and actions', () => {
       }),
     ],
     [
-      'Bangumi',
-      '8203',
-      createMediaInfo({
-        bangumi_id: '8203',
-        media_id: '8203',
-        media_source: 'bangumi',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-    ],
-    [
-      'AniList',
-      '154587',
-      createMediaInfo({
-        anilist_id: 154587,
-        media_id: '154587',
-        media_source: 'anilist',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-    ],
-    [
       'Bilibili',
       'item-8204',
       createMediaInfo({ media_id: 'item-8204', media_source: 'bilibili', tmdb_id: 8204, type: '电影' }),
@@ -456,49 +434,34 @@ describe('MediaDetailView detail and actions', () => {
     expect(mocks.openDoubanApp).toHaveBeenCalledWith('db-8402', '电影', '豆瓣独立电影', '2026')
   })
 
-  it('renders Bangumi-only facts, external link, credits, and recommendations', async () => {
-    const media = createMediaInfo({
-      bangumi_id: '8403',
-      media_id: '8403',
-      media_source: 'bangumi',
-      original_title: 'Bangumi Original',
-      release_date: '2026-03-03',
-      title: 'Bangumi 独立条目',
-      tmdb_id: undefined,
-      type: '电视剧',
-    })
-    await renderDetail({ media, mediaId: '8403', type: '电视剧' })
+  it.each([
+    ['bangumi', { bangumi_id: '8403' }],
+    ['anilist', { anilist_id: 154587 }],
+  ])(
+    'still shows a legacy %s detail without the removed source links, credits, or recommendations',
+    async (source, legacyIds) => {
+      // Bangumi、AniList 数据源已删除；旧链接或旧数据仍携带这些来源时，详情页照常显示基础信息。
+      const media = {
+        ...createMediaInfo({
+          media_id: '8403',
+          media_source: source,
+          original_title: 'Legacy Original',
+          release_date: '2026-03-03',
+          title: '旧来源条目',
+          tmdb_id: undefined,
+          type: '电视剧',
+        }),
+        ...legacyIds,
+      } as MediaInfo
+      await renderDetail({ media, mediaId: '8403', type: '电视剧' })
 
-    expect(await screen.findByRole('heading', { name: /Bangumi 独立条目/ })).toBeInTheDocument()
-    expect(screen.getByText('Bangumi Original')).toBeInTheDocument()
-    expect(screen.getByText('2026-03-03')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Bangumi/ })).toHaveAttribute('href', 'https://bgm.tv/subject/8403')
-    expect(screen.getByLabelText('人物入口 bangumi')).toHaveAttribute('data-api-path', 'bangumi/credits/8403')
-    expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'bangumi/recommend/8403')
-    expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
-  })
-
-  it('renders AniList-only facts, external link, credits, and recommendations', async () => {
-    const media = createMediaInfo({
-      anilist_id: 154587,
-      media_id: '154587',
-      media_source: 'anilist',
-      original_title: '葬送のフリーレン',
-      release_date: '2023-09-29',
-      title: '葬送的芙莉莲',
-      tmdb_id: undefined,
-      type: '电视剧',
-    })
-    await renderDetail({ media, mediaId: '154587', type: '电视剧' })
-
-    expect(await screen.findByRole('heading', { name: /葬送的芙莉莲/ })).toBeInTheDocument()
-    expect(screen.getByText('葬送のフリーレン')).toBeInTheDocument()
-    expect(screen.getByText('2023-09-29')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /AniList/ })).toHaveAttribute('href', 'https://anilist.co/anime/154587')
-    expect(screen.getByLabelText('人物入口 anilist')).toHaveAttribute('data-api-path', 'anilist/credits/154587')
-    expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'anilist/recommend/154587')
-    expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
-  })
+      expect(await screen.findByRole('heading', { name: /旧来源条目/ })).toBeInTheDocument()
+      expect(screen.queryByRole('link', { name: /Bangumi|AniList/ })).not.toBeInTheDocument()
+      expect(screen.queryByLabelText(`人物入口 ${source}`)).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('媒体入口 推荐')).not.toBeInTheDocument()
+      expect(screen.queryByLabelText('媒体入口 类似')).not.toBeInTheDocument()
+    },
+  )
 
   it('hides search and subscribe actions without permissions', async () => {
     const { container } = await renderDetail({
@@ -661,15 +624,15 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {})
   })
 
-  it('does not query TMDB episode groups for an AniList detail with an auxiliary TMDB ID', async () => {
+  it('does not query TMDB episode groups for a Douban detail with an auxiliary TMDB ID', async () => {
     const episodeGroupsRequest = vi.fn()
     const groupSeasonsRequest = vi.fn()
     const media = createSubscribeTv({
-      anilist_id: 154587,
+      douban_id: '154587',
       episode_group: 'auxiliary-group',
       media_id: '154587',
-      media_source: 'anilist',
-      title: 'AniList 主来源剧集',
+      media_source: 'douban',
+      title: '豆瓣主来源剧集',
       tmdb_id: 8700,
     })
 
@@ -683,7 +646,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
       type: '电视剧',
     })
 
-    expect(await screen.findByRole('heading', { name: /AniList 主来源剧集/ })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /豆瓣主来源剧集/ })).toBeInTheDocument()
     await flushPromises()
     expect(episodeGroupsRequest).not.toHaveBeenCalled()
     expect(groupSeasonsRequest).not.toHaveBeenCalled()
@@ -1386,7 +1349,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
 })
 
 describe('共享 TMDB 对应关系', () => {
-  it.each(['douban', 'bangumi', 'anilist'] as const)('为 %s 详情补充精确 TMDB 季链接并保留原身份', async source => {
+  it.each(['douban', 'bilibili'] as const)('为 %s 详情补充精确 TMDB 季链接并保留原身份', async source => {
     const mappingRequest = vi.fn()
     const media = createMediaInfo({
       title: '共享动画详情',
@@ -1396,8 +1359,6 @@ describe('共享 TMDB 对应关系', () => {
       season: 1,
       tmdb_id: undefined,
       douban_id: source === 'douban' ? '123' : undefined,
-      bangumi_id: source === 'bangumi' ? 123 : undefined,
-      anilist_id: source === 'anilist' ? 123 : undefined,
     })
     await renderDetail({
       media,
@@ -1507,12 +1468,12 @@ describe('共享 TMDB 对应关系', () => {
 
   it('共享关系优先于原来源详情的辅助 TMDB ID，并使用共享季号', async () => {
     await renderDetail({
-      media: createMediaInfo({ media_source: 'anilist', media_id: '123', tmdb_id: 999, type: '电视剧' }),
+      media: createMediaInfo({ media_source: 'douban', media_id: '123', tmdb_id: 999, type: '电视剧' }),
       setupHandlers: () =>
         server.use(
           http.get('http://localhost/api/v1/media/mapping', () =>
             apiJson({
-              media_source: 'anilist',
+              media_source: 'douban',
               media_id: '123',
               type: 'tv',
               season: null,

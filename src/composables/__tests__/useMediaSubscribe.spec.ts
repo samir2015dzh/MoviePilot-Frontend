@@ -180,16 +180,6 @@ describe('media subscribe identifiers and modes', () => {
     ['TMDB primary identity', { media_id: '10', media_source: 'themoviedb', tmdb_id: 10 }, 'themoviedb:10'],
     ['Douban primary identity', { douban_id: '20', media_id: '20', media_source: 'douban', tmdb_id: 10 }, 'douban:20'],
     [
-      'Bangumi primary identity',
-      { bangumi_id: '30', media_id: '30', media_source: 'bangumi', tmdb_id: 10 },
-      'bangumi:30',
-    ],
-    [
-      'AniList primary identity',
-      { anilist_id: 40, media_id: '40', media_source: 'anilist', tmdb_id: 10 },
-      'anilist:40',
-    ],
-    [
       'fixed non-video provider identity',
       { media_id: 'abc', media_source: 'bilibili', tmdb_id: undefined },
       'bilibili:abc',
@@ -198,18 +188,18 @@ describe('media subscribe identifiers and modes', () => {
     expect(getMediaSubscribeId(createSubscribeMovie(overrides))).toBe(expected)
   })
 
-  it('keeps the declared AniList identity when TMDB is only auxiliary data', () => {
+  it('keeps the declared Douban identity when TMDB is only auxiliary data', () => {
     const media = createSubscribeTv({
-      anilist_id: 154587,
+      douban_id: '154587',
       media_id: '154587',
-      media_source: 'anilist',
+      media_source: 'douban',
       tmdb_id: 209867,
     })
 
     expect(getMediaSubscribeIdentity(media)).toEqual({
       mediaId: '154587',
-      mediaKey: 'anilist:154587',
-      source: 'anilist',
+      mediaKey: 'douban:154587',
+      source: 'douban',
     })
   })
 
@@ -301,12 +291,12 @@ describe('useMediaSubscribe entry flows', () => {
     expect(mocks.startProgress).not.toHaveBeenCalled()
   })
 
-  it('creates an AniList subscription without promoting its auxiliary TMDB ID', async () => {
+  it('creates a Douban subscription without promoting its auxiliary TMDB ID', async () => {
     const media = createSubscribeTv({
-      anilist_id: 154587,
+      douban_id: '154587',
       media_id: '154587',
-      media_source: 'anilist',
-      title: 'AniList 订阅剧集',
+      media_source: 'douban',
+      title: '豆瓣订阅剧集',
       tmdb_id: 209867,
     })
     const created = vi.fn()
@@ -321,7 +311,7 @@ describe('useMediaSubscribe entry flows', () => {
     await waitFor(() => expect(created).toHaveBeenCalledOnce())
     expect(created.mock.calls[0][0]).toMatchObject({
       media_id: '154587',
-      media_source: 'anilist',
+      media_source: 'douban',
       season: 1,
     })
   })
@@ -456,20 +446,6 @@ describe('useMediaSubscribe entry flows', () => {
       mediaId: 'db-1',
       mediaSource: 'douban',
       record: createSubscribe({ media_id: 'db-1', media_source: 'douban', season: 2, type: '电视剧' }),
-    },
-    {
-      label: 'Bangumi',
-      media: createSubscribeTv({ bangumi_id: '42', media_id: '42', media_source: 'bangumi', tmdb_id: undefined }),
-      mediaId: '42',
-      mediaSource: 'bangumi',
-      record: createSubscribe({ media_id: '42', media_source: 'bangumi', season: 2, type: '电视剧' }),
-    },
-    {
-      label: 'AniList',
-      media: createSubscribeTv({ anilist_id: 154587, media_id: '154587', media_source: 'anilist', tmdb_id: undefined }),
-      mediaId: '154587',
-      mediaSource: 'anilist',
-      record: createSubscribe({ media_id: '154587', media_source: 'anilist', season: 2, type: '电视剧' }),
     },
     {
       label: 'Bilibili',

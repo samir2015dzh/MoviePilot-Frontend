@@ -507,8 +507,6 @@ const mediaIdLabel = computed(() => {
   const labels: Partial<Record<MediaDataSource, string>> = {
     themoviedb: t('dialog.reorganize.tmdbId'),
     douban: t('dialog.reorganize.doubanId'),
-    bangumi: t('dialog.reorganize.bangumiId'),
-    anilist: t('dialog.reorganize.anilistId'),
   }
   return labels[mediaSource.value] ?? t('dialog.reorganize.mediaId')
 })
@@ -725,7 +723,7 @@ watch(
 
 /** 按当前来源校验手动整理使用的原生媒体 ID。 */
 function validateMediaId(value?: string | number | null) {
-  return isValidMediaSourceId(value, mediaSource.value) || t('dialog.reorganize.mediaIdInvalid')
+  return isValidMediaSourceId(value) || t('dialog.reorganize.mediaIdInvalid')
 }
 
 watch(

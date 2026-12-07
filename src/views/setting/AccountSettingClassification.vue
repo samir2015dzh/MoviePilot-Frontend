@@ -69,10 +69,6 @@ const lastImpactOptions = ref<ClassificationImpactRequestEvent>({ sampleLimit: 1
 const builtinSourceLabelKeys: Record<string, string> = {
   themoviedb: 'setting.cache.recognitionSource.themoviedb',
   douban: 'setting.cache.recognitionSource.douban',
-  bangumi: 'setting.cache.recognitionSource.bangumi',
-  anilist: 'setting.cache.recognitionSource.anilist',
-  imdb: 'setting.classification.sourceNames.imdb',
-  tvdb: 'setting.classification.sourceNames.tvdb',
   bilibili: 'setting.classification.sourceNames.bilibili',
   mangguodiscover: 'setting.classification.sourceNames.mangguodiscover',
   migu: 'setting.classification.sourceNames.migu',

@@ -4,10 +4,6 @@ import type { UserPermissions } from '@/utils/permission'
 export enum MediaSource {
   TMDB = 'themoviedb',
   Douban = 'douban',
-  Bangumi = 'bangumi',
-  AniList = 'anilist',
-  IMDb = 'imdb',
-  TVDB = 'tvdb',
   Bilibili = 'bilibili',
   MangoTV = 'mangguodiscover',
   MiguVideo = 'migu',
@@ -377,10 +373,6 @@ export interface MediaInfo {
   tvdb_slug?: string
   // 豆瓣ID
   douban_id?: string
-  // Bangumi ID
-  bangumi_id?: string | number
-  // AniList ID
-  anilist_id?: number
   // AniDB ID
   anidb_id?: number
   // 合集ID
@@ -543,7 +535,7 @@ export interface TmdbEpisode {
 
 // TMDB人物信息
 export interface Person {
-  // 来源：themoviedb、douban、bangumi、anilist
+  // 来源：themoviedb、douban
   source?: string
   // ID
   id?: number
@@ -559,8 +551,6 @@ export interface Person {
   birthday?: string
   // 详情
   biography?: string
-  // images large/normal douban、bangumi
-  images?: { [key: string]: string }
   // themoviedb
   // themoviedb图片
   profile_path?: string
@@ -591,13 +581,6 @@ export interface Person {
   avatar?: string | { normal?: string; large?: string; small?: string }
   // 别名
   latin_name?: string
-  // bangumi
-  // 类型
-  type?: number | string
-  // 角色
-  career?: string[]
-  // 关系
-  relation?: string
 }
 
 // 站点

@@ -44,8 +44,6 @@ const mediaIdLabel = computed(() => {
   const labels: Record<string, string> = {
     themoviedb: t('setting.cache.reidentifyDialog.tmdbId'),
     douban: t('setting.cache.reidentifyDialog.doubanId'),
-    bangumi: t('setting.cache.reidentifyDialog.bangumiId'),
-    anilist: t('setting.cache.reidentifyDialog.anilistId'),
   }
   return labels[mediaSource.value] || t('setting.cache.reidentifyDialog.mediaId')
 })

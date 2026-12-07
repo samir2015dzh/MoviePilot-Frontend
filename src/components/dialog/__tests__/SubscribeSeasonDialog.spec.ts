@@ -185,7 +185,7 @@ describe('SubscribeSeasonDialog', () => {
   it('preserves source image URLs and hides unavailable season metadata', async () => {
     const media = createTvMedia({
       poster_path: 'https://images.example.com/main-poster.jpg',
-      media_source: 'anilist',
+      media_source: 'douban',
       tmdb_id: undefined,
     })
     server.use(
@@ -249,25 +249,8 @@ describe('SubscribeSeasonDialog', () => {
   it.each([
     ['Douban', { douban_id: 'db-7303', media_id: 'db-7303', media_source: 'douban', tmdb_id: undefined }, 'db-7303'],
     [
-      'Bangumi',
-      {
-        bangumi_id: 'bgm-7304',
-        douban_id: undefined,
-        media_id: 'bgm-7304',
-        media_source: 'bangumi',
-        tmdb_id: undefined,
-      },
-      'bgm-7304',
-    ],
-    [
-      'AniList',
-      { anilist_id: 154587, bangumi_id: undefined, media_id: '154587', media_source: 'anilist', tmdb_id: undefined },
-      '154587',
-    ],
-    [
       'Bilibili source',
       {
-        bangumi_id: undefined,
         douban_id: undefined,
         media_id: 'custom-7305',
         media_source: 'bilibili',
@@ -278,7 +261,6 @@ describe('SubscribeSeasonDialog', () => {
     [
       'source-only TMDB',
       {
-        bangumi_id: undefined,
         douban_id: undefined,
         media_id: 'source-7306',
         media_source: 'themoviedb',
@@ -308,8 +290,7 @@ describe('SubscribeSeasonDialog', () => {
 
   it.each([
     ['Douban', { douban_id: 'db-7310', media_id: 'db-7310', media_source: 'douban' }, 'db-7310'],
-    ['Bangumi', { bangumi_id: 'bgm-7310', media_id: 'bgm-7310', media_source: 'bangumi' }, 'bgm-7310'],
-    ['AniList', { anilist_id: 154587, media_id: '154587', media_source: 'anilist' }, '154587'],
+    ['Bilibili', { media_id: 'bili-7310', media_source: 'bilibili' }, 'bili-7310'],
   ] as const)(
     'keeps the %s identity and skips episode groups when an auxiliary TMDB ID exists',
     async (_label, overrides, mediaId) => {

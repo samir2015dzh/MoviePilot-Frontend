@@ -154,9 +154,16 @@ describe('word list syntax mode', () => {
   })
 
   it('accepts every supported replacement parameter type', () => {
-    expect(
-      tokenize('旧名 => {[tmdbid=1;doubanid=2;bangumiid=3;anilistid=4;type=movie;g=group;s=5;e=6]}'),
-    ).not.toContainEqual(expect.objectContaining({ type: 'invalid.word-list' }))
+    expect(tokenize('旧名 => {[tmdbid=1;doubanid=2;type=movie;g=group;s=5;e=6]}')).not.toContainEqual(
+      expect.objectContaining({ type: 'invalid.word-list' }),
+    )
+  })
+
+  it('no longer recognizes parameters of the removed Bangumi and AniList sources', () => {
+    const tokens = tokenize('旧名 => {[bangumiid=3;anilistid=4]}')
+
+    expect(tokens).toContainEqual({ type: 'invalid.word-list', value: 'bangumiid' })
+    expect(tokens).toContainEqual({ type: 'invalid.word-list', value: 'anilistid' })
   })
 
   it('accepts season and episode number ranges', () => {

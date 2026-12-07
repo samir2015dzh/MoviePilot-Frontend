@@ -413,11 +413,10 @@ describe('MediaCard', () => {
       null,
     ],
     [
-      'Bangumi',
+      'Migu',
       createMediaInfo({
-        bangumi_id: '9203',
         media_id: '9203',
-        media_source: 'bangumi',
+        media_source: 'migu',
         season: 1,
         tmdb_id: undefined,
         type: '电视剧',
@@ -714,19 +713,19 @@ describe('MediaCard', () => {
       [4],
     ],
     [
-      'AniList identity',
+      'Douban identity',
       createMediaInfo({
-        anilist_id: 154588,
+        douban_id: '154588',
         media_id: '154588',
         season: 2,
-        media_source: 'anilist',
+        media_source: 'douban',
         tmdb_id: undefined,
         type: '电视剧',
       }),
       '154588',
       [
-        { id: 95, media_id: '154588', media_source: 'anilist', season: 1, type: '电视剧' },
-        { id: 96, media_id: '154589', media_source: 'anilist', season: 3, type: '电视剧' },
+        { id: 95, media_id: '154588', media_source: 'douban', season: 1, type: '电视剧' },
+        { id: 96, media_id: '154589', media_source: 'douban', season: 3, type: '电视剧' },
       ],
       [1],
     ],
@@ -1007,19 +1006,20 @@ describe('MediaCard', () => {
   })
 
   it.each([
+    ['TheMovieDb', createMediaInfo({ media_source: 'themoviedb', poster_path: '/original/tmdb.jpg' }), true],
+    // AniList 来源已删除，历史数据中的来源标识不再显示角标，也不会留下空白角标。
     [
-      'AniList',
+      'legacy AniList',
       createMediaInfo({
-        anilist_id: 154588,
-        poster_path: '/original/anilist.jpg',
+        media_id: '154588',
         media_source: 'anilist',
+        poster_path: '/original/anilist.jpg',
         tmdb_id: undefined,
         type: '电视剧',
       }),
-      'mdi-alpha-a-circle',
-      '#02a9ff',
+      false,
     ],
-  ])('renders the %s source badge after the cover loads', async (_label, media, icon, color) => {
+  ])('renders the %s source badge only when the source has one', async (_label, media, hasBadge) => {
     const VImgStub = defineComponent({
       name: 'VImg',
       emits: ['load'],
@@ -1030,19 +1030,16 @@ describe('MediaCard', () => {
           h('div', [h('button', { 'aria-label': '图片加载成功', onClick: () => emit('load') }), slots.default?.()])
       },
     })
-    const VIconStub = {
-      props: ['color', 'icon'],
-      template: '<i :data-color="color" :data-icon="icon" />',
-    }
     const { container } = await renderWithProviders(MediaCard, {
       props: { media, width: '9rem' },
       initialState: { user: { superUser: true } },
-      global: { stubs: { VIcon: VIconStub, VImg: VImgStub } },
+      global: { stubs: { VImg: VImgStub } },
     })
 
     await fireEvent.click(container.querySelector('[aria-label="图片加载成功"]') as HTMLElement)
 
-    await waitFor(() => expect(container.querySelector(`[data-icon="${icon}"]`)).toHaveAttribute('data-color', color))
+    await waitFor(() => expect(getCard(container)).toHaveClass('media-card--image-loaded'))
+    expect(Boolean(container.querySelector('.media-card-source-avatar'))).toBe(hasBadge)
   })
 
   it('hides search and subscribe actions when the user lacks both permissions', async () => {

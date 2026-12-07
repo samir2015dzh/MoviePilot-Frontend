@@ -802,13 +802,15 @@ describe('AccountSettingSystem', () => {
 
   it('round-trips advanced media metadata, recognition, and Fanart settings', async () => {
     const user = userEvent.setup()
+    // 旧配置可能仍带着已删除的 Bangumi 代理设置，加载后不展示也不回写。
+    systemEnv.BANGUMI_PROXY_ENABLE = true
+    systemEnv.BANGUMI_API_DOMAIN = 'https://bangumi-api.example/base'
+    systemEnv.BANGUMI_IMAGE_DOMAIN = 'https://bangumi-image.example/?url='
     await renderSettings()
     const dialog = await openAdvancedTab('媒体')
+    expect(dialog.queryByLabelText(/Bangumi/)).not.toBeInTheDocument()
     await fireEvent.update(dialog.getByLabelText('TMDB API服务地址'), 'api.tmdb.org')
     await fireEvent.update(dialog.getByLabelText('TMDB API Key'), 'tmdb-key')
-    await fireEvent.click(dialog.getByLabelText('Bangumi代理'))
-    await fireEvent.update(dialog.getByLabelText('Bangumi 数据代理地址'), 'https://bangumi-api.example/base')
-    await fireEvent.update(dialog.getByLabelText('Bangumi 图片代理地址'), 'https://bangumi-image.example/?url=')
     await fireEvent.update(dialog.getByLabelText('TMDB 图片服务地址'), 'image.tmdb.org')
     await selectOption('TMDB 元数据语言', '繁体中文')
     await fireEvent.update(dialog.getByLabelText('单条媒体元数据缓存有效期'), '48')
@@ -832,9 +834,6 @@ describe('AccountSettingSystem', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(findPost('system/env')?.[1]).toEqual(
       expect.objectContaining({
-        BANGUMI_PROXY_ENABLE: true,
-        BANGUMI_API_DOMAIN: 'https://bangumi-api.example/base',
-        BANGUMI_IMAGE_DOMAIN: 'https://bangumi-image.example/?url=',
         FANART_ENABLE: true,
         FANART_LANG: 'zh,ja',
         MEDIA_RECOGNIZE_SHARE: false,
@@ -848,6 +847,9 @@ describe('AccountSettingSystem', () => {
         TMDB_SCRAP_ORIGINAL_IMAGE: true,
       }),
     )
+    for (const key of ['BANGUMI_PROXY_ENABLE', 'BANGUMI_API_DOMAIN', 'BANGUMI_IMAGE_DOMAIN']) {
+      expect(findPost('system/env')?.[1]).not.toHaveProperty(key)
+    }
   })
 
   it('round-trips advanced network fields and extends both image access lists', async () => {

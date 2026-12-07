@@ -531,7 +531,7 @@ export default {
     },
     search: {
       title: '搜索 & 下载',
-      description: '搜索数据源（TheMovieDb、豆瓣、Bangumi）、下载任务标签、搜索站点',
+      description: '搜索数据源（TheMovieDb、豆瓣）、下载任务标签、搜索站点',
     },
     subscribe: {
       title: '订阅',
@@ -1433,8 +1433,6 @@ export default {
       enrichmentPrimaryOnly: '只使用主要来源',
       enrichmentMissing: '补充缺少的信息',
       sourceNames: {
-        imdb: 'IMDb',
-        tvdb: 'TVDB',
         bilibili: '哔哩哔哩',
         mangguodiscover: '芒果TV',
         migu: '咪咕视频',
@@ -2015,11 +2013,6 @@ export default {
       tmdbApiDomainPlaceholder: 'api.themoviedb.org',
       tmdbApiDomainHint: '自定义 TheMovieDb API域名或代理地址',
       tmdbApiDomainRequired: '请输入TMDB API域名',
-      bangumiProxyEnable: 'Bangumi代理',
-      bangumiProxyEnableHint: '启用后，Bangumi 数据请求使用代理地址，图片请求通过后端图片代理端点访问',
-      bangumiApiDomain: 'Bangumi 数据代理地址',
-      bangumiApiDomainPlaceholder: 'https://bangumi-proxy.example',
-      bangumiApiDomainHint: 'Bangumi API 代理 Base URL，留空使用官方地址',
       tmdbApiKey: 'TMDB API Key',
       tmdbApiKeyPlaceholder: '请输入 TMDB API Key',
       tmdbApiKeyHint: '设置 TheMovieDb API Key',
@@ -2028,9 +2021,6 @@ export default {
       tmdbImageDomainPlaceholder: 'image.tmdb.org',
       tmdbImageDomainHint: '自定义 TheMovieDb 图片服务域名或代理地址',
       tmdbImageDomainRequired: '请输入图片服务域名',
-      bangumiImageDomain: 'Bangumi 图片代理地址',
-      bangumiImageDomainPlaceholder: 'https://proxy.example/ 或 https://proxy.example/?url=',
-      bangumiImageDomainHint: '留空使用原始图片地址；以 / 结尾替换主机，含 ? 按查询参数拼接，否则按路径拼接',
       tmdbLocale: 'TMDB 元数据语言',
       tmdbLocalePlaceholder: 'zh',
       tmdbLocaleHint: '自定义 TheMovieDb 元数据语言',
@@ -2415,7 +2405,7 @@ export default {
         '被替换词 => 替换词\n' +
         '前定位词 <> 后定位词 >> 集偏移量（EP）\n' +
         '被替换词 => 替换词 && 前定位词 <> 后定位词 >> 集偏移量（EP）\n' +
-        '其中替换词支持格式：&#123;[tmdbid/doubanid/bangumiid/anilistid=xxx;type=movie/tv;g=xxx;s=xxx;e=xxx]&#125; 直接指定媒体数据源ID识别，其中g为剧集组编号，s、e为季数和集数（均可选）',
+        '其中替换词支持格式：&#123;[tmdbid/doubanid=xxx;type=movie/tv;g=xxx;s=xxx;e=xxx]&#125; 直接指定媒体数据源ID识别，其中g为剧集组编号，s、e为季数和集数（均可选）',
       identifierSaveSuccess: '自定义识别词保存成功',
       identifierSaveFailed: '自定义识别词保存失败！',
 
@@ -2662,8 +2652,6 @@ export default {
         title: '重新识别',
         tmdbId: 'TMDB ID',
         doubanId: '豆瓣 ID',
-        bangumiId: 'Bangumi ID',
-        anilistId: 'AniList ID',
         mediaSource: '识别数据源',
         mediaSourceHint: '仅用于本次重新识别，不修改系统默认数据源',
         mediaId: '媒体 ID',
@@ -2681,8 +2669,6 @@ export default {
       recognitionSource: {
         themoviedb: 'TheMovieDb',
         douban: '豆瓣',
-        bangumi: 'Bangumi',
-        anilist: 'AniList',
       },
     },
   },
@@ -2947,8 +2933,6 @@ export default {
       mediaSourceHint: '默认使用后台识别设置，可为本次整理与刮削单独切换',
       tmdbId: 'TheMovieDb编号',
       doubanId: '豆瓣编号',
-      bangumiId: 'Bangumi编号',
-      anilistId: 'AniList编号',
       mediaId: '媒体 ID',
       mediaIdHint: '按名称查询媒体编号，留空自动识别',
       mediaIdPlaceholder: '留空自动识别',
@@ -3092,7 +3076,7 @@ export default {
       customWordsHint:
         "只对该订阅使用的识别词，填写后默认覆盖全局识别词；单独添加一行 {'@global'} 可在该位置引入全局识别词",
       customWordsPlaceholder:
-        "{'@global'}\n屏蔽词\n被替换词 => 替换词\n前定位词 <> 后定位词 >> 集偏移量（EP）\n被替换词 => 替换词 && 前定位词 <> 后定位词 >> 集偏移量（EP）\n其中 {'@global'} 表示在当前位置引入全局自定义识别词；替换词支持格式：&#123;[tmdbid/doubanid/bangumiid/anilistid=xxx;type=movie/tv;g=xxx;s=xxx;e=xxx]&#125; 直接指定媒体数据源ID识别，其中g为剧集组编号，s、e为季数和集数（均可选）",
+        "{'@global'}\n屏蔽词\n被替换词 => 替换词\n前定位词 <> 后定位词 >> 集偏移量（EP）\n被替换词 => 替换词 && 前定位词 <> 后定位词 >> 集偏移量（EP）\n其中 {'@global'} 表示在当前位置引入全局自定义识别词；替换词支持格式：&#123;[tmdbid/doubanid=xxx;type=movie/tv;g=xxx;s=xxx;e=xxx]&#125; 直接指定媒体数据源ID识别，其中g为剧集组编号，s、e为季数和集数（均可选）",
       cancelSubscribe: '取消订阅',
       save: '保存',
       cancelSubscribeConfirm: '是否确认取消订阅？',

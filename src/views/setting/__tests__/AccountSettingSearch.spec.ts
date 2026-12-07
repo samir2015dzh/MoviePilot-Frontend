@@ -45,7 +45,7 @@ function mockLoadedSettings() {
       return { success: true, data: { value: [1] } }
     }
     if (endpoint === 'system/setting/SEARCH_SOURCE') {
-      return { success: true, data: { value: 'douban,bangumi' } }
+      return { success: true, data: { value: 'themoviedb,douban' } }
     }
     if (endpoint === 'system/setting/SearchFilterRuleGroups') {
       return { success: true, data: { value: ['HDR'] } }
@@ -117,7 +117,7 @@ describe('AccountSettingSearch', () => {
     await fireEvent.click(getCard('基础设置').getByRole('button', { name: '保存' }))
 
     await waitFor(() => {
-      expect(mocks.apiPost).toHaveBeenNthCalledWith(1, 'system/setting/SEARCH_SOURCE', 'douban,bangumi')
+      expect(mocks.apiPost).toHaveBeenNthCalledWith(1, 'system/setting/SEARCH_SOURCE', 'themoviedb,douban')
       expect(mocks.apiPost).toHaveBeenNthCalledWith(2, 'system/setting/SearchFilterRuleGroups', ['HDR'])
       expect(mocks.apiPost).toHaveBeenNthCalledWith(3, 'system/env', {
         SEARCH_MULTIPLE_NAME: false,

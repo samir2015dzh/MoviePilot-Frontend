@@ -2,7 +2,6 @@
 import api from '@/api'
 import { getLogoUrl } from '@/utils/imageUtils'
 import moviePilotLogo from '@images/logo.png'
-import tvdb from '@images/logos/thetvdb.jpeg'
 import { useI18n } from 'vue-i18n'
 
 // 国际化
@@ -42,7 +41,6 @@ function resolveTargetImage(icon: string, address: string) {
     // 无法解析目标地址时继续根据图标标识回退。
   }
 
-  if (icon === 'tvdb') return tvdb
   if (icon === 'site') return ''
   return getLogoUrl(icon)
 }
@@ -136,10 +134,7 @@ onBeforeUnmount(() => {
     <template v-for="(target, index) of targets" :key="target.id">
       <VListItem>
         <template #prepend>
-          <VAvatar
-            v-if="target.image"
-            :image="target.image"
-          />
+          <VAvatar v-if="target.image" :image="target.image" />
           <VAvatar v-else color="primary" variant="tonal">
             <VIcon icon="mdi-web" />
           </VAvatar>

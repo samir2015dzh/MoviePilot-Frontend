@@ -83,9 +83,9 @@ async function renderNativeSubscribeHarness(subscribePermission = true) {
 describe('native subscribe media normalization', () => {
   it('normalizes the declared media identity and English media types', () => {
     const result = normalizeNativeSubscribeMedia({
-      anilist_id: 999,
+      douban_id: '999',
       media_id: '154587',
-      media_source: 'anilist',
+      media_source: 'douban',
       title: '测试剧集',
       type: 'tv',
       year: 2026,
@@ -95,13 +95,13 @@ describe('native subscribe media normalization', () => {
       success: true,
       media: expect.objectContaining({
         media_id: '154587',
-        media_source: 'anilist',
+        media_source: 'douban',
         title: '测试剧集',
         type: '电视剧',
         year: '2026',
       }),
     })
-    if (result.success) expect(result.media).not.toHaveProperty('anilist_id')
+    if (result.success) expect(result.media).not.toHaveProperty('douban_id')
   })
 
   it('accepts another fixed source identifier', () => {

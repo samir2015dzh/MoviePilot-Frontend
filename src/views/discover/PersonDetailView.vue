@@ -7,8 +7,6 @@ import NoDataFound from '@/components/states/NoDataFound.vue'
 import { useI18n } from 'vue-i18n'
 import { useGlobalSettingsStore } from '@/stores'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
-import MarkdownIt from 'markdown-it'
-import mdLinkAttributes from 'markdown-it-link-attributes'
 
 // 国际化
 const { t } = useI18n()
@@ -25,20 +23,6 @@ const personProps = defineProps({
 const globalSettingsStore = useGlobalSettingsStore()
 const globalSettings = globalSettingsStore.globalSettings
 
-// AniList 人物简介使用 Markdown；禁用原始 HTML，避免第三方内容注入标签或事件属性。
-const markdown = new MarkdownIt({
-  breaks: true,
-  html: false,
-  linkify: true,
-  typographer: true,
-})
-markdown.use(mdLinkAttributes, {
-  attrs: {
-    target: '_blank',
-    rel: 'noopener noreferrer',
-  },
-})
-
 // 媒体详情
 const personDetail = ref<Person>({} as Person)
 
@@ -48,12 +32,6 @@ const isRefreshed = ref(false)
 // 人物图片是否加载
 const isImageLoaded = ref(false)
 
-// 仅转换 AniList 的 Markdown 简介，其他数据源保持原有纯文本展示。
-const personBiographyHtml = computed(() => {
-  if (personProps.source !== 'anilist' || !personDetail.value.biography) return ''
-  return markdown.render(personDetail.value.biography)
-})
-
 // 调用API查询详情
 async function getPersonDetail() {
   if (personProps.personid) {
@@ -61,10 +39,6 @@ async function getPersonDetail() {
       personDetail.value = await api.get(`tmdb/person/${personProps.personid}`)
     } else if (personProps.source === 'douban') {
       personDetail.value = await api.get(`douban/person/${personProps.personid}`)
-    } else if (personProps.source === 'bangumi') {
-      personDetail.value = await api.get(`bangumi/person/${personProps.personid}`)
-    } else if (personProps.source === 'anilist') {
-      personDetail.value = await api.get(`anilist/person/${personProps.personid}`)
     }
     isRefreshed.value = true
   }
@@ -83,12 +57,6 @@ function getPersonImage() {
     } else {
       url = personDetail.value?.avatar
     }
-  } else if (personProps.source === 'bangumi') {
-    if (!personDetail.value?.images) return personIcon
-    url = personDetail.value?.images?.medium
-  } else if (personProps.source === 'anilist') {
-    if (!personDetail.value?.images) return personIcon
-    url = personDetail.value?.images?.large || personDetail.value?.images?.medium
   } else {
     return personIcon
   }
@@ -108,27 +76,13 @@ function getAlsoKnownAs() {
 
 // 参演作品路由地址
 function getPersonCreditsPath() {
-  let apipath = 'tmdb'
-  if (personProps.source === 'douban') {
-    apipath = 'douban'
-  } else if (personProps.source === 'bangumi') {
-    apipath = 'bangumi'
-  } else if (personProps.source === 'anilist') {
-    apipath = 'anilist'
-  }
+  const apipath = personProps.source === 'douban' ? 'douban' : 'tmdb'
   return `/browse/${apipath}/person/credits/${personDetail.value.id}?title=${t('person.credits')}`
 }
 
 // 参演作品API路径
 function getPersonCreditsApiPath() {
-  let apipath = 'tmdb'
-  if (personProps.source === 'douban') {
-    apipath = 'douban'
-  } else if (personProps.source === 'bangumi') {
-    apipath = 'bangumi'
-  } else if (personProps.source === 'anilist') {
-    apipath = 'anilist'
-  }
+  const apipath = personProps.source === 'douban' ? 'douban' : 'tmdb'
   return `${apipath}/person/credits/${personDetail.value.id}`
 }
 
@@ -166,12 +120,7 @@ onBeforeMount(() => {
       </div>
       <div v-if="personDetail.biography" class="relative text-left mt-4">
         <div class="group outline-none ring-0" role="button" tabindex="-1">
-          <div
-            v-if="personProps.source === 'anilist'"
-            class="person-biography pt-2 text-sm lg:text-base"
-            v-html="personBiographyHtml"
-          />
-          <p v-else class="pt-2 text-sm lg:text-base" style="overflow-wrap: break-word">
+          <p class="pt-2 text-sm lg:text-base" style="overflow-wrap: break-word">
             {{ personDetail.biography }}
           </p>
         </div>
@@ -202,41 +151,6 @@ onBeforeMount(() => {
 
 .person-avatar--loaded {
   border: 1px solid var(--mp-border);
-}
-
-.person-biography {
-  overflow-wrap: break-word;
-}
-
-.person-biography :deep(p),
-.person-biography :deep(ul),
-.person-biography :deep(ol),
-.person-biography :deep(blockquote) {
-  margin-block: 0 0.75rem;
-}
-
-.person-biography :deep(ul),
-.person-biography :deep(ol) {
-  padding-inline-start: 1.5rem;
-}
-
-.person-biography :deep(a) {
-  color: var(--mp-primary-fg);
-  text-decoration: none;
-}
-
-.person-biography :deep(a:hover) {
-  text-decoration: underline;
-}
-
-.person-biography :deep(blockquote) {
-  border-inline-start: 3px solid var(--mp-border);
-  color: var(--mp-muted-fg);
-  padding-inline-start: 0.75rem;
-}
-
-.person-biography :deep(:last-child) {
-  margin-block-end: 0;
 }
 
 .person-credits-section {

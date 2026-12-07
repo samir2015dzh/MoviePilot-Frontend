@@ -751,8 +751,7 @@ describe('SubscribeCard interaction boundaries', () => {
   it.each([
     ['TMDB', { media_id: '11', media_source: 'themoviedb' }, 'themoviedb', '11'],
     ['Douban', { media_id: '22', media_source: 'douban' }, 'douban', '22'],
-    ['Bangumi', { media_id: '33', media_source: 'bangumi' }, 'bangumi', '33'],
-    ['AniList', { media_id: '55', media_source: 'anilist' }, 'anilist', '55'],
+    ['Bilibili', { media_id: '33', media_source: 'bilibili' }, 'bilibili', '33'],
   ] as const)('routes media details with %s', async (_case, identifiers, mediaSource, mediaId) => {
     const { container, media } = await renderCard(identifiers)
 

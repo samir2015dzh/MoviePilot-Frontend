@@ -119,7 +119,7 @@ function normalizeSearchParams(params?: Partial<SearchParams> | null): SearchPar
 /** 判断搜索参数是否包含一组有效的枚举来源与原生媒体 ID。 */
 function hasValidMediaIdentity(params: SearchParams): boolean {
   const mediaId = params.media_id.trim()
-  return Boolean(params.media_source && mediaId && isValidMediaSourceId(mediaId, params.media_source))
+  return Boolean(params.media_source && mediaId && isValidMediaSourceId(mediaId))
 }
 
 function hasSearchKeyword(params: SearchParams): boolean {
@@ -135,10 +135,6 @@ function migrateLegacyStoredSearchParams(params: Partial<SearchParams>): Partial
     tmdb: 'themoviedb',
     themoviedb: 'themoviedb',
     douban: 'douban',
-    bangumi: 'bangumi',
-    anilist: 'anilist',
-    imdb: 'imdb',
-    tvdb: 'tvdb',
     bilibili: 'bilibili',
     mangguodiscover: 'mangguodiscover',
     migu: 'migu',
@@ -146,7 +142,7 @@ function migrateLegacyStoredSearchParams(params: Partial<SearchParams>): Partial
   }
   const mediaSource = aliases[match[1].toLowerCase()]
   const mediaId = match[2].trim()
-  return mediaSource && mediaId && isValidMediaSourceId(mediaId, mediaSource)
+  return mediaSource && mediaId && isValidMediaSourceId(mediaId)
     ? { ...params, keyword: '', media_source: mediaSource, media_id: mediaId }
     : params
 }
