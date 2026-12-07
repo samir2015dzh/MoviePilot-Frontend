@@ -165,7 +165,7 @@ let downloadersSetting: Array<Record<string, unknown>>
 let mediaServersSetting: Array<Record<string, unknown>>
 let scrapingSetting: Record<string, boolean | string>
 
-const BASIC_SETTING_KEYS = ['API_TOKEN', 'APP_DOMAIN', 'DB_TYPE']
+const BASIC_SETTING_KEYS = ['API_TOKEN', 'APP_DOMAIN']
 
 /** 用独立配置夹具响应设置页加载请求，阻止访问真实后端。 */
 function mockLoadedSettings() {
@@ -396,6 +396,7 @@ describe('AccountSettingSystem', () => {
     systemEnv = {
       APP_DOMAIN: 'https://moviepilot.example',
       API_TOKEN: '1234567890abcdef',
+      // 旧配置可能仍带着已删除的数据库类型选择，加载后不展示也不回写。
       DB_TYPE: 'sqlite',
       RUST_ACCEL_AVAILABLE: false,
     }
@@ -471,9 +472,9 @@ describe('AccountSettingSystem', () => {
       expect.objectContaining({
         APP_DOMAIN: 'https://new.example',
         API_TOKEN: '1234567890abcdef',
-        DB_TYPE: 'sqlite',
       }),
     )
+    expect(payload).not.toHaveProperty('DB_TYPE')
     expect(globalSettings.getData).toEqual(expect.objectContaining({ APP_DOMAIN: 'https://new.example' }))
     expect(mocks.toastSuccess).toHaveBeenCalledWith('基础设置保存成功')
     expect(mocks.toastSuccess.mock.invocationCallOrder[0]).toBeLessThan(setGlobalSettings.mock.invocationCallOrder[0])
@@ -774,11 +775,14 @@ describe('AccountSettingSystem', () => {
     // 旧配置可能仍带着已删除的统计上报开关，加载后不展示也不回写。
     systemEnv.PLUGIN_STATISTIC_SHARE = true
     systemEnv.USAGE_STATISTIC_SHARE = true
+    // 只支持 PostgreSQL 后，SQLite WAL 开关不再展示也不回写。
+    systemEnv.DB_WAL_ENABLE = true
     await renderSettings()
     const dialog = await openAdvancedTab('系统')
     expect(dialog.queryByLabelText('上报插件安装数据')).not.toBeInTheDocument()
     expect(dialog.queryByLabelText('上报安装版本统计')).not.toBeInTheDocument()
-    for (const label of ['用户辅助认证', '全局图片缓存', '大内存模式', '数据库WAL模式', '自动更新站点资源']) {
+    expect(dialog.queryByLabelText('数据库WAL模式')).not.toBeInTheDocument()
+    for (const label of ['用户辅助认证', '全局图片缓存', '大内存模式', '自动更新站点资源']) {
       await fireEvent.click(dialog.getByLabelText(label))
     }
     await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
@@ -789,10 +793,10 @@ describe('AccountSettingSystem', () => {
         AUXILIARY_AUTH_ENABLE: true,
         AUTO_UPDATE_RESOURCE: false,
         BIG_MEMORY_MODE: true,
-        DB_WAL_ENABLE: true,
         GLOBAL_IMAGE_CACHE: true,
       }),
     )
+    expect(findPost('system/env')?.[1]).not.toHaveProperty('DB_WAL_ENABLE')
     expect(findPost('system/env')?.[1]).not.toHaveProperty('PLUGIN_STATISTIC_SHARE')
     expect(findPost('system/env')?.[1]).not.toHaveProperty('USAGE_STATISTIC_SHARE')
     // 主程序在线更新已删除，保存时不再回写自动检查和 Dev 跟踪开关。
@@ -932,8 +936,7 @@ describe('AccountSettingSystem', () => {
     )
   })
 
-  it.each(['sqlite', 'postgresql'])('shows database backup defaults for %s', async databaseType => {
-    systemEnv.DB_TYPE = databaseType
+  it('shows database backup defaults', async () => {
     await renderSettings()
     const dialog = await openAdvancedTab('数据')
 

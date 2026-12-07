@@ -40,7 +40,6 @@ const Draggable = defineAsyncComponent(() => import('vuedraggable').then(module 
 const systemSettingsDefaults = {
   // 基础设置
   Basic: {
-    DB_TYPE: 'sqlite',
     APP_DOMAIN: null,
     API_TOKEN: null,
     GITHUB_TOKEN: null,
@@ -53,7 +52,6 @@ const systemSettingsDefaults = {
     AUXILIARY_AUTH_ENABLE: false,
     GLOBAL_IMAGE_CACHE: false,
     BIG_MEMORY_MODE: false,
-    DB_WAL_ENABLE: false,
     AUTO_UPDATE_RESOURCE: true,
     DATA_CLEANUP_ENABLE: false,
     DATA_CLEANUP_MESSAGE_DAYS: 90,
@@ -64,7 +62,7 @@ const systemSettingsDefaults = {
     DATA_CLEANUP_SUBSCRIBE_HISTORY_DAYS: 365 * 3,
     DATA_CLEANUP_OUTBOX_COMPLETED_DAYS: 30,
     DATA_CLEANUP_OUTBOX_DEAD_DAYS: 90,
-    // 本地数据库备份策略同时适用于 SQLite 与 PostgreSQL。
+    // 本地数据库（PostgreSQL）备份策略。
     DB_BACKUP_ENABLE: false,
     DB_BACKUP_CRON: '0 3 * * *',
     DB_BACKUP_PATH: null,
@@ -1059,14 +1057,6 @@ useSilentSettingRefresh(
                     v-model="SystemSettings.Advanced.BIG_MEMORY_MODE"
                     :label="t('setting.system.bigMemoryMode')"
                     :hint="t('setting.system.bigMemoryModeHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol v-if="SystemSettings.Basic.DB_TYPE === 'sqlite'" cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.DB_WAL_ENABLE"
-                    :label="t('setting.system.dbWalEnable')"
-                    :hint="t('setting.system.dbWalEnableHint')"
                     persistent-hint
                   />
                 </VCol>
