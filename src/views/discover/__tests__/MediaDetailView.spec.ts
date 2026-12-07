@@ -449,6 +449,8 @@ describe('MediaDetailView detail and actions', () => {
     )
     expect(screen.getByLabelText('人物入口 douban')).toHaveAttribute('data-api-path', 'douban/credits/db-8402/电影')
     expect(screen.getByLabelText('媒体入口 推荐')).toHaveAttribute('data-api-path', 'douban/recommend/db-8402/电影')
+    // 豆瓣短评、影评已删除，详情页不再出现评论标签。
+    expect(screen.queryByRole('tab', { name: /短评|影评/ })).not.toBeInTheDocument()
 
     await fireEvent.click(screen.getByText('豆瓣'))
     expect(mocks.openDoubanApp).toHaveBeenCalledWith('db-8402', '电影', '豆瓣独立电影', '2026')
