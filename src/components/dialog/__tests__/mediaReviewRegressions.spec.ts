@@ -9,7 +9,6 @@ import { useGlobalSettingsStore } from '@/stores'
 import { seedMediaSourceCatalog } from '@tests/support/msw/handlers/catalog'
 import ReorganizeDialog from '../ReorganizeDialog.vue'
 import SubscribeSeasonDialog from '../SubscribeSeasonDialog.vue'
-import AddSubtitleDownloadDialog from '../AddSubtitleDownloadDialog.vue'
 import DownloadHistoryDialog from '../DownloadHistoryDialog.vue'
 import SubscribeHistoryDialog from '../SubscribeHistoryDialog.vue'
 import SiteResourceDialog from '../SiteResourceDialog.vue'
@@ -180,19 +179,6 @@ describe('media review regression ownership and serialization', () => {
     expect(wrapper.emitted('subscribe')).toBeUndefined()
     pending.resolve([{ season_number: 8 }])
     await flushPromises()
-  })
-
-  it('A003 clears a subtitle media ID synchronously when changing its source', async () => {
-    const wrapper = mountDialog(AddSubtitleDownloadDialog, { mediaSource: 'themoviedb', mediaId: '123' })
-    const vm = setup<{
-      mediaSource: string
-      selectedMediaId: string | undefined
-      addSubtitleDownload: () => Promise<void>
-    }>(wrapper)
-    vm.mediaSource = 'douban'
-    await vm.addSubtitleDownload()
-    expect(vm.selectedMediaId).toBeUndefined()
-    expect(mocks.post.mock.calls.some(([path]) => path === 'download/subtitle')).toBe(false)
   })
 
   it.each([

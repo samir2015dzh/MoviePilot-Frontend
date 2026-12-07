@@ -2,27 +2,18 @@
 import type { PropType } from 'vue'
 import { formatDateDifference, formatFileSize } from '@/@core/utils/formatters'
 import api from '@/api'
-import type { MediaDataSource, SubtitleInfo } from '@/api/types'
+import type { SubtitleInfo } from '@/api/types'
 import { getCachedSiteIcon } from '@/utils/siteIconCache'
-import { downloadedSubtitleMap, markSubtitleDownloaded } from '@/utils/subtitleDownloadCache'
-import { openSharedDialog } from '@/composables/useSharedDialog'
-import { useI18n } from 'vue-i18n'
 import { useGlobalSettingsStore } from '@/stores'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
 import { useDisplay } from 'vuetify'
 
-const AddSubtitleDownloadDialog = defineAsyncComponent(() => import('../dialog/AddSubtitleDownloadDialog.vue'))
-
-// 多语言支持
-const { t } = useI18n()
 const display = useDisplay()
 const isDesktopLayout = computed(() => display.mdAndUp.value)
 
 // 输入参数
 const props = defineProps({
   subtitle: Object as PropType<SubtitleInfo>,
-  mediaSource: String as PropType<MediaDataSource>,
-  mediaId: String,
 })
 const globalSettingsStore = useGlobalSettingsStore()
 
@@ -31,10 +22,6 @@ const subtitle = ref(props.subtitle)
 
 // 站点图标
 const siteIcon = ref('')
-
-const isDownloaded = computed(() =>
-  Boolean(subtitle.value?.enclosure && downloadedSubtitleMap[subtitle.value.enclosure]),
-)
 
 // 查询站点图标
 async function getSiteIcon() {
@@ -65,34 +52,6 @@ const languageIconUrl = computed(() =>
   getDisplayImageUrl(subtitle.value?.language_icon || '', globalSettingsStore.globalSettings.GLOBAL_IMAGE_CACHE),
 )
 
-// 询问并下载字幕
-async function handleAddDownload() {
-  openSharedDialog(
-    AddSubtitleDownloadDialog,
-    {
-      title: subtitle.value?.title,
-      subtitle: subtitle.value,
-      mediaSource: props.mediaSource,
-      mediaId: props.mediaId,
-    },
-    {
-      done: addDownloadSuccess,
-      error: addDownloadError,
-    },
-    { closeOn: ['close', 'done', 'error'] },
-  )
-}
-
-// 添加字幕下载成功
-function addDownloadSuccess(url: string) {
-  markSubtitleDownloaded(url)
-}
-
-// 添加字幕下载失败
-function addDownloadError(error: string) {
-  console.error(error)
-}
-
 // 打开字幕详情页面
 function openSubtitleDetail() {
   if (!subtitle.value?.page_url) return
@@ -116,17 +75,14 @@ watch(
 </script>
 
 <template>
-  <!-- Hover 命中区域保持静止，避免列表项上浮后底边反复触发 mouseleave。 -->
-  <div class="subtitle-item-hover-area w-100">
+  <!-- 站点字幕下载已删除：列表项只展示搜索结果，详情与举报按钮跳转到站点页面。 -->
+  <div class="subtitle-item-area w-100">
     <VListItem
-      :value="subtitle?.enclosure"
       class="pa-3 subtitle-item overflow-hidden"
       :class="{
-        'app-hover-lift-card mb-2 rounded': !isDesktopLayout,
+        'mb-2 rounded': !isDesktopLayout,
         'subtitle-item--desktop': isDesktopLayout,
-        'border-start border-success border-3 opacity-85': isDownloaded,
       }"
-      @click="handleAddDownload"
     >
       <template #prepend>
         <div class="d-flex flex-column align-center pr-3" :title="subtitle?.site_name">
@@ -164,9 +120,6 @@ watch(
               class="me-1"
             />
             {{ subtitle.language }}
-          </VChip>
-          <VChip v-if="isDownloaded" size="x-small" color="success" variant="tonal" class="rounded-sm">
-            {{ t('dialog.addSubtitleDownload.downloaded') }}
           </VChip>
         </div>
 
@@ -235,17 +188,12 @@ watch(
 </template>
 
 <style scoped>
-.subtitle-item-hover-area {
+.subtitle-item-area {
   inline-size: 100%;
 }
 
 .subtitle-item {
   border: var(--app-card-light-border);
-}
-
-.subtitle-item-hover-area:hover .subtitle-item:not(.subtitle-item--desktop) {
-  border-color: rgba(var(--v-theme-primary), 0.3);
-  transform: translate3d(0, -0.25rem, 0);
 }
 
 .subtitle-item--desktop {
@@ -261,18 +209,7 @@ watch(
   opacity: 0 !important;
 }
 
-.subtitle-item--desktop:not(.border-success) {
+.subtitle-item--desktop {
   border: 0;
-}
-
-.subtitle-item--desktop.border-success {
-  border-block: 0;
-  border-inline-end: 0;
-}
-
-.subtitle-item-hover-area:hover .subtitle-item--desktop {
-  background-color: var(--mp-list-row-hover) !important;
-  box-shadow: none !important;
-  transform: none;
 }
 </style>

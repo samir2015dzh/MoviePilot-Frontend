@@ -55,6 +55,7 @@ function mockLoadedSettings() {
         success: true,
         data: {
           SEARCH_MULTIPLE_NAME: true,
+          // 站点字幕下载已删除，旧配置中的残留值不再展示或回写。
           DOWNLOAD_SUBTITLE: true,
           AUTO_DOWNLOAD_USER: '42',
           UNRELATED: 'ignored',
@@ -96,7 +97,7 @@ describe('AccountSettingSearch', () => {
     expect(screen.getByText('Alpha')).toBeInTheDocument()
     expect(screen.queryByText('Disabled')).not.toBeInTheDocument()
     await waitFor(() => expect(screen.getByRole('checkbox', { name: '多名称资源搜索' })).toBeChecked())
-    expect(screen.getByRole('checkbox', { name: '下载站点字幕' })).toBeChecked()
+    expect(screen.queryByRole('checkbox', { name: '下载站点字幕' })).not.toBeInTheDocument()
 
     const refreshOptions = mocks.useSilentSettingRefresh.mock.calls[0]?.[1]
     expect(refreshOptions.active.value).toBe(true)
@@ -112,7 +113,6 @@ describe('AccountSettingSearch', () => {
     await fireEvent.update(screen.getByLabelText('下载任务标签'), 'UPDATED')
     await fireEvent.update(screen.getByLabelText('远程搜索自动下载用户'), '84')
     await fireEvent.click(screen.getByRole('checkbox', { name: '多名称资源搜索' }))
-    await fireEvent.click(screen.getByRole('checkbox', { name: '下载站点字幕' }))
 
     await fireEvent.click(getCard('基础设置').getByRole('button', { name: '保存' }))
 
@@ -121,7 +121,6 @@ describe('AccountSettingSearch', () => {
       expect(mocks.apiPost).toHaveBeenNthCalledWith(2, 'system/setting/SearchFilterRuleGroups', ['HDR'])
       expect(mocks.apiPost).toHaveBeenNthCalledWith(3, 'system/env', {
         SEARCH_MULTIPLE_NAME: false,
-        DOWNLOAD_SUBTITLE: false,
         AUTO_DOWNLOAD_USER: '84',
         TORRENT_TAG: 'UPDATED',
       })

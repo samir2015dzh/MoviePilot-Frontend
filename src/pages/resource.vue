@@ -1448,8 +1448,6 @@ onUnmounted(() => {
                 v-for="(item, index) in streamPreviewSubtitleDataList"
                 :key="getSubtitleItemKey(item, index)"
                 :subtitle="item"
-                :media-source="activeSearchParams.media_source || undefined"
-                :media-id="activeSearchParams.media_id || undefined"
                 class="stream-result-item"
               />
             </div>
@@ -1461,11 +1459,7 @@ onUnmounted(() => {
               :estimated-item-height="320"
             >
               <template #default="{ item }">
-                <SubtitleCard
-                  :subtitle="item"
-                  :media-source="activeSearchParams.media_source || undefined"
-                  :media-id="activeSearchParams.media_id || undefined"
-                />
+                <SubtitleCard :subtitle="item" />
               </template>
             </ProgressiveCardGrid>
             <div
@@ -1507,11 +1501,7 @@ onUnmounted(() => {
                     'resource-list-row--divided': index < streamPreviewSubtitleDataList.length - 1,
                   }"
                 >
-                  <SubtitleItem
-                    :subtitle="item"
-                    :media-source="activeSearchParams.media_source || undefined"
-                    :media-id="activeSearchParams.media_id || undefined"
-                  />
+                  <SubtitleItem :subtitle="item" />
                   <VDivider v-if="!isDesktopLayout && index < streamPreviewSubtitleDataList.length - 1" class="my-2" />
                 </div>
               </div>
@@ -1534,11 +1524,7 @@ onUnmounted(() => {
                             : item !== rawSubtitleDataList[rawSubtitleDataList.length - 1],
                       }"
                     >
-                      <SubtitleItem
-                        :subtitle="item"
-                        :media-source="activeSearchParams.media_source || undefined"
-                        :media-id="activeSearchParams.media_id || undefined"
-                      />
+                      <SubtitleItem :subtitle="item" />
                       <VDivider
                         v-if="
                           !isDesktopLayout &&

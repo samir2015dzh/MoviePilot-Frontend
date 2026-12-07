@@ -162,21 +162,15 @@ const TorrentItemStub = defineComponent({
 const SubtitleCardStub = defineComponent({
   props: {
     subtitle: { type: Object, required: true },
-    mediaSource: String,
-    mediaId: String,
   },
-  template:
-    '<article data-testid="subtitle-card" :data-media-source="mediaSource || \'\'" :data-media-id="mediaId || \'\'">{{ subtitle.title }}</article>',
+  template: '<article data-testid="subtitle-card">{{ subtitle.title }}</article>',
 })
 
 const SubtitleItemStub = defineComponent({
   props: {
     subtitle: { type: Object, required: true },
-    mediaSource: String,
-    mediaId: String,
   },
-  template:
-    '<article data-testid="subtitle-row" :data-media-source="mediaSource || \'\'" :data-media-id="mediaId || \'\'">{{ subtitle.title }}</article>',
+  template: '<article data-testid="subtitle-row">{{ subtitle.title }}</article>',
 })
 
 const ProgressiveCardGridStub = defineComponent({
@@ -783,8 +777,7 @@ describe('resource page search flow', () => {
       )
       expect(await screen.findByText(displayTitle)).toBeInTheDocument()
       if (query.result_type === 'subtitle') {
-        expect(screen.getByTestId('subtitle-card')).toHaveAttribute('data-media-source', query.media_source ?? '')
-        expect(screen.getByTestId('subtitle-card')).toHaveAttribute('data-media-id', query.media_id ?? '')
+        expect(screen.getByTestId('subtitle-card')).toBeInTheDocument()
       }
       await waitFor(() => expect(rendered.router.currentRoute.value.query).toEqual({}))
 

@@ -2,25 +2,15 @@
 import type { PropType } from 'vue'
 import { formatDateDifference, formatFileSize } from '@/@core/utils/formatters'
 import api from '@/api'
-import type { MediaDataSource, SubtitleInfo } from '@/api/types'
+import type { SubtitleInfo } from '@/api/types'
 import { getCachedSiteIcon } from '@/utils/siteIconCache'
-import { downloadedSubtitleMap, markSubtitleDownloaded } from '@/utils/subtitleDownloadCache'
-import { openSharedDialog } from '@/composables/useSharedDialog'
-import { useI18n } from 'vue-i18n'
 import { useGlobalSettingsStore } from '@/stores'
 import { getDisplayImageUrl } from '@/utils/imageUtils'
-
-const AddSubtitleDownloadDialog = defineAsyncComponent(() => import('../dialog/AddSubtitleDownloadDialog.vue'))
-
-// 多语言支持
-const { t } = useI18n()
 
 // 输入参数
 const props = defineProps({
   subtitle: Object as PropType<SubtitleInfo>,
   width: String,
-  mediaSource: String as PropType<MediaDataSource>,
-  mediaId: String,
 })
 const globalSettingsStore = useGlobalSettingsStore()
 
@@ -29,10 +19,6 @@ const subtitle = ref(props.subtitle)
 
 // 站点图标
 const siteIcon = ref('')
-
-const isDownloaded = computed(() =>
-  Boolean(subtitle.value?.enclosure && downloadedSubtitleMap[subtitle.value.enclosure]),
-)
 
 // 查询站点图标
 async function getSiteIcon() {
@@ -63,34 +49,6 @@ const languageIconUrl = computed(() =>
   getDisplayImageUrl(subtitle.value?.language_icon || '', globalSettingsStore.globalSettings.GLOBAL_IMAGE_CACHE),
 )
 
-// 添加字幕下载成功
-function addDownloadSuccess(url: string) {
-  markSubtitleDownloaded(url)
-}
-
-// 添加字幕下载失败
-function addDownloadError(error: string) {
-  console.error(error)
-}
-
-// 询问并下载字幕
-async function handleAddDownload() {
-  openSharedDialog(
-    AddSubtitleDownloadDialog,
-    {
-      title: subtitle.value?.title,
-      subtitle: subtitle.value,
-      mediaSource: props.mediaSource,
-      mediaId: props.mediaId,
-    },
-    {
-      done: addDownloadSuccess,
-      error: addDownloadError,
-    },
-    { closeOn: ['close', 'done', 'error'] },
-  )
-}
-
 // 打开字幕详情页面
 function openSubtitleDetail() {
   if (!subtitle.value?.page_url) return
@@ -114,15 +72,12 @@ watch(
 </script>
 
 <template>
-  <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
-  <div class="subtitle-card-hover-area h-full">
+  <!-- 站点字幕下载已删除：卡片只展示搜索结果，详情与举报按钮跳转到站点页面。 -->
+  <div class="subtitle-card-area h-full">
     <VCard
       :width="props.width || '100%'"
-      :variant="isDownloaded ? 'outlined' : 'flat'"
-      @click="handleAddDownload"
-      class="app-hover-lift-card h-full cursor-pointer d-flex flex-column overflow-hidden subtitle-card"
-      :class="{ 'border-success border-2 opacity-85': isDownloaded }"
-      hover
+      variant="flat"
+      class="h-full d-flex flex-column overflow-hidden subtitle-card"
     >
       <VCardItem class="pt-3 pb-0">
         <div class="d-flex justify-space-between align-center flex-wrap gap-2 mb-2">
@@ -155,9 +110,6 @@ watch(
                 class="me-1"
               />
               {{ subtitle.language }}
-            </VChip>
-            <VChip v-if="isDownloaded" size="x-small" color="success" variant="tonal" class="rounded-sm">
-              {{ t('dialog.addSubtitleDownload.downloaded') }}
             </VChip>
           </div>
         </div>
@@ -228,16 +180,11 @@ watch(
 </template>
 
 <style scoped>
-.subtitle-card-hover-area {
+.subtitle-card-area {
   inline-size: 100%;
 }
 
 .subtitle-card {
   border: var(--app-card-light-border);
-}
-
-.subtitle-card-hover-area:hover .subtitle-card {
-  border-color: rgba(var(--v-theme-primary), 0.3);
-  transform: translate3d(0, -0.25rem, 0);
 }
 </style>
