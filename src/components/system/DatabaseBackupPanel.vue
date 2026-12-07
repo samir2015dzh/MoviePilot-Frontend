@@ -35,10 +35,6 @@ function formatCreatedAt(value: string): string {
   }).format(date)
 }
 
-function databaseTypeLabel(value: string): string {
-  return value === 'postgresql' ? 'PostgreSQL' : 'SQLite'
-}
-
 async function loadBackups() {
   if (loading.value) return
   loading.value = true
@@ -177,7 +173,6 @@ watch(
         <thead>
           <tr>
             <th>{{ t('setting.system.dbBackupName') }}</th>
-            <th>{{ t('setting.system.dbBackupType') }}</th>
             <th>{{ t('setting.system.dbBackupCreatedAt') }}</th>
             <th>{{ t('setting.system.dbBackupSize') }}</th>
             <th class="text-end">{{ t('setting.system.dbBackupActions') }}</th>
@@ -186,7 +181,6 @@ watch(
         <tbody>
           <tr v-for="backup in backups" :key="backup.name">
             <td class="font-weight-medium text-no-wrap">{{ backup.name }}</td>
-            <td>{{ databaseTypeLabel(backup.db_type) }}</td>
             <td class="text-no-wrap">{{ formatCreatedAt(backup.created_at) }}</td>
             <td class="text-no-wrap">{{ formatBytes(backup.size) }}</td>
             <td class="text-end">
@@ -218,7 +212,7 @@ watch(
             </td>
           </tr>
           <tr v-if="loaded && backups.length === 0">
-            <td colspan="5" class="text-center text-medium-emphasis py-8">
+            <td colspan="4" class="text-center text-medium-emphasis py-8">
               <VIcon icon="mdi-database-off-outline" size="28" class="mb-2" />
               <div>{{ t('setting.system.dbBackupEmpty') }}</div>
             </td>

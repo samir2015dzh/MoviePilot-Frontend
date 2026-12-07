@@ -32,8 +32,8 @@ vi.mock('vue-toastification', () => ({
 }))
 
 const existingBackup = {
-  name: 'moviepilot_v3.0.0_sqlite_20260825_120000.db',
-  db_type: 'sqlite',
+  name: 'moviepilot_v3.0.0_postgresql_20260825_120000.dump',
+  db_type: 'postgresql',
   created_at: '2026-08-25T12:00:00',
   size: 4096,
 }
@@ -45,7 +45,7 @@ describe('DatabaseBackupPanel', () => {
     mocks.createBackup.mockResolvedValue(existingBackup)
     mocks.deleteBackup.mockResolvedValue(undefined)
     mocks.confirm.mockResolvedValue(true)
-    mocks.verifyBackup.mockResolvedValue({ valid: true, method: 'PRAGMA integrity_check' })
+    mocks.verifyBackup.mockResolvedValue({ valid: true, method: 'pg_restore --list' })
   })
 
   it('loads only after activation and exposes managed backup fields', async () => {
@@ -55,7 +55,8 @@ describe('DatabaseBackupPanel', () => {
     await view.rerender({ active: true })
 
     expect(await screen.findByText(existingBackup.name)).toBeInTheDocument()
-    expect(screen.getByText('SQLite')).toBeInTheDocument()
+    // 只支持 PostgreSQL，列表不再按数据库类型区分展示。
+    expect(screen.queryByRole('columnheader', { name: '类型' })).not.toBeInTheDocument()
     expect(screen.getByText('4 KB')).toBeInTheDocument()
     expect(screen.queryByText('未校验')).not.toBeInTheDocument()
     expect(screen.getByRole('link', { name: '查看还原命令' })).toHaveAttribute(
@@ -67,7 +68,7 @@ describe('DatabaseBackupPanel', () => {
   it('refreshes the list after creating a backup', async () => {
     const newBackup = {
       ...existingBackup,
-      name: 'moviepilot_v3.0.0_sqlite_20260825_120001.db',
+      name: 'moviepilot_v3.0.0_postgresql_20260825_120001.dump',
       created_at: '2026-08-25T12:00:01',
     }
     mocks.listBackups.mockResolvedValueOnce([existingBackup]).mockResolvedValueOnce([newBackup, existingBackup])

@@ -3,7 +3,6 @@ import api from './index'
 /** Web 管理端可见的受管数据库备份摘要。 */
 export interface DatabaseBackupArtifact {
   name: string
-  db_type: string
   created_at: string
   size: number
 }
