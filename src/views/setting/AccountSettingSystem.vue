@@ -2,7 +2,8 @@
 <script lang="ts" setup>
 import { getSharedConfiguration } from '@/api/configuration'
 import { useToast } from 'vue-toastification'
-import api from '@/api'
+import api, { getApiBusinessErrorMessage } from '@/api'
+import { isSystemSettingConfigured } from '@/api/systemSettings'
 import { useGlobalSettingsStore } from '@/stores'
 import { DownloaderConf, MediaServerConf } from '@/api/types'
 import DownloaderCard from '@/components/cards/DownloaderCard.vue'
@@ -15,9 +16,6 @@ import { useDisplay } from 'vuetify'
 import { useSilentSettingRefresh } from '@/composables/useSilentSettingRefresh'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { useModuleCatalog } from '@/composables/useModuleCatalog'
-import { useGithubTokenAuth } from '@/composables/useGithubTokenAuth'
-import GithubTokenAuthDialog from '@/components/github/GithubTokenAuthDialog.vue'
-import GithubTokenSetupCard from '@/components/github/GithubTokenSetupCard.vue'
 
 const display = useDisplay()
 
@@ -42,7 +40,6 @@ const systemSettingsDefaults = {
   Basic: {
     APP_DOMAIN: null,
     API_TOKEN: null,
-    GITHUB_TOKEN: null,
   },
   // 高级系统设置
   Advanced: {
@@ -223,10 +220,11 @@ let moduleToggleRequest: Promise<void> = Promise.resolve()
 const savingBasic = ref(false)
 const rustAccelAvailable = ref(false)
 const rustAccelRequired = ref(false)
-const githubAuthDialogVisible = ref(false)
-const githubManualToken = ref('')
-const savingGithubManualToken = ref(false)
-const githubAuth = useGithubTokenAuth('settings')
+// GitHub Token 不随 system/env 返回：输入框只承载新值，是否已设置单独查询。
+const githubToken = ref('')
+const githubTokenConfigured = ref(false)
+const clearGithubToken = ref(false)
+const showGithubToken = ref(false)
 
 const rustAccelHint = computed(() =>
   rustAccelRequired.value
@@ -430,38 +428,27 @@ async function loadSystemSettings(refresh = false) {
   }
 }
 
-/** 从设置页启动统一的 GitHub Device Flow，并尽量自动打开验证页面。 */
-async function startGithubAuthorization() {
-  githubAuthDialogVisible.value = true
-  const started = await githubAuth.startAuth()
-  if (started) {
-    githubAuth.openAuthPage()
-    void githubAuth.pollAuth()
+/** 查询 GitHub Token 是否已设置；查询失败时保留上次结果，不影响填写。 */
+async function loadGithubTokenConfigured() {
+  try {
+    githubTokenConfigured.value = (await isSystemSettingConfigured('GITHUB_TOKEN')) ?? githubTokenConfigured.value
+  } catch (error) {
+    console.log(error)
   }
 }
 
-/** 关闭 GitHub 授权弹窗时停止前端轮询。 */
-function cancelGithubAuthorization() {
-  githubAuth.cancelAuth()
-  githubAuthDialogVisible.value = false
+/** 重置 GitHub Token 的未保存输入与清除标记。 */
+function resetGithubTokenInput() {
+  githubToken.value = ''
+  clearGithubToken.value = false
+  showGithubToken.value = false
 }
 
-/** 保存手动 PAT，并让后端清理旧 OAuth 刷新元数据。 */
-async function saveGithubManualToken() {
-  const token = githubManualToken.value.trim()
-  if (!token) return
-  savingGithubManualToken.value = true
-  const saved = await githubAuth.saveManualToken(token)
-  savingGithubManualToken.value = false
-  if (saved) {
-    githubManualToken.value = ''
-    $toast.success(t('githubToken.saved'))
-  }
-}
-
-/** 清除当前 GitHub Token，保留页面状态与后端一致。 */
-async function disconnectGithubToken() {
-  if (await githubAuth.disconnect()) $toast.success(t('githubToken.disconnected'))
+/** 切换“保存时清除 GitHub Token”，误点可在保存前撤销。 */
+function toggleClearGithubToken() {
+  const clearing = !clearGithubToken.value
+  resetGithubTokenInput()
+  clearGithubToken.value = clearing
 }
 
 /** 加载后端声明的可手动开关模块，前端不维护模块名称或清单副本。 */
@@ -516,15 +503,23 @@ async function saveBasicSettings() {
   savingBasic.value = true
   try {
     const basicSettings: Record<string, unknown> = { ...SystemSettings.value.Basic }
-    // Token 已由专用接口托管，基础设置保存不能把脱敏占位值写回服务端。
-    delete basicSettings.GITHUB_TOKEN
-    if (await saveSystemSetting(basicSettings)) {
-      $toast.success(t('setting.system.basicSaveSuccess'))
-      // 同步全局设置 store，使依赖基础设置的界面立即生效
-      globalSettingsStore.setData({ ...globalSettingsStore.getData, ...SystemSettings.value.Basic })
-    } else {
-      $toast.error(t('setting.system.saveFailed', { message: t('common.apiRequestFailed') }))
+    // 留空表示不改动已保存的 Token，只有填写新值或点了清除才提交。
+    const newGithubToken = githubToken.value.trim()
+    if (clearGithubToken.value) basicSettings.GITHUB_TOKEN = null
+    else if (newGithubToken) basicSettings.GITHUB_TOKEN = newGithubToken
+
+    await api.post('system/env', basicSettings, { feedback: 'silent' })
+    if ('GITHUB_TOKEN' in basicSettings) {
+      githubTokenConfigured.value = !clearGithubToken.value
+      resetGithubTokenInput()
     }
+    $toast.success(t('setting.system.basicSaveSuccess'))
+    // 同步全局设置 store，使依赖基础设置的界面立即生效
+    globalSettingsStore.setData({ ...globalSettingsStore.getData, ...SystemSettings.value.Basic })
+  } catch (error) {
+    console.log(error)
+    const message = getApiBusinessErrorMessage(error) || t('common.apiRequestFailed')
+    $toast.error(t('setting.system.saveFailed', { message }))
   } finally {
     savingBasic.value = false
   }
@@ -765,7 +760,7 @@ async function loadPageData(refresh = false) {
     loadDownloaderSetting(),
     loadMediaServerSetting(),
     loadSystemSettings(refresh),
-    githubAuth.refreshStatus(),
+    loadGithubTokenConfigured(),
     loadScrapingSwitchs(),
     loadModuleSettings(),
   ])
@@ -832,19 +827,46 @@ useSilentSettingRefresh(
                   ]"
                 />
               </VCol>
-              <VCol cols="12">
-                <GithubTokenSetupCard
-                  mode="settings"
-                  :status="githubAuth.status.value"
-                  :error="githubAuth.error.value"
-                  :manual-token="githubManualToken"
-                  :saving-manual="savingGithubManualToken"
-                  :disabled="savingBasic"
-                  @update:manual-token="githubManualToken = $event"
-                  @authorize="startGithubAuthorization"
-                  @disconnect="disconnectGithubToken"
-                  @save-manual="saveGithubManualToken"
+              <VCol cols="12" md="6">
+                <VTextField
+                  v-model="githubToken"
+                  :label="t('setting.system.githubToken')"
+                  :hint="t('setting.system.githubTokenHint')"
+                  :placeholder="
+                    githubTokenConfigured
+                      ? t('setting.system.githubTokenReplace')
+                      : t('setting.system.githubTokenFormat')
+                  "
+                  persistent-hint
+                  persistent-placeholder
+                  :type="showGithubToken ? 'text' : 'password'"
+                  autocomplete="new-password"
+                  :disabled="savingBasic || clearGithubToken"
+                  prepend-inner-icon="mdi-github"
+                  :append-inner-icon="showGithubToken ? 'mdi-eye-off' : 'mdi-eye'"
+                  @click:append-inner="showGithubToken = !showGithubToken"
                 />
+                <!-- 放在输入框外：手机宽度下输入框右侧容不下按钮。 -->
+                <div v-if="githubTokenConfigured" class="d-flex align-center justify-space-between ga-2 mt-1">
+                  <span class="text-body-2 text-medium-emphasis">
+                    {{
+                      clearGithubToken
+                        ? t('setting.system.githubTokenClearing')
+                        : t('setting.system.githubTokenConfigured')
+                    }}
+                  </span>
+                  <VBtn
+                    size="small"
+                    variant="text"
+                    :color="clearGithubToken ? 'primary' : 'error'"
+                    :disabled="savingBasic"
+                    @click="toggleClearGithubToken"
+                  >
+                    {{
+                      clearGithubToken ? t('setting.system.githubTokenUndoClear') : t('setting.system.githubTokenClear')
+                    }}
+                  </VBtn>
+                </div>
               </VCol>
             </VRow>
           </VForm>
@@ -1913,18 +1935,6 @@ useSilentSettingRefresh(
       </VCardActions>
     </VCard>
   </VDialog>
-  <GithubTokenAuthDialog
-    v-model="githubAuthDialogVisible"
-    :session="githubAuth.session.value"
-    :status="githubAuth.status.value"
-    :loading="githubAuth.loading.value"
-    :polling="githubAuth.polling.value"
-    :error="githubAuth.error.value"
-    :popup-blocked="githubAuth.popupBlocked.value"
-    @open="githubAuth.openAuthPage"
-    @poll="githubAuth.pollAuth"
-    @cancel="cancelGithubAuthorization"
-  />
 </template>
 
 <style scoped>

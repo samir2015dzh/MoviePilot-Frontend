@@ -1,5 +1,4 @@
 import AccountSettingSystem from '@/views/setting/AccountSettingSystem.vue'
-import type { GithubTokenStatus } from '@/composables/useGithubTokenAuth'
 import { useGlobalSettingsStore } from '@/stores'
 import vuetify from '@/plugins/vuetify'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
@@ -149,7 +148,8 @@ function createDialogController() {
 }
 
 let systemEnv: Record<string, unknown>
-let githubStatus: GithubTokenStatus
+/** 后端对敏感设置只返回掩码；null 表示未设置。 */
+let githubTokenValue: string | null
 
 const downloadersFixture = [
   { name: '下载器1', type: 'qbittorrent', default: false, enabled: true, config: { host: 'qb.example' } },
@@ -171,10 +171,10 @@ const BASIC_SETTING_KEYS = ['API_TOKEN', 'APP_DOMAIN']
 function mockLoadedSettings() {
   mocks.apiGet.mockImplementation((endpoint: string) => {
     if (endpoint === 'system/env') return { success: true, data: systemEnv }
-    if (endpoint === 'github/auth/status') {
+    if (endpoint === 'system/settings') {
       return {
         success: true,
-        data: structuredClone(githubStatus),
+        data: { settings: [{ setting_key: 'GITHUB_TOKEN', redacted: true, value: githubTokenValue }] },
       }
     }
     if (endpoint === 'system/module-settings') {
@@ -400,15 +400,7 @@ describe('AccountSettingSystem', () => {
       DB_TYPE: 'sqlite',
       RUST_ACCEL_AVAILABLE: false,
     }
-    githubStatus = {
-      configured: false,
-      valid: null,
-      source: null,
-      login: null,
-      masked_token: null,
-      expires_at: null,
-      needs_reauthorization: false,
-    }
+    githubTokenValue = null
     downloadersSetting = structuredClone(downloadersFixture)
     mediaServersSetting = structuredClone(mediaServersFixture)
     scrapingSetting = {}
@@ -427,32 +419,6 @@ describe('AccountSettingSystem', () => {
     expect(refreshOptions.active.value).toBe(true)
     await rerender({ active: false })
     expect(refreshOptions.active.value).toBe(false)
-  })
-
-  it('keeps the GitHub section collapsed while exposing its current status', async () => {
-    await renderSettings()
-
-    expect(screen.getByRole('button', { name: 'GitHub Token' })).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.getByText('未连接')).toBeInTheDocument()
-    expect(screen.queryByText('智能助手配置')).not.toBeInTheDocument()
-  })
-
-  it('keeps manual GitHub Token input available after a successful connection', async () => {
-    githubStatus = {
-      configured: true,
-      valid: true,
-      source: 'oauth',
-      login: 'octocat',
-      masked_token: 'gho_****abcd',
-      expires_at: null,
-      needs_reauthorization: false,
-    }
-    await renderSettings()
-
-    expect(screen.getByText('已连接')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: 'GitHub Token' }))
-    expect(screen.getByText('octocat')).toBeInTheDocument()
-    expect(screen.getByLabelText('GitHub PAT')).toBeInTheDocument()
   })
 
   it('saves basic settings and queues success before updating the global settings store', async () => {
@@ -524,14 +490,64 @@ describe('AccountSettingSystem', () => {
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('system/env'))
   })
 
-  it('saves a manually entered GitHub PAT through the dedicated endpoint', async () => {
+  it('saves a new GitHub Token with the basic settings without echoing it back', async () => {
+    const { pinia } = await renderSettings()
+    await screen.findByDisplayValue('https://moviepilot.example')
+    const input = screen.getByLabelText('GitHub Token')
+    expect(input).toHaveAttribute('type', 'password')
+    expect(input).toHaveAttribute('placeholder', 'ghp_**** 或 github_pat_****')
+    expect(screen.queryByRole('button', { name: '清除' })).not.toBeInTheDocument()
+
+    await fireEvent.update(input, ' github-token ')
+    await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('基础设置保存成功'))
+
+    expect(findPost('system/env')?.[1]).toEqual({
+      APP_DOMAIN: 'https://moviepilot.example',
+      API_TOKEN: '1234567890abcdef',
+      GITHUB_TOKEN: 'github-token',
+    })
+    expect(input).toHaveValue('')
+    expect(screen.getByText('已设置 Token')).toBeInTheDocument()
+    expect(useGlobalSettingsStore(pinia).getData).not.toHaveProperty('GITHUB_TOKEN')
+  })
+
+  it('clears a configured GitHub Token only after the explicit clear action is saved', async () => {
+    githubTokenValue = '***'
     await renderSettings()
     await screen.findByDisplayValue('https://moviepilot.example')
-    await fireEvent.click(screen.getByRole('button', { name: 'GitHub Token' }))
-    await fireEvent.update(screen.getByLabelText('GitHub PAT'), 'github-token')
-    await fireEvent.click(screen.getByRole('button', { name: '保存 Token' }))
-    await waitFor(() => expect(mocks.apiPost).toHaveBeenCalledWith('github/auth/manual', { token: 'github-token' }))
-    expect(findPost('github/auth/manual')?.[1]).toEqual({ token: 'github-token' })
+    const input = screen.getByLabelText('GitHub Token')
+    const save = getBasicCard().getByRole('button', { name: '保存' })
+    expect(input).toHaveValue('')
+    expect(screen.getByText('已设置 Token')).toBeInTheDocument()
+
+    await fireEvent.click(screen.getByRole('button', { name: '清除' }))
+    expect(input).toBeDisabled()
+    await fireEvent.click(screen.getByRole('button', { name: '撤销清除' }))
+    await fireEvent.click(save)
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledTimes(1))
+    expect(mocks.apiPost.mock.lastCall?.[1]).not.toHaveProperty('GITHUB_TOKEN')
+
+    await fireEvent.click(screen.getByRole('button', { name: '清除' }))
+    await fireEvent.click(save)
+    await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledTimes(2))
+    expect(mocks.apiPost.mock.lastCall?.[1]).toHaveProperty('GITHUB_TOKEN', null)
+    expect(input).toBeEnabled()
+    expect(input).toHaveAttribute('placeholder', 'ghp_**** 或 github_pat_****')
+    expect(screen.queryByRole('button', { name: '清除' })).not.toBeInTheDocument()
+  })
+
+  it('shows the backend reason and keeps the draft when the GitHub Token is rejected', async () => {
+    const message = "配置项 'GITHUB_TOKEN' 已在环境变量中设置，请手动更新以保持一致性"
+    await renderSettings()
+    await screen.findByDisplayValue('https://moviepilot.example')
+    mocks.apiPost.mockResolvedValueOnce({ success: false, message })
+    mocks.getApiBusinessErrorMessage.mockReturnValueOnce(message)
+    await fireEvent.update(screen.getByLabelText('GitHub Token'), 'github-token')
+    await fireEvent.click(getBasicCard().getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(`设置保存失败：${message}！`))
+    expect(screen.getByLabelText('GitHub Token')).toHaveValue('github-token')
   })
 
   it('publishes the saved basic settings only after the save succeeds', async () => {

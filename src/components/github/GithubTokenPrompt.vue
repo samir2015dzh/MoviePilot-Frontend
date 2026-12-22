@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useAuthStore, useUserStore } from '@/stores'
-import { useGithubTokenAuth } from '@/composables/useGithubTokenAuth'
+import { isSystemSettingConfigured } from '@/api/systemSettings'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -11,7 +11,6 @@ const authStore = useAuthStore()
 const userStore = useUserStore()
 const route = useRoute()
 const router = useRouter()
-const { refreshStatus } = useGithubTokenAuth('settings')
 
 const showBanner = ref(false)
 const dismissed = ref(false)
@@ -35,14 +34,14 @@ function dismissBanner() {
   localStorage.setItem(DISMISSED_KEY, '1')
 }
 
-/** 打开系统设置中的 GitHub Token 区域，并关闭当前会话的横幅。 */
+/** 打开系统设置中的 GitHub Token 输入项，并关闭当前会话的横幅。 */
 async function openSettings() {
   showBanner.value = false
   shownThisSession.value = true
   await router.push({ path: '/setting', query: { tab: 'system' } })
 }
 
-/** 延迟检查管理员 Token 状态，保持与 PWA 提示一致的非侵入式进入时机。 */
+/** 延迟检查是否已设置 Token，保持与 PWA 提示一致的非侵入式进入时机。 */
 function scheduleStatusCheck() {
   if (showTimer !== null) window.clearTimeout(showTimer)
   if (!isAdminLogin.value || shownThisSession.value || route.path === '/setting' || route.path === '/initialize') return
@@ -51,8 +50,9 @@ function scheduleStatusCheck() {
     return
   }
   showTimer = window.setTimeout(async () => {
-    const status = await refreshStatus()
-    if (status && (!status.configured || status.valid === false)) showBanner.value = true
+    // 查询失败或结果未知时不打扰用户。
+    const configured = await isSystemSettingConfigured('GITHUB_TOKEN').catch(() => null)
+    showBanner.value = configured === false
   }, 5000)
 }
 
