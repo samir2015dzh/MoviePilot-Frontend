@@ -40,3 +40,9 @@ export async function getSystemSetting<T = unknown>(settingKey: string): Promise
   if (!result || !Array.isArray(result.settings)) return null
   return result.settings.find(item => item?.setting_key === settingKey) ?? null
 }
+
+/** 查询敏感设置是否已有值，只依据脱敏结果判断；设置项不存在时返回 null。 */
+export async function isSystemSettingConfigured(settingKey: string): Promise<boolean | null> {
+  const item = await getSystemSetting(settingKey)
+  return item ? Boolean(item.value) : null
+}
