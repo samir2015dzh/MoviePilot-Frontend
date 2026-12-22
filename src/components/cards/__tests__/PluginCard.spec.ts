@@ -544,10 +544,10 @@ describe('PluginCard lifecycle actions', () => {
     )
   })
 
-  it('opens the instance management dialog from the menu with the card plugin', async () => {
+  it('opens the log level dialog from the menu with the card plugin', async () => {
     const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
     await openAdvancedActions(container)
-    await fireEvent.click(await screen.findByText('实例管理'))
+    await fireEvent.click(await screen.findByText('日志等级'))
 
     expect(mocks.openSharedDialog).toHaveBeenCalledWith(
       expect.any(Object),

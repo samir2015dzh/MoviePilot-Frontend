@@ -981,9 +981,6 @@ useSilentSettingRefresh(
                     >
                       <VListItemTitle>{{ item.title }}</VListItemTitle>
                     </VListItem>
-                    <VListItem @click="addMediaServer('custom')">
-                      <VListItemTitle>{{ t('setting.system.custom') }}</VListItemTitle>
-                    </VListItem>
                   </VList>
                 </VMenu>
               </VBtn>

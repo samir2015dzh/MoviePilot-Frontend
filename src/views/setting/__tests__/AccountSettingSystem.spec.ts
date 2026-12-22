@@ -585,7 +585,10 @@ describe('AccountSettingSystem', () => {
     const card = getSettingsCard('媒体服务器')
 
     await user.click(card.getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('Emby', { selector: '.v-list-item-title' }))
+    const embyOption = await screen.findByText('Emby', { selector: '.v-list-item-title' })
+    // 媒体服务器只支持模块目录里的类型，不提供自定义类型入口
+    expect(embyOption.closest('.v-list')!.querySelectorAll('.v-list-item-title')).toHaveLength(1)
+    await user.click(embyOption)
     expect(screen.getByText('服务器4 / emby / 12')).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'reverse-服务器1' }))
