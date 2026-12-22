@@ -508,7 +508,7 @@ describe('AccountSettingSystem', () => {
       GITHUB_TOKEN: 'github-token',
     })
     expect(input).toHaveValue('')
-    expect(input).toHaveAttribute('placeholder', '已设置，填写新值可更换')
+    expect(screen.getByText('已设置 Token')).toBeInTheDocument()
     expect(useGlobalSettingsStore(pinia).getData).not.toHaveProperty('GITHUB_TOKEN')
   })
 
@@ -519,7 +519,7 @@ describe('AccountSettingSystem', () => {
     const input = screen.getByLabelText('GitHub Token')
     const save = getBasicCard().getByRole('button', { name: '保存' })
     expect(input).toHaveValue('')
-    expect(input).toHaveAttribute('placeholder', '已设置，填写新值可更换')
+    expect(screen.getByText('已设置 Token')).toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: '清除' }))
     expect(input).toBeDisabled()

@@ -451,11 +451,6 @@ function toggleClearGithubToken() {
   clearGithubToken.value = clearing
 }
 
-const githubTokenPlaceholder = computed(() => {
-  if (clearGithubToken.value) return t('setting.system.githubTokenClearing')
-  return githubTokenConfigured.value ? t('setting.system.githubTokenConfigured') : t('setting.system.githubTokenFormat')
-})
-
 /** 加载后端声明的可手动开关模块，前端不维护模块名称或清单副本。 */
 async function loadModuleSettings() {
   try {
@@ -837,7 +832,11 @@ useSilentSettingRefresh(
                   v-model="githubToken"
                   :label="t('setting.system.githubToken')"
                   :hint="t('setting.system.githubTokenHint')"
-                  :placeholder="githubTokenPlaceholder"
+                  :placeholder="
+                    githubTokenConfigured
+                      ? t('setting.system.githubTokenReplace')
+                      : t('setting.system.githubTokenFormat')
+                  "
                   persistent-hint
                   persistent-placeholder
                   :type="showGithubToken ? 'text' : 'password'"
@@ -846,22 +845,28 @@ useSilentSettingRefresh(
                   prepend-inner-icon="mdi-github"
                   :append-inner-icon="showGithubToken ? 'mdi-eye-off' : 'mdi-eye'"
                   @click:append-inner="showGithubToken = !showGithubToken"
-                >
-                  <template v-if="githubTokenConfigured" #append>
-                    <VBtn
-                      variant="text"
-                      :color="clearGithubToken ? undefined : 'error'"
-                      :disabled="savingBasic"
-                      @click="toggleClearGithubToken"
-                    >
-                      {{
-                        clearGithubToken
-                          ? t('setting.system.githubTokenUndoClear')
-                          : t('setting.system.githubTokenClear')
-                      }}
-                    </VBtn>
-                  </template>
-                </VTextField>
+                />
+                <!-- 放在输入框外：手机宽度下输入框右侧容不下按钮。 -->
+                <div v-if="githubTokenConfigured" class="d-flex align-center justify-space-between ga-2 mt-1">
+                  <span class="text-body-2 text-medium-emphasis">
+                    {{
+                      clearGithubToken
+                        ? t('setting.system.githubTokenClearing')
+                        : t('setting.system.githubTokenConfigured')
+                    }}
+                  </span>
+                  <VBtn
+                    size="small"
+                    variant="text"
+                    :color="clearGithubToken ? 'primary' : 'error'"
+                    :disabled="savingBasic"
+                    @click="toggleClearGithubToken"
+                  >
+                    {{
+                      clearGithubToken ? t('setting.system.githubTokenUndoClear') : t('setting.system.githubTokenClear')
+                    }}
+                  </VBtn>
+                </div>
               </VCol>
             </VRow>
           </VForm>
