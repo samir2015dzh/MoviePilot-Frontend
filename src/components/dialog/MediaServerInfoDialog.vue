@@ -169,7 +169,7 @@ onMounted(() => {
                 :hint="t('mediaserver.playHostHint')"
                 persistent-hint
                 active
-                prepend-inner-icon="mdi-play-network"
+                prepend-inner-icon="mdi-web"
               />
             </VCol>
             <VCol cols="12" md="6">

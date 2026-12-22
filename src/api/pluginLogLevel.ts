@@ -1,12 +1,7 @@
 import api from './index'
 import type { PluginInstanceLogLevelOverview, PluginInstanceLogLevelUpdateRequest } from './types'
 
-/**
- * 查询插件全部实例（含本体）当前的日志等级设置。
- *
- * 只认源插件 ID：后端对分身自身的实例 ID 会直接拒绝，调用方须先把分身卡片
- * 重定向到它的源插件。
- */
+/** 查询插件当前的日志等级设置。 */
 export function getPluginInstanceLogLevels(pluginId: string): Promise<PluginInstanceLogLevelOverview> {
   return api.get<PluginInstanceLogLevelOverview>(`plugin/loglevel/${encodeURIComponent(pluginId)}`, {
     feedback: 'silent',
