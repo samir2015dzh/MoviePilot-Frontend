@@ -53,7 +53,7 @@ describe('PluginCapabilitiesDialog', () => {
     mocks.getCapabilities.mockResolvedValueOnce({ commands: [], services: [] })
     await renderDialog()
 
-    expect(await screen.findByText('这个插件没有命令和定时服务，或者设置里的开关还没有打开')).toBeInTheDocument()
+    expect(await screen.findByText('这个插件没有命令和定时服务，或者设置还没填好')).toBeInTheDocument()
   })
 
   it('keeps failure local and retries the same plugin', async () => {

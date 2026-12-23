@@ -301,11 +301,21 @@ describe('PluginCard lifecycle actions', () => {
 
   it('opens plugin detail from an external action exactly once', async () => {
     const { emitted, rerender } = await renderWithProviders(PluginCard, {
-      props: { plugin, action: false },
+      props: { plugin },
     })
 
-    await rerender({ plugin, action: true })
+    await rerender({ plugin, action: 'detail' })
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
+    expect(emitted().actionDone).toHaveLength(1)
+  })
+
+  it('要求打开设置时，带数据页的插件也直接打开设置', async () => {
+    const withPage = { ...plugin, has_page: true, state: false }
+    const { emitted, rerender } = await renderWithProviders(PluginCard, { props: { plugin: withPage } })
+
+    await rerender({ plugin: withPage, action: 'settings' })
+    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
+    expect(mocks.openSharedDialog.mock.calls[0][3]).toEqual({ closeOn: ['close', 'save', 'switch'] })
     expect(emitted().actionDone).toHaveLength(1)
   })
 
@@ -408,12 +418,12 @@ describe('PluginCard lifecycle actions', () => {
     expect(mocks.openSharedDialog).not.toHaveBeenCalled()
   })
 
-  it('已启用但插件自己的开关没打开时如实标出，不显示成运行中', async () => {
+  it('已启用但还没开始工作时如实标出，不显示成运行中', async () => {
     const { container, rerender } = await renderWithProviders(PluginCard, {
       props: { plugin: { ...plugin, state: false } },
     })
     expect(container.querySelector('.plugin-card')).toHaveClass('plugin-card--inactive')
-    expect(screen.getByText('开关未打开')).toBeInTheDocument()
+    expect(screen.getByText('还没开始工作')).toBeInTheDocument()
 
     await rerender({ plugin })
     expect(container.querySelector('.plugin-card')).not.toHaveClass('plugin-card--inactive')

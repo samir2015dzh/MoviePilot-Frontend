@@ -3,7 +3,7 @@ import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
 import api from '@/api'
 import { getApiBusinessErrorMessage } from '@/api/client'
-import type { Plugin } from '@/api/types'
+import type { Plugin, PluginCardAction } from '@/api/types'
 import { getLogoUrl, getProxyImageUrl } from '@/utils/imageUtils'
 import {
   resolvePluginAuthorAvatar,
@@ -31,7 +31,11 @@ const props = defineProps({
     type: Object as PropType<Plugin>,
     required: true,
   },
-  action: Boolean, // 动作标识
+  // 由列表触发的动作：detail 同点击卡片，settings 直接打开设置
+  action: {
+    type: String as PropType<PluginCardAction>,
+    default: undefined,
+  },
   sortable: {
     type: Boolean,
     default: false,
@@ -129,7 +133,8 @@ watch(
   () => props.action,
   (newAction, oldAction) => {
     if (newAction && !oldAction) {
-      openPluginDetail()
+      if (newAction === 'settings') showPluginConfig()
+      else openPluginDetail()
       emit('actionDone')
     }
   },
@@ -538,9 +543,9 @@ watch(
                 <span
                   v-if="isActive && !isBusy"
                   class="plugin-card__state-text"
-                  :title="props.plugin.state ? undefined : t('plugin.switchOffHint')"
+                  :title="props.plugin.state ? undefined : t('plugin.notWorkingHint')"
                 >
-                  {{ t(props.plugin.state ? 'plugin.running' : 'plugin.switchOff') }}
+                  {{ t(props.plugin.state ? 'plugin.running' : 'plugin.notWorking') }}
                 </span>
                 <VBtn
                   v-if="!isEnabled && !props.sortable"

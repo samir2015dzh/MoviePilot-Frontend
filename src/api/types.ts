@@ -807,6 +807,9 @@ export interface NotExistMediaInfo {
   start_episode: number
 }
 
+// 插件列表让卡片打开的内容：detail 同点击卡片，settings 直接打开设置
+export type PluginCardAction = 'detail' | 'settings'
+
 // 插件
 export interface Plugin {
   id: string

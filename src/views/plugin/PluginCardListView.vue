@@ -3,7 +3,7 @@ import { useToast } from 'vue-toastification'
 import api from '@/api'
 import { getApiBusinessErrorMessage } from '@/api/client'
 import { fetchPlugins, setPluginEnabled } from '@/api/plugin'
-import type { Plugin } from '@/api/types'
+import type { Plugin, PluginCardAction } from '@/api/types'
 import NoDataFound from '@/components/states/NoDataFound.vue'
 import { getPluginTabs } from '@/router/i18n-menu'
 import { useDynamicButton } from '@/composables/useDynamicButton'
@@ -115,7 +115,7 @@ let currentLoad: Promise<boolean> | undefined
 const keyword = ref('')
 
 // 每一个插件的动作标识
-const pluginActions: Ref<{ [key: string]: boolean }> = ref({})
+const pluginActions = ref<Record<string, PluginCardAction | undefined>>({})
 
 // 提示框
 const $toast = useToast()
@@ -285,7 +285,7 @@ async function togglePlugin(item: Plugin, enabled: boolean) {
     // 启用了但没能加载时后端也返回成功，原因显示在卡片上。
     if (latest && latest.runtime_status !== 'active') $toast.warning(t('plugin.enabledNotLoaded', { name }))
     else $toast.success(t(enabled ? 'plugin.enableSuccess' : 'plugin.disableSuccess', { name }))
-    if (latest?.runtime_status === 'active' && !latest.state) pluginActions.value[item.id] = true
+    if (latest?.runtime_status === 'active' && !latest.state) pluginActions.value[item.id] = 'settings'
     void pluginRuntimeStore.refreshNow()
     void pluginSidebarNavStore.ensureSidebarNav(true)
   } catch (error) {
@@ -308,7 +308,7 @@ async function togglePlugin(item: Plugin, enabled: boolean) {
 function openPlugin(item: Plugin) {
   clearFilters()
   pluginId.value = item.id
-  pluginActions.value[item.id] = true
+  pluginActions.value[item.id] = 'detail'
   closeSearchDialog()
 }
 
@@ -557,11 +557,11 @@ useDynamicButton({
           <template #default="{ item }">
             <PluginCard
               :plugin="item"
-              :action="pluginActions[item.id] || false"
+              :action="pluginActions[item.id]"
               :switching="switchingPluginIds.has(item.id)"
               @save="loadPlugins({ silent: true })"
               @toggle-enabled="enabled => togglePlugin(item, enabled)"
-              @action-done="pluginActions[item.id] = false"
+              @action-done="pluginActions[item.id] = undefined"
             />
           </template>
         </ProgressiveCardGrid>

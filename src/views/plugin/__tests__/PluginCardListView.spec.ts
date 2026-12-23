@@ -150,7 +150,7 @@ const ProgressiveCardGridStub = defineComponent({
 const PluginCardStub = defineComponent({
   name: 'PluginCard',
   props: {
-    action: Boolean,
+    action: String,
     plugin: { type: Object as PropType<Plugin>, required: true },
     sortable: Boolean,
     switching: Boolean,
@@ -412,7 +412,7 @@ describe('PluginCardListView 启用与停用', () => {
 
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 已启用'))
     expect(bodies).toEqual([{ enabled: true }])
-    await waitFor(() => expect(screen.getByLabelText('action-DemoPlugin')).toHaveTextContent('true'))
+    await waitFor(() => expect(screen.getByLabelText('action-DemoPlugin')).toHaveTextContent('settings'))
     expect(screen.getByLabelText('switching-DemoPlugin')).toHaveTextContent('false')
     expect(usePluginRuntimeStore(pinia).refreshNow).toHaveBeenCalled()
     expect(usePluginSidebarNavStore(pinia).ensureSidebarNav).toHaveBeenCalledWith(true)
@@ -440,7 +440,7 @@ describe('PluginCardListView 启用与停用', () => {
         expect(mocks.toastWarning).toHaveBeenCalledWith('插件 演示插件 已启用，但没能加载，原因见插件卡片和日志'),
       )
       expect(mocks.toastSuccess).not.toHaveBeenCalled()
-      expect(screen.getByLabelText('action-DemoPlugin')).toHaveTextContent('false')
+      expect(screen.getByLabelText('action-DemoPlugin')).toHaveTextContent('undefined')
       await waitForRequestsToFinish()
     },
   )
@@ -548,7 +548,7 @@ describe('PluginCardListView 过滤、搜索与定位', () => {
     })
     events['open-plugin'](createUnusedPlugin({ id: 'Beta', plugin_name: 'Beta' }))
 
-    await waitFor(() => expect(screen.getByLabelText('action-Beta')).toHaveTextContent('true'))
+    await waitFor(() => expect(screen.getByLabelText('action-Beta')).toHaveTextContent('detail'))
     expect(controller.close).toHaveBeenCalled()
   })
 })
