@@ -1,8 +1,11 @@
 <script lang="ts" setup>
 import api from '@/api'
+import type { DataApiClient } from '@/api'
 import { listDownloadDirectories, listStorageOptions } from '@/api/storage'
 import type { DownloadDirectory, FileItem, StorageOption } from '@/api/types'
 import FileBrowser from '@/components/filebrowser/FileBrowser.vue'
+import { useUserStore } from '@/stores'
+import { createManagedDirectoryClient } from '@/utils/managedDirectories'
 import { resolveStorageReference, storageReference } from '@/utils/storage'
 
 const endpoints = {
@@ -38,6 +41,10 @@ const storageReferences = computed(() => storages.value.map(storageReference))
 
 // 当前文件项
 const operItem = ref<FileItem | undefined>(undefined)
+
+// 目录请求客户端；普通管理用户换成能列出上级目录的版本
+const client = shallowRef<DataApiClient>(api)
+const userStore = useUserStore()
 
 // fileid的堆栈
 const itemstack = ref<FileItem[]>([])
@@ -132,12 +139,22 @@ function determineBrowserInitialParams(downloadDirectories: DownloadDirectory[])
   }
 }
 
+/** 普通管理用户只能访问已配置的目录；取不到目录配置时照常请求服务端。 */
+async function prepareClient() {
+  if (userStore.superUser) return
+  try {
+    client.value = await createManagedDirectoryClient(api, endpoints.list.url, storages.value)
+  } catch (error) {
+    console.error(error)
+  }
+}
+
 /** 加载可用存储和初始下载目录，并建立导航路径栈。 */
 async function loadDownloadDirectories() {
   try {
     // fetch available storages
     storages.value = await listStorageOptions()
-    const directories = await listDownloadDirectories()
+    const [directories] = await Promise.all([listDownloadDirectories(), prepareClient()])
     const { storage, path, name } = determineBrowserInitialParams(directories)
     // operItem初始化
     operItem.value = {
@@ -228,7 +245,7 @@ onMounted(loadDownloadDirectories)
       :tree="false"
       :itemstack="itemstack"
       :endpoints="endpoints"
-      :axios="api"
+      :axios="client"
       :item="operItem"
       @pathchanged="pathChanged"
     />
