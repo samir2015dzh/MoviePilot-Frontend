@@ -816,251 +816,37 @@ export interface Plugin {
   plugin_desc?: string
   // 插件图标
   plugin_icon?: string
-  // 插件标签，多个以,分隔
-  plugin_label?: string
   // 插件版本
   plugin_version?: string
   // 插件作者
   plugin_author?: string
   // 作者主页
   author_url?: string
-  // 安装前可用的使用说明外链；未声明时按需探测 README
-  plugin_readme?: string | null
-  // 插件配置项ID前缀
-  plugin_config_prefix?: string
-  // 加载顺序
-  plugin_order?: number
-  // 可使用的用户级别
-  auth_level?: number
-  // 是否已安装
+  // 是否启用过；内置插件启用一次后就记入已安装清单
   installed?: boolean
-  // 运行状态
+  // 是否已启用；启用后插件才会加载，才能打开设置和数据页
+  is_enabled?: boolean
+  // 插件设置里的开关是否打开；只有已启用的插件才可能为 true
   state?: boolean
-  // 插件源码、依赖和运行时加载状态
-  runtime_status?:
-    | 'sync_failed'
-    | 'source_missing'
-    | 'dependency_pending'
-    | 'ready'
-    | 'active'
-    | 'blocked_by_policy'
-    | 'load_failed'
-    | 'incompatible_runtime'
+  // 加载状态；没启用的插件为空，source_missing 表示程序里没有内置这个插件
+  runtime_status?: 'ready' | 'active' | 'blocked_by_policy' | 'load_failed' | 'source_missing' | null
   // 是否有详情页面
   has_page?: boolean
-  // 是否有新版本
-  has_update?: boolean
-  // 当前市场发现的最高在线更新候选
-  update_candidate?: PluginUpdateCandidate | null
-  // 在线更新仓库绑定状态
-  source_binding_status?: 'bound' | 'binding_required' | 'local_only'
-  // 主系统版本是否兼容
-  system_version_compatible?: boolean
-  // 主系统版本兼容提示
-  system_version_message?: string
-  // 主系统版本限定范围
-  system_version?: string
-  // 插件声明与当前解释器运行时是否兼容；free-threaded（v3t）下显式声明不支持时为 false
-  runtime_compatible?: boolean
-  // 运行时不兼容的用户可读原因
-  runtime_message?: string
-  // 是否声明支持通过 GitHub Release 资产安装
-  release?: boolean
-  // 是否本地插件
-  is_local?: boolean
-  // 插件仓库地址
-  repo_url?: string
-  // 变更历史
-  history?: { [key: string]: string }
-  // 添加时间
-  add_time?: number
   // 页面打开状态
   page_open?: boolean
-  // 平均评分
-  average_rating?: number
-  // 评分人数
-  rating_count?: number
-  // 当前安装实例评分
-  user_rating?: number | null
   // 共享代码和联邦资源的源插件 ID
   source_plugin_id?: string
-  // 是否为共享源码的虚拟实例
-  is_instance?: boolean
-  // 实例实现模式
-  instance_mode?: 'virtual'
 }
-
-/** 插件市场为已安装插件选择的当前更新候选。 */
-export interface PluginUpdateCandidate {
-  // 候选仓库是官方来源还是第三方来源
-  source_type: 'official' | 'third_party'
-  // 候选仓库的规范来源键
-  source_key: string
-  // 候选仓库的公开 GitHub 地址
-  repo_url: string
-  // 候选仓库当前可安装版本
-  version: string
-  // 候选仓库是否为插件当前已绑定仓库
-  is_bound: boolean
-}
-
-/** 已绑定插件可用于自动更新的在线来源类型。 */
-export type PluginTrustedSourceType = 'unknown' | 'official' | 'third_party'
-
-/** 最近一次已应用插件载荷的来源类型，包含本地开发来源。 */
-export type PluginPayloadSourceType = PluginTrustedSourceType | 'local'
-
-/** 已安装插件来源身份建立时采用的依据。 */
-export type PluginSourceBindingBasis =
-  'legacy_unbound' | 'local_only' | 'official_default' | 'tofu' | 'explicit_install' | 'explicit_source_change'
-
-/** 来源候选的展示类型；本地候选只展示为本地，不暴露路径。 */
-export type PluginSourceCandidateType = 'official' | 'third_party' | 'local'
-
-/** 显式换源确认所需的当前可信来源身份和并发控制版本。 */
-export interface PluginSourceIdentity {
-  // 物理插件 ID
-  plugin_id: string
-  // 当前可信在线来源类型
-  trusted_source_type: PluginTrustedSourceType
-  // 规范化的可信在线来源键；未绑定时为空
-  trusted_source_key?: string | null
-  // 当前可信来源的建立依据
-  binding_basis: PluginSourceBindingBasis
-  // 最近一次已提交载荷的来源类型
-  payload_source_type: PluginPayloadSourceType
-  // 最近一次在线载荷的来源键；本地或未知载荷为空
-  payload_source_key?: string | null
-  // 显式换源使用的身份 CAS revision
-  revision: number
-}
-
-/** 一个可供管理员识别的脱敏插件来源候选。 */
-export interface PluginSourceCandidate {
-  // 来源类型
-  source_type: PluginSourceCandidateType
-  // 规范化在线来源键；本地候选为空
-  source_key?: string | null
-  // 可明确选择的在线仓库地址或本地仓库标识
-  repo_url?: string | null
-  // 当前运行时会采用的插件包代际
-  package_generation: 'v1' | 'v2' | 'v3'
-  // 该来源当前可安装的插件版本
-  plugin_version?: string | null
-}
-
-/** 来源选择界面所需的当前身份、候选和准入状态。 */
-export interface PluginSourceOptions {
-  // 物理插件 ID
-  plugin_id: string
-  // 本轮配置市场是否全部得到确定读取结果
-  inventory_complete: boolean
-  // 未指定新来源时的当前准入状态
-  selection_status: 'selected' | 'unavailable' | 'conflict' | 'incomplete'
-  // 当前准入状态的人类可读原因
-  selection_reason: string
-  // 已安装插件的来源身份；未建立身份时为空
-  identity?: PluginSourceIdentity | null
-  // 按来源归并后的在线候选及可选本地候选
-  candidates: PluginSourceCandidate[]
-}
-
-/** 管理员为未绑定插件明确选择初始在线来源的请求参数。 */
-export interface PluginSourceInstallRequest {
-  // 明确选择的目标插件仓库地址
-  repo_url: string
-  // 指定安装的 Release 资产版本；为空时使用当前索引版本
-  release_version?: string | null
-  // 是否强制重新下载并安装所选来源载荷
-  force?: boolean
-}
-
-/** 管理员显式切换插件在线来源的请求参数。 */
-export interface PluginSourceChangeRequest {
-  // 明确选择的目标插件仓库地址
-  repo_url: string
-  // 提交换源时必须匹配的当前身份 revision
-  expected_revision: number
-  // 指定安装的 Release 资产版本；为空时使用当前索引版本
-  release_version?: string | null
-}
-
-/** 已安装插件完成来源确认后产生的仓库变更意图。 */
-export type PluginSourceTransition =
-  | {
-      // 为存量未绑定插件建立初始可信仓库
-      action: 'bind'
-      // 管理员明确选择的目标插件仓库地址
-      repo_url: string
-    }
-  | {
-      // 把已绑定插件切换到另一个可信仓库
-      action: 'change'
-      // 管理员明确选择的目标插件仓库地址
-      repo_url: string
-      // 提交换仓时必须匹配的当前身份 revision
-      expected_revision: number
-    }
 
 export interface PluginRuntimeSummary {
-  // 本轮插件源码、依赖和加载是否已收敛
+  // 启动加载与正在进行的插件变更是否都已完成
   ready: boolean
   // 插件运行状态变化代次
   generation: number
-  // 仍处于准备阶段的插件数量
+  // 正在等待加载的插件数量
   pending_count: number
-  // 加载失败或被策略阻止的插件数量
+  // 加载失败或未通过用户认证的插件数量
   failed_count: number
-  // 重启后才能完整激活新原生依赖的物理插件 ID
-  restart_required_plugin_ids: string[]
-  // 当前进程内加载时导致 free-threaded 运行时回退到 GIL 的插件 ID；旧后端不返回该字段
-  gil_enabled_plugin_ids?: string[]
-}
-
-/** 插件安装、更新或换仓后的运行态结果。 */
-export interface PluginInstallOutcome {
-  // 当前进程未能完整激活新安装的原生依赖
-  restart_required: boolean
-}
-
-// 插件评分结果
-export interface PluginRating {
-  plugin_id: string
-  average_rating: number
-  rating_count: number
-  user_rating?: number | null
-}
-
-// 插件 Release 可安装版本
-export interface PluginReleaseVersion {
-  // 插件版本
-  version: string
-  // GitHub Release tag
-  tag_name: string
-  // Release 标题
-  name?: string
-  // 发布时间
-  published_at?: string
-  // Release 说明
-  body?: string
-  // 匹配到的资产文件名
-  asset_name?: string
-  // 是否为当前市场最新版本
-  is_latest?: boolean
-  // 是否为本地已安装版本
-  is_current?: boolean
-}
-
-// 插件 Release 可安装版本响应
-export interface PluginReleaseVersionsResponse {
-  // 当前插件是否存在可直接安装的 Release 资产
-  release_supported: boolean
-  // 当前市场 package 声明的最新版本
-  latest_version?: string | null
-  // 本地已安装版本
-  current_version?: string | null
-  // 可安装版本列表
-  items: PluginReleaseVersion[]
 }
 
 /** 单个插件实例的日志等级设置与生效结果。 */

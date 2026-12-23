@@ -1,9 +1,7 @@
 <script lang="ts" setup>
 import type { Component } from 'vue'
 import { useDisplay } from 'vuetify'
-import { useI18n } from 'vue-i18n'
 import LogoMark from '@/components/misc/LogoMark.vue'
-import { useGlobalSettingsStore } from '@/stores'
 
 interface Props {
   tag?: string | Component
@@ -16,17 +14,6 @@ const props = withDefaults(defineProps<Props>(), {
 })
 
 const { mdAndDown } = useDisplay()
-const { t } = useI18n()
-const globalSettingsStore = useGlobalSettingsStore()
-const pythonFreeThreaded = computed(() => globalSettingsStore.get('PYTHON_FREE_THREADED') === true)
-const runtimeVersion = computed(() => (pythonFreeThreaded.value ? 'v3t' : 'v3'))
-const runtimeGilFallback = computed(
-  () => pythonFreeThreaded.value && globalSettingsStore.get('PYTHON_GIL_ENABLED') === true,
-)
-const runtimeStatusIcon = computed(() => (runtimeGilFallback.value ? 'mdi-alert-circle-outline' : 'mdi-flask-outline'))
-const runtimeStatusHint = computed(() =>
-  t(runtimeGilFallback.value ? 'app.freeThreadedGilFallbackWarning' : 'app.freeThreadedExperimentalHint'),
-)
 const refNav = ref()
 const route = useRoute()
 
@@ -68,19 +55,7 @@ function handleNavScroll(evt: Event) {
 
           <h1 class="leading-normal text-xl">
             <span class="moviepilot-wordmark">MOVIEPILOT</span>
-            <span
-              class="runtime-version text-sm text-medium-emphasis d-inline-flex align-center"
-              :class="{
-                'runtime-version--free-threaded': pythonFreeThreaded,
-                'runtime-version--degraded': runtimeGilFallback,
-              }"
-            >
-              {{ runtimeVersion }}
-              <VIcon v-if="pythonFreeThreaded" :icon="runtimeStatusIcon" size="13" :aria-label="runtimeStatusHint" />
-              <VTooltip v-if="pythonFreeThreaded" activator="parent" location="bottom">
-                {{ runtimeStatusHint }}
-              </VTooltip>
-            </span>
+            <span class="runtime-version text-sm text-medium-emphasis d-inline-flex align-center">v3</span>
           </h1>
         </RouterLink>
       </slot>
@@ -151,14 +126,6 @@ function handleNavScroll(evt: Event) {
     margin-inline-start: 0.25rem;
     font-weight: 600;
     line-height: 1;
-  }
-
-  .runtime-version--free-threaded {
-    gap: 0.2rem;
-  }
-
-  .runtime-version--degraded {
-    color: var(--mp-warning-fg) !important;
   }
 
   .nav-items {

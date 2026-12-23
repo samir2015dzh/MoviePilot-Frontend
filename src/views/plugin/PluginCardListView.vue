@@ -2,23 +2,11 @@
 import { useToast } from 'vue-toastification'
 import api from '@/api'
 import { getApiBusinessErrorMessage } from '@/api/client'
-import { getPluginRatings } from '@/api/pluginRating'
-import {
-  changePluginSource,
-  getPluginSourceOptions,
-  installPluginFromSource,
-  requiresExplicitPluginSourceInstall,
-} from '@/api/pluginSource'
-import type {
-  Plugin,
-  PluginInstallOutcome,
-  PluginRating,
-  PluginSourceOptions,
-  PluginSourceTransition,
-} from '@/api/types'
+import { fetchPlugins, setPluginEnabled } from '@/api/plugin'
+import type { Plugin } from '@/api/types'
 import NoDataFound from '@/components/states/NoDataFound.vue'
 import { getPluginTabs } from '@/router/i18n-menu'
-import { useDynamicButton, type DynamicButtonMenuItem } from '@/composables/useDynamicButton'
+import { useDynamicButton } from '@/composables/useDynamicButton'
 import { useI18n } from 'vue-i18n'
 import PluginCard from '@/components/cards/PluginCard.vue'
 import ProgressiveCardGrid from '@/components/misc/ProgressiveCardGrid.vue'
@@ -27,7 +15,6 @@ import { useDynamicHeaderTab } from '@/composables/useDynamicHeaderTab'
 import { useKeepAliveRefresh, type KeepAliveRefreshContext } from '@/composables/useKeepAliveRefresh'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { usePluginRuntimeStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
-import { resolvePluginInstallBlock } from '@/composables/usePluginInstallBlock'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 
 // 国际化
@@ -49,52 +36,38 @@ interface PluginOrderItem {
   order: number
 }
 
-type PluginSortKey = 'count' | 'average_rating' | 'plugin_name' | 'plugin_author' | 'repo_url' | 'add_time'
+/** 能看到全部内置插件的用户认证等级，低于它时后端不列出没启用过的高等级插件。 */
+const FULL_LIST_LEVEL = 2
 
-// 市场卡片、拖拽排序和市场设置只在对应标签/操作中需要，延迟到真正使用时加载。
+// 拖拽排序和搜索只在对应操作中需要，延迟到真正使用时加载。
 const Draggable = defineAsyncComponent(() => import('vuedraggable').then(module => module.default))
-const PluginAppCard = defineAsyncComponent(() => import('@/components/cards/PluginAppCard.vue'))
-const PluginMarketSettingDialog = defineAsyncComponent(
-  () => import('@/components/dialog/PluginMarketSettingDialog.vue'),
-)
-const PluginMarketDetailDialog = defineAsyncComponent(() => import('@/components/dialog/PluginMarketDetailDialog.vue'))
 const PluginSearchDialog = defineAsyncComponent(() => import('@/components/dialog/PluginSearchDialog.vue'))
 
 // APP
 // PWA模式检测
 const { appMode } = usePWA()
 
-// 当前标签
-const activeTab = ref('installed')
 const sortMode = ref(false)
-
-// 获取插件标签页
-const pluginTabs = computed(() => getPluginTabs(t))
-
-// 本地插件来源显示名称
-const localRepoLabel = computed(() => t('plugin.local'))
 
 // 使用动态标签页
 const { registerHeaderTab } = useDynamicHeaderTab()
 
-// 注册动态标签页（在setup顶层立即执行）
+// 注册动态标签页（在setup顶层立即执行）；只有一个标签，不恢复旧版保存过的标签状态
 registerHeaderTab({
-  items: pluginTabs,
-  modelValue: activeTab,
+  items: computed(() => getPluginTabs(t)),
+  modelValue: ref(getPluginTabs(t)[0].tab),
+  enableStateRestore: false,
   appendButtons: [
     {
       icon: 'mdi-filter-multiple-outline',
       variant: 'text',
-      color: computed(() =>
-        installedFilter.value || hasUpdateFilter.value || enabledFilter.value ? 'primary' : 'gray',
-      ),
+      color: computed(() => (hasFilter.value ? 'primary' : 'gray')),
       class: 'settings-icon-button',
-      dataAttr: 'installed-filter-btn',
+      dataAttr: 'plugin-filter-btn',
       permission: 'admin',
       action: () => {
-        filterInstalledPluginDialog.value = true
+        filterMenu.value = true
       },
-      show: computed(() => activeTab.value === 'installed'),
     },
     {
       icon: 'mdi-sort-variant',
@@ -105,31 +78,6 @@ registerHeaderTab({
       action: () => {
         sortMode.value = !sortMode.value
       },
-      show: computed(() => activeTab.value === 'installed'),
-    },
-    {
-      icon: 'mdi-filter-multiple-outline',
-      variant: 'text',
-      color: computed(() => (isFilterFormEmpty.value ? 'gray' : 'primary')),
-      class: 'settings-icon-button',
-      dataAttr: 'market-filter-btn',
-      permission: 'admin',
-      action: () => {
-        filterMarketPluginDialog.value = true
-      },
-      show: computed(() => activeTab.value === 'market'),
-    },
-    {
-      icon: 'mdi-refresh',
-      variant: 'text',
-      color: 'gray',
-      class: 'settings-icon-button',
-      loading: computed(() => isMarketRefreshing.value),
-      permission: 'admin',
-      action: () => {
-        refreshMarket()
-      },
-      show: computed(() => activeTab.value === 'market'),
     },
   ],
 })
@@ -140,130 +88,29 @@ function normalizeRoutePluginId(value: unknown) {
 
 // 插件ID参数
 const pluginId = ref<string | undefined>(normalizeRoutePluginId(route.query.id))
-const installScrollPluginId = ref<string | null>(null)
-
-// 当前排序字段
-const activeSort = ref<PluginSortKey | null>(null)
 
 // 插件顺序配置
 const orderConfig = ref<PluginOrderItem[]>([])
 
-// 排序选项
-const sortOptions = computed<{ title: string; value: PluginSortKey }[]>(() => [
-  { title: t('plugin.sort.popular'), value: 'count' },
-  { title: t('plugin.sort.rating'), value: 'average_rating' },
-  { title: t('plugin.sort.name'), value: 'plugin_name' },
-  { title: t('plugin.sort.author'), value: 'plugin_author' },
-  { title: t('plugin.sort.repository'), value: 'repo_url' },
-  { title: t('plugin.sort.latest'), value: 'add_time' },
-])
-
-// 已安装插件列表
+// 全部内置插件
 const dataList = ref<Plugin[]>([])
 
-// 计算已安装插件的名称列表
-const installedPluginNames = computed(() => {
-  return dataList.value.map(item => item.plugin_name)
-})
-
-// 过滤后的已安装插件列表
-const filteredDataList = ref<Plugin[]>([])
-
-// 未安装插件列表
-const uninstalledList = ref<Plugin[]>([])
-
-// 插件市场插件列表
-const marketList = ref<Plugin[]>([])
-
-// 排序后的未安装插件列表
-const sortedUninstalledList = ref<Plugin[]>([])
-
-// 显示的未安装插件列表
-const marketPageSize = 20
-const marketVisibleCount = ref(marketPageSize)
-const displayUninstalledList = computed(() => sortedUninstalledList.value.slice(0, marketVisibleCount.value))
-// VInfiniteScroll 收到 done('empty') 后会锁定结束状态，筛选放宽或刷新重新出现更多条目时通过重挂恢复滚动加载。
-const marketInfiniteScrollKey = ref(0)
-let marketInfiniteExhausted = false
-
-/** 市场列表重新出现未展开条目时重挂无限滚动容器，解除先前的 empty 锁定。 */
-function resetMarketInfiniteScrollIfNeeded() {
-  if (marketInfiniteExhausted && marketVisibleCount.value < sortedUninstalledList.value.length) {
-    marketInfiniteExhausted = false
-    marketInfiniteScrollKey.value += 1
-  }
-}
-
-// 两个标签共用页面滚动条，切换时分别保存和恢复各自的位置。
-const tabScrollPositions: Record<'installed' | 'market', number> = {
-  installed: 0,
-  market: 0,
-}
-let tabScrollRestoreGeneration = 0
+const pluginNames = computed(() => dataList.value.map(item => item.plugin_name))
 
 // 是否刷新过
 const isRefreshed = ref(false)
 
 // 首次列表失败与真实空数组必须保持为不同状态，便于用户原地重试。
-const installedLoadError = ref(false)
+const loadError = ref(false)
 
-// APP市场是否加载完成
-const isAppMarketLoaded = ref(false)
-
-const marketLoadError = ref(false)
-
-// 只复用当前页面最近五分钟的完整市场清单；手动刷新和配置、安装变更仍重新查询。
-const MARKET_CACHE_TTL = 5 * 60 * 1000
-let marketFetchedAt = Number.NEGATIVE_INFINITY
-let marketInstalledKey = ''
-
-// APP市场窗口
-const PluginAppDialog = ref(false)
-
-// 插件安装统计
-const PluginStatistics = ref<{ [key: string]: number }>({})
-
-/**
- * 安装统计的「小写插件 ID → 统计字典原始键」索引。
- *
- * 中心端按 plugin_id 字符串精确聚合，插件 ID 历史上发生过大小写变更时
- * 会留下互不匹配的旧键，导致市场页安装次数显示为 0。
- * 统计字典每次刷新会被整体替换，索引只需在键集合变化时重建一次，
- * 不必让每个卡片、每次排序比较都重新扫描全部键。
- */
-const pluginStatisticKeyIndex = computed(() => {
-  const index = new Map<string, string>()
-  Object.keys(PluginStatistics.value).forEach(key => {
-    const normalizedKey = key.toLowerCase()
-    // 同一小写 ID 存在多个键时保留先出现的键，与线性扫描的匹配结果一致。
-    if (!index.has(normalizedKey)) index.set(normalizedKey, key)
-  })
-  return index
-})
-
-/** 按插件 ID 大小写不敏感地读取安装统计。 */
-function lookupPluginStatistic(pluginId: string | undefined): number {
-  const key = pluginStatisticKeyIndex.value.get((pluginId || '0').toLowerCase())
-  return key === undefined ? 0 : (PluginStatistics.value[key] ?? 0)
-}
-
-// 插件评分
-const PluginRatings = ref<{ [key: string]: PluginRating }>({})
-
-// 插件市场刷新状态
-const isMarketRefreshing = ref(false)
-
-const pluginRuntimeSummary = computed(() => pluginRuntimeStore.summary)
-const installingPluginIds = ref(new Set<string>())
-const updatingPluginIds = ref(new Set<string>())
+// 正在启用或停用的插件
+const switchingPluginIds = ref(new Set<string>())
 const isPluginPageActive = ref(false)
 const appliedRuntimeReconciliation = ref(0)
 
-// 每类远程快照独立管理 writer 代际，旧请求只能完成自身 Promise，不能覆盖新状态。
-let installedWriterGeneration = 0
-let marketWriterGeneration = 0
-let ratingWriterGeneration = 0
-let statisticWriterGeneration = 0
+// 最近一次列表请求；被它取代的旧请求不写入结果，改为等它完成。
+let currentLoad: Promise<boolean> | undefined
+
 // 搜索关键字
 const keyword = ref('')
 
@@ -275,86 +122,42 @@ const $toast = useToast()
 
 let searchDialogController: ReturnType<typeof openSharedDialog> | null = null
 
-// 过滤表单
-const filterForm = reactive({
-  // 名称
-  name: '' as string,
-  // 作者
-  author: [] as string[],
-  // 标签
-  label: [] as string[],
-  // 插件库
-  repo: [] as string[],
-})
+// 名称过滤条件
+const nameFilter = ref<string | null>(null)
 
-// 计算过滤表单是否全部为空
-const isFilterFormEmpty = computed(() => {
-  return (
-    !filterForm.name && filterForm.author.length === 0 && filterForm.label.length === 0 && filterForm.repo.length === 0
+// 只看运行中的插件
+const runningFilter = ref(false)
+
+const hasFilter = computed(() => Boolean(nameFilter.value) || runningFilter.value)
+
+// 过滤菜单
+const filterMenu = ref(false)
+
+// 切换只看运行中的插件并关闭过滤菜单。
+function toggleRunningFilter() {
+  runningFilter.value = !runningFilter.value
+  filterMenu.value = false
+}
+
+// 提交关键字过滤并关闭过滤菜单。
+function submitNameFilter(event: KeyboardEvent) {
+  if (event.isComposing) return
+  filterMenu.value = false
+}
+
+/** 清除过滤条件，保证要定位的插件一定在列表里。 */
+function clearFilters() {
+  nameFilter.value = null
+  runningFilter.value = false
+}
+
+// 过滤后的插件列表
+const filteredDataList = computed(() => {
+  const name = nameFilter.value?.toLowerCase()
+  return dataList.value.filter(
+    item => (!name || item.plugin_name?.toLowerCase().includes(name)) && (!runningFilter.value || item.state),
   )
 })
-
-// 关闭插件市场过滤菜单。
-function closeMarketFilterMenu() {
-  filterMarketPluginDialog.value = false
-}
-
-// 选择插件市场排序项并关闭过滤菜单。
-function selectMarketSort(value: PluginSortKey) {
-  activeSort.value = value
-  closeMarketFilterMenu()
-}
-
-// 提交插件市场关键字过滤并关闭过滤菜单。
-function submitMarketNameFilter(event: KeyboardEvent) {
-  if (event.isComposing) return
-  closeMarketFilterMenu()
-}
-
-// 插件过滤条件
-const installedFilter = ref<string | null>(null)
-
-// 有新版本过滤条件
-const hasUpdateFilter = ref(false)
-
-// 已启用过滤条件
-const enabledFilter = ref(false)
-
-// 已安装插件过滤窗口
-const filterInstalledPluginDialog = ref(false)
-
-// 插件市场过滤窗口
-const filterMarketPluginDialog = ref(false)
-
-// 关闭已安装插件过滤菜单。
-function closeInstalledFilterMenu() {
-  filterInstalledPluginDialog.value = false
-}
-
-// 切换已启用插件过滤条件并关闭过滤菜单。
-function toggleEnabledInstalledFilter() {
-  enabledFilter.value = !enabledFilter.value
-  closeInstalledFilterMenu()
-}
-
-// 切换有新版本插件过滤条件并关闭过滤菜单。
-function toggleHasUpdateInstalledFilter() {
-  hasUpdateFilter.value = !hasUpdateFilter.value
-  closeInstalledFilterMenu()
-}
-
-// 提交已安装插件关键字过滤并关闭过滤菜单。
-function submitInstalledNameFilter(event: KeyboardEvent) {
-  if (event.isComposing) return
-  closeInstalledFilterMenu()
-}
-
-// 作者过滤项
-const authorFilterOptions = ref<string[]>([])
-// 标签过滤项
-const labelFilterOptions = ref<string[]>([])
-// 插件库过滤项
-const repoFilterOptions = ref<string[]>([])
 
 // 插件 ID → 用户保存的展示顺序
 const orderValueMap = computed(() => {
@@ -367,50 +170,33 @@ const orderValueMap = computed(() => {
   return map
 })
 
-const canDragSort = computed(() => sortMode.value && activeTab.value === 'installed')
-const shouldVirtualizeInstalledList = computed(() => !sortMode.value)
-const installedScrollToIndex = computed(() => {
-  if (sortMode.value) {
-    return undefined
-  }
+const scrollToIndex = computed(() => {
+  if (sortMode.value || !pluginId.value) return undefined
 
-  const targetPluginId = installScrollPluginId.value || pluginId.value
-  if (!targetPluginId) return undefined
-
-  const targetIndex = sortablePluginList.value.findIndex(plugin => plugin.id === targetPluginId)
+  const targetIndex = sortablePluginList.value.findIndex(plugin => plugin.id === pluginId.value)
 
   return targetIndex >= 0 ? targetIndex : undefined
 })
 
-// 按用户顺序展示的已安装插件（排序模式下即拖拽列表）
+// 按用户顺序展示的插件（排序模式下即拖拽列表）
 const sortablePluginList = ref<Plugin[]>([])
 
 // 是否正在拖拽排序中
 const isDraggingSortMode = ref(false)
 
-// 按保存的顺序重建已安装插件列表；未配置顺序的插件排在后面并保持原有相对顺序
+// 按保存的顺序重建插件列表；未配置顺序的插件排在后面并保持后端给出的相对顺序
 function updateSortablePluginList() {
   if (isDraggingSortMode.value) return // 拖拽排序时跳过更新
 
   sortablePluginList.value = [...filteredDataList.value].sort(
-    (a, b) => (orderValueMap.value.get(a.id) ?? 999) - (orderValueMap.value.get(b.id) ?? 999),
+    (a, b) =>
+      (orderValueMap.value.get(a.id) ?? Number.MAX_SAFE_INTEGER) -
+      (orderValueMap.value.get(b.id) ?? Number.MAX_SAFE_INTEGER),
   )
 }
 
 // 监听相关数据变化，更新排序列表
-watch(
-  [filteredDataList, orderConfig],
-  () => {
-    // 只有在非拖拽状态下才更新
-    if (!isDraggingSortMode.value) {
-      updateSortablePluginList()
-    }
-  },
-  {
-    immediate: true,
-    deep: true,
-  },
-)
+watch([filteredDataList, orderConfig], updateSortablePluginList, { immediate: true })
 
 // 加载插件顺序
 async function loadPluginOrderConfig() {
@@ -448,23 +234,6 @@ async function savePluginOrderConfig(items: PluginOrderItem[]) {
   await api.post('/user/config/PluginOrder', items, { feedback: 'silent' })
 }
 
-// 按order的顺序对插件进行排序
-function sortPluginOrder() {
-  if (!orderConfig.value) {
-    return
-  }
-  if (dataList.value.length === 0) {
-    return
-  }
-  // PluginOrder 是用户级展示顺序，未配置的插件保留后端持久化安装清单顺序。
-  dataList.value.sort((a, b) => {
-    const aIndex = orderValueMap.value.get(a.id) ?? Number.MAX_SAFE_INTEGER
-    const bIndex = orderValueMap.value.get(b.id) ?? Number.MAX_SAFE_INTEGER
-
-    return aIndex - bIndex
-  })
-}
-
 // 记录拖拽开始，拖拽期间不按数据变化重建列表
 function onSortStart() {
   isDraggingSortMode.value = true
@@ -472,27 +241,27 @@ function onSortStart() {
 
 // 保存拖拽后的插件顺序
 async function saveSortOrder() {
-  const previousOrder = orderConfig.value.map(item => ({ ...item }))
-  const previousFilteredData = [...filteredDataList.value]
+  const previousOrder = orderConfig.value
 
   try {
-    const newPluginOrder = [...sortablePluginList.value]
-    // 更新插件列表
-    filteredDataList.value = newPluginOrder
-
-    const orderObj: PluginOrderItem[] = newPluginOrder.map((plugin, index) => ({
-      id: plugin.id,
-      type: 'plugin',
-      order: index,
-    }))
-    orderConfig.value = orderObj
+    // 过滤时只拖动了看得见的插件，其余插件按原有顺序接在后面
+    const visible = sortablePluginList.value.map(plugin => plugin.id)
+    const hidden = dataList.value
+      .map(plugin => plugin.id)
+      .filter(id => !visible.includes(id))
+      .sort(
+        (a, b) =>
+          (orderValueMap.value.get(a) ?? Number.MAX_SAFE_INTEGER) -
+          (orderValueMap.value.get(b) ?? Number.MAX_SAFE_INTEGER),
+      )
+    const newOrder: PluginOrderItem[] = [...visible, ...hidden].map((id, order) => ({ id, type: 'plugin', order }))
+    orderConfig.value = newOrder
 
     // 保存到服务端
-    await savePluginOrderConfig(orderObj)
+    await savePluginOrderConfig(newOrder)
   } catch (error) {
     console.error(error)
     orderConfig.value = previousOrder
-    filteredDataList.value = previousFilteredData
     $toast.error(t('plugin.operationFailed'))
   } finally {
     // 清除拖拽标志
@@ -503,302 +272,43 @@ async function saveSortOrder() {
   }
 }
 
-/** 将插件市场运行时字段转换为可安全比较的文本。 */
-function normalizeMarketText(value: unknown) {
-  if (typeof value === 'string') return value
-  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
-  return ''
-}
+/** 启用或停用插件；启用后插件自己的开关还没打开时，直接打开设置让用户继续。 */
+async function togglePlugin(item: Plugin, enabled: boolean) {
+  if (switchingPluginIds.value.has(item.id)) return
 
-/** 将插件市场逗号分隔字段转换为去重前的文本数组。 */
-function splitMarketValues(value: unknown) {
-  if (Array.isArray(value)) {
-    return value
-      .map(normalizeMarketText)
-      .map(item => item.trim())
-      .filter(Boolean)
-  }
-
-  return normalizeMarketText(value)
-    .split(',')
-    .map(item => item.trim())
-    .filter(Boolean)
-}
-
-/** 判断插件是否来源于本地插件仓库。 */
-function isLocalRepoSource(item: Plugin | string | undefined) {
-  if (!item) return false
-
-  const repoUrl = typeof item === 'string' ? item : normalizeMarketText(item.repo_url)
-
-  return Boolean((typeof item !== 'string' && item.is_local) || repoUrl.startsWith('local://'))
-}
-
-// 初始化过滤选项
-function initOptions(item: Plugin) {
-  const optionValue = (options: Array<string>, value: unknown, preferred = false) => {
-    const text = normalizeMarketText(value).trim()
-    if (!text || options.includes(text)) return
-    if (preferred) options.unshift(text)
-    else options.push(text)
-  }
-  const optionMutipleValue = (options: Array<string>, value: unknown) => {
-    splitMarketValues(value).forEach(v => !options.includes(v) && options.push(v))
-  }
-  optionValue(authorFilterOptions.value, item.plugin_author)
-  optionMutipleValue(labelFilterOptions.value, item.plugin_label)
-  optionValue(repoFilterOptions.value, handleRepoUrl(item), isLocalRepoSource(item))
-}
-
-// 关闭插件市场窗口
-function pluginDialogClose() {
-  PluginAppDialog.value = false
-}
-
-/** 安装或更新插件；仅首次安装定位新卡片，更新保留用户当前的浏览位置。 */
-async function installPlugin(
-  item: Plugin,
-  releaseVersion?: string,
-  repoUrl?: string,
-  inspectedSourceOptions?: PluginSourceOptions,
-) {
-  const pluginId = item?.id
-  if (!pluginId || installingPluginIds.value.has(pluginId)) {
-    return
-  }
-  const isUpdate = Boolean(item.installed)
-
-  // 安装/更新前的统一兜底判据：运行时不兼容优先于主程序版本不兼容，与卡片和弹窗保持一致
-  const installBlock = resolvePluginInstallBlock(item)
-  if (!releaseVersion && installBlock) {
-    $toast.error(installBlock.message || t(installBlock.fallbackKey))
-    return
-  }
-
-  installingPluginIds.value = new Set([...installingPluginIds.value, pluginId])
-  if (isUpdate) updatingPluginIds.value = new Set([...updatingPluginIds.value, pluginId])
-
-  /** 释放插件级事务占位，供来源检查退出和请求结束时共用。 */
-  const releaseInstallReservation = () => {
-    const pending = new Set(installingPluginIds.value)
-    pending.delete(pluginId)
-    installingPluginIds.value = pending
-    const updating = new Set(updatingPluginIds.value)
-    updating.delete(pluginId)
-    updatingPluginIds.value = updating
-  }
-
-  let useExplicitSource = false
-  let useSourceChange = false
-  let sourceChangeRevision: number | undefined
+  const name = item.plugin_name
+  switchingPluginIds.value = new Set([...switchingPluginIds.value, item.id])
   try {
-    const sourceOptions = inspectedSourceOptions || (await getPluginSourceOptions(pluginId))
-    const sourceRequiresExplicitInstall =
-      sourceOptions.selection_status === 'conflict' ||
-      (sourceOptions.selection_status === 'incomplete' && requiresExplicitPluginSourceInstall(sourceOptions, isUpdate))
-    if (sourceRequiresExplicitInstall && !repoUrl) {
-      releaseInstallReservation()
-      openPluginMarketDetail(item)
-      return
-    }
-    if (repoUrl) {
-      // 上层确认的仓库必须属于同一来源快照，避免用户选择在安装事务中被静默丢弃。
-      const selectedCandidate = sourceOptions.candidates.find(candidate => candidate.repo_url === repoUrl)
-      if (!selectedCandidate) {
-        releaseInstallReservation()
-        $toast.error(t('plugin.selectSourceRequired'))
-        openPluginMarketDetail(item)
-        return
-      }
-      // 本地候选通过普通安装入口传递 local://；只有在线候选需要显式
-      // 来源准入，避免把本地路径误当成在线绑定请求。
-      useExplicitSource = selectedCandidate.source_type !== 'local'
-      const boundSourceKey = sourceOptions.identity?.trusted_source_key
-      if (
-        selectedCandidate.source_type !== 'local' &&
-        Boolean(boundSourceKey) &&
-        selectedCandidate.source_key !== boundSourceKey
-      ) {
-        useSourceChange = true
-        sourceChangeRevision = sourceOptions.identity?.revision
-      }
-    } else if (['unavailable', 'incomplete'].includes(sourceOptions.selection_status)) {
-      releaseInstallReservation()
-      $toast.error(sourceOptions.selection_reason || t('plugin.sourceUnavailable'))
-      return
-    }
-  } catch (error) {
-    console.error(error)
-    // 候选查询失败时仍由安装 Gateway 执行最终来源准入，避免只读接口故障扩大为安装停机。
-  }
-
-  const wasInMarket = uninstalledList.value.some(plugin => plugin.id === pluginId)
-  if (wasInMarket) removeInstalledPluginFromMarket(pluginId)
-
-  const previousIndex = dataList.value.findIndex(plugin => plugin.id === item.id)
-  const previousPlugin = previousIndex >= 0 ? dataList.value[previousIndex] : undefined
-  // 已安装插件由独立的 updating 状态展示进度，保留原卡片的顺序和运行状态，
-  // 避免更新期间因重新插入卡片或启用筛选而改变当前列表与滚动位置。
-  if (!isUpdate) {
-    sortMode.value = false
-    filterMarketPluginDialog.value = false
-    installedFilter.value = null
-    hasUpdateFilter.value = false
-    enabledFilter.value = false
-    tabScrollPositions.installed = 0
-    installScrollPluginId.value = pluginId
-    dataList.value = [
-      ...dataList.value.filter(plugin => plugin.id !== pluginId),
-      {
-        ...item,
-        installed: true,
-        state: false,
-        runtime_status: undefined,
-      },
-    ]
-    activeTab.value = 'installed'
-  }
-  pluginDialogClose()
-
-  try {
-    let outcome: PluginInstallOutcome | null
-    if (useSourceChange && repoUrl && sourceChangeRevision !== undefined) {
-      outcome = await changePluginSource(pluginId, {
-        repo_url: repoUrl,
-        expected_revision: sourceChangeRevision,
-        release_version: releaseVersion,
-      })
-    } else if (useExplicitSource && repoUrl) {
-      outcome = await installPluginFromSource(pluginId, {
-        repo_url: repoUrl,
-        release_version: releaseVersion,
-        force: Boolean(item?.has_update || releaseVersion),
-      })
-    } else {
-      outcome = await api.get<PluginInstallOutcome | null>(`plugin/install/${pluginId}`, {
-        params: {
-          release_version: releaseVersion,
-          force: item?.has_update || Boolean(releaseVersion),
-          ...(repoUrl ? { repo_url: repoUrl } : {}),
-        },
-        // 安装事务跨页面继续完成，切换路由不能中断等待结果。
-        feedback: 'silent',
-        skipNavigationCancellation: true,
-      })
-    }
-    const toastKey = isUpdate ? 'plugin.updateSuccess' : 'plugin.installSuccess'
-    const restartToastKey = isUpdate ? 'plugin.updateRestartRequired' : 'plugin.installRestartRequired'
-    const toast = t(outcome?.restart_required ? restartToastKey : toastKey, { name: item?.plugin_name })
-    if (outcome?.restart_required) $toast.warning(toast)
-    else $toast.success(toast)
-    if (userStore.superUser) void pluginRuntimeStore.refreshNow()
-    await fetchInstalledPlugins({ silent: true })
-    await pluginSidebarNavStore.ensureSidebarNav(true)
-    // 首次安装成功后定位新插件；更新完成时尊重用户在等待期间选择的新位置。
-    if (!isUpdate) {
-      activeTab.value = 'installed'
-      installedFilter.value = null
-      hasUpdateFilter.value = false
-      enabledFilter.value = false
-      await nextTick()
-      if (installScrollPluginId.value === pluginId) installScrollPluginId.value = null
-    }
-  } catch (error) {
-    releaseInstallReservation()
-    if (!isUpdate) {
-      const nextData = dataList.value.filter(plugin => plugin.id !== pluginId)
-      if (previousPlugin) nextData.splice(Math.min(previousIndex, nextData.length), 0, previousPlugin)
-      dataList.value = nextData
-      if (installScrollPluginId.value === pluginId) installScrollPluginId.value = null
-    }
-    if (wasInMarket) restorePluginToMarket(item)
-    console.error(error)
-    $toast.error(
-      t(isUpdate ? 'plugin.updateFailed' : 'plugin.installFailed', {
-        name: item?.plugin_name,
-        message: getApiBusinessErrorMessage(error) || (error instanceof Error ? error.message : ''),
-      }),
-    )
-    // 列表校准不能延迟失败反馈，网络异常时也要立即告诉用户安装事务已回滚。
-    void fetchInstalledPlugins({ silent: true })
-  } finally {
-    releaseInstallReservation()
-  }
-}
-
-/** 在已安装卡片上执行仓库绑定或换仓，并复用插件级安装状态。 */
-async function transitionPluginSource(item: Plugin, transition: PluginSourceTransition) {
-  const pluginId = item.id
-  if (!pluginId || installingPluginIds.value.has(pluginId)) return
-
-  installingPluginIds.value = new Set([...installingPluginIds.value, pluginId])
-  updatingPluginIds.value = new Set([...updatingPluginIds.value, pluginId])
-  try {
-    let outcome: PluginInstallOutcome | null
-    if (transition.action === 'bind') {
-      outcome = await installPluginFromSource(pluginId, {
-        repo_url: transition.repo_url,
-        force: true,
-      })
-    } else {
-      outcome = await changePluginSource(pluginId, {
-        repo_url: transition.repo_url,
-        expected_revision: transition.expected_revision,
-      })
-    }
-    const toastKey = transition.action === 'bind' ? 'plugin.sourceBindSuccess' : 'plugin.sourceChangeSuccess'
-    const restartToastKey =
-      transition.action === 'bind' ? 'plugin.installRestartRequired' : 'plugin.sourceChangeRestartRequired'
-    const toast = t(outcome?.restart_required ? restartToastKey : toastKey, { name: item.plugin_name })
-    if (outcome?.restart_required) $toast.warning(toast)
-    else $toast.success(toast)
-    if (userStore.superUser) void pluginRuntimeStore.refreshNow()
-    await fetchInstalledPlugins({ silent: true })
-    await pluginSidebarNavStore.ensureSidebarNav(true)
+    await setPluginEnabled(item.id, enabled)
+    const refreshed = await loadPlugins({ silent: true })
+    const latest = refreshed && enabled ? dataList.value.find(plugin => plugin.id === item.id) : undefined
+    // 启用了但没能加载时后端也返回成功，原因显示在卡片上。
+    if (latest && latest.runtime_status !== 'active') $toast.warning(t('plugin.enabledNotLoaded', { name }))
+    else $toast.success(t(enabled ? 'plugin.enableSuccess' : 'plugin.disableSuccess', { name }))
+    if (latest?.runtime_status === 'active' && !latest.state) pluginActions.value[item.id] = true
+    void pluginRuntimeStore.refreshNow()
+    void pluginSidebarNavStore.ensureSidebarNav(true)
   } catch (error) {
     console.error(error)
     $toast.error(
-      t(transition.action === 'bind' ? 'plugin.sourceBindFailed' : 'plugin.sourceChangeFailed', {
-        name: item.plugin_name,
+      t(enabled ? 'plugin.enableFailed' : 'plugin.disableFailed', {
+        name,
         message: getApiBusinessErrorMessage(error) || t('common.serverConnectionFailed'),
       }),
     )
-    void fetchInstalledPlugins({ silent: true })
+    void loadPlugins({ silent: true })
   } finally {
-    const pending = new Set(installingPluginIds.value)
-    pending.delete(pluginId)
-    installingPluginIds.value = pending
-    const updating = new Set(updatingPluginIds.value)
-    updating.delete(pluginId)
-    updatingPluginIds.value = updating
+    const pending = new Set(switchingPluginIds.value)
+    pending.delete(item.id)
+    switchingPluginIds.value = pending
   }
-}
-
-/** 打开未安装插件的市场详情，确认后才进入安装流程。 */
-function openPluginMarketDetail(item: Plugin) {
-  openSharedDialog(
-    PluginMarketDetailDialog,
-    {
-      plugin: item,
-      count: lookupPluginStatistic(item.id),
-      installHandler: (releaseVersion?: string, repoUrl?: string, sourceOptions?: PluginSourceOptions) =>
-        installPlugin(item, releaseVersion, repoUrl, sourceOptions),
-    },
-    {
-      install: pluginInstalled,
-    },
-    { closeOn: ['close', 'install', 'update:modelValue'] },
-  )
 }
 
 // 打开插件搜索结果
 function openPlugin(item: Plugin) {
-  if (item.installed === true) {
-    // 已安装插件继续进入对应的插件操作面板。
-    pluginActions.value[item.id || '0'] = true
-  } else {
-    openPluginMarketDetail(item)
-  }
+  clearFilters()
+  pluginId.value = item.id
+  pluginActions.value[item.id] = true
   closeSearchDialog()
 }
 
@@ -808,92 +318,53 @@ function closeSearchDialog() {
   searchDialogController = null
 }
 
-// 过滤插件
-const filterPlugins = computed(() => {
-  const all_list = [...dataList.value, ...uninstalledList.value]
-  const normalizedKeyword = normalizeMarketText(keyword.value).toLowerCase()
-  return all_list.filter((item: Plugin) => {
-    // 需要忽略大小写
-    return (
+// 搜索匹配的插件
+const searchedPlugins = computed(() => {
+  const normalizedKeyword = keyword.value.toLowerCase()
+  return dataList.value.filter(
+    item =>
       !normalizedKeyword ||
-      normalizeMarketText(item.plugin_name).toLowerCase().includes(normalizedKeyword) ||
-      normalizeMarketText(item.plugin_desc).toLowerCase().includes(normalizedKeyword)
-    )
-  })
+      item.plugin_name?.toLowerCase().includes(normalizedKeyword) ||
+      item.plugin_desc?.toLowerCase().includes(normalizedKeyword),
+  )
 })
 
-// 获取插件列表数据
-async function fetchInstalledPlugins(context: KeepAliveRefreshContext = {}): Promise<boolean> {
-  const generation = ++installedWriterGeneration
+/** 获取插件列表，返回是否取得了最新数据。 */
+function loadPlugins(context: KeepAliveRefreshContext = {}): Promise<boolean> {
   if (!context.silent || !isRefreshed.value) {
-    installedLoadError.value = false
+    loadError.value = false
   }
 
-  try {
-    const installedPlugins: Plugin[] = await api.get('plugin/', {
-      params: {
-        state: 'installed',
-      },
-    })
-    if (generation !== installedWriterGeneration) return false
+  const load: Promise<boolean> = fetchPlugins().then(
+    plugins => {
+      if (load !== currentLoad) return currentLoad ?? false
 
-    const previousById = new Map([...uninstalledList.value, ...dataList.value].map(plugin => [plugin.id, plugin]))
-    const mergedPlugins = installedPlugins.map(plugin => {
-      const previous = previousById.get(plugin.id)
-      const isRuntimePlaceholder = plugin.plugin_name === plugin.id && !plugin.plugin_version
-      return {
-        ...(previous || {}),
-        ...plugin,
-        ...(isRuntimePlaceholder && previous
-          ? {
-              plugin_name: previous.plugin_name,
-              plugin_desc: previous.plugin_desc,
-              plugin_icon: previous.plugin_icon,
-              plugin_version: previous.plugin_version,
-              plugin_author: previous.plugin_author,
-              author_url: previous.author_url,
-              repo_url: previous.repo_url,
-            }
-          : {}),
-      }
-    })
-    const serverIds = new Set(mergedPlugins.map(plugin => plugin.id))
-    const optimisticPlugins = dataList.value.filter(
-      plugin => installingPluginIds.value.has(plugin.id) && !serverIds.has(plugin.id),
-    )
-    mergeRatingsIntoPlugins(mergedPlugins)
-    dataList.value = [...mergedPlugins, ...optimisticPlugins]
-    mergeMarketMetadataIntoInstalled()
-    // 排序
-    sortPluginOrder()
-    isRefreshed.value = true
-    installedLoadError.value = false
-    return true
-  } catch (error) {
-    console.error(error)
-    if (generation === installedWriterGeneration && !isRefreshed.value) {
-      installedLoadError.value = true
-    }
-    return false
-  }
+      dataList.value = plugins
+      isRefreshed.value = true
+      loadError.value = false
+      return true
+    },
+    error => {
+      console.error(error)
+      if (load !== currentLoad) return currentLoad ?? false
+
+      if (!isRefreshed.value) loadError.value = true
+      return false
+    },
+  )
+  currentLoad = load
+  return load
 }
 
-/** 运行态变化在市场页发生时延后应用，回到已安装列表后再补一次快照。 */
-async function reconcileInstalledRuntime(): Promise<void> {
+/** 页面不可见时发生的运行态变化延后应用，回到页面后再补一次快照。 */
+async function reconcileRuntime(): Promise<void> {
   const reconciliation = pluginRuntimeStore.reconciliation
   if (reconciliation <= appliedRuntimeReconciliation.value) return
 
-  const refreshed = await fetchInstalledPlugins({ silent: true })
+  const refreshed = await loadPlugins({ silent: true })
   if (refreshed && reconciliation === pluginRuntimeStore.reconciliation) {
     appliedRuntimeReconciliation.value = reconciliation
   }
-}
-
-function isPluginRuntimeSettling(pluginId: string) {
-  if (installingPluginIds.value.has(pluginId)) return true
-  if (pluginRuntimeSummary.value?.ready !== false) return false
-  const plugin = dataList.value.find(item => item.id === pluginId)
-  return ['source_missing', 'dependency_pending', 'ready'].includes(plugin?.runtime_status || '')
 }
 
 /** 响应全局入口的目标插件参数，并复用卡片既有的详情打开契约。 */
@@ -901,480 +372,29 @@ async function revealRoutePlugin() {
   const targetPluginId = pluginId.value
   if (!targetPluginId) return
 
-  activeTab.value = 'installed'
-  installedFilter.value = null
-  hasUpdateFilter.value = false
-  enabledFilter.value = false
-  installScrollPluginId.value = targetPluginId
+  clearFilters()
   await nextTick()
 
   const plugin = dataList.value.find(item => item.id === targetPluginId)
   if (plugin) plugin.page_open = true
 }
 
-/** 将市场更新元数据投影到当前已安装快照。 */
-function mergeMarketMetadataIntoInstalled() {
-  const marketById = new Map(
-    uninstalledList.value.filter(plugin => plugin.has_update).map(plugin => [plugin.id, plugin]),
-  )
-  dataList.value.forEach(plugin => {
-    const marketPlugin = marketById.get(plugin.id)
-    plugin.has_update = Boolean(marketPlugin)
-    plugin.update_candidate = marketPlugin?.update_candidate ?? null
-    if (!marketPlugin) return
-
-    plugin.repo_url = marketPlugin.repo_url
-    plugin.history = marketPlugin.history
-    plugin.system_version = marketPlugin.system_version
-    plugin.system_version_compatible = marketPlugin.system_version_compatible
-    plugin.system_version_message = marketPlugin.system_version_message
-    // 运行时兼容性由市场条目携带；已安装快照缺少该判据时更新按钮无法禁用，因此一并投影。
-    // 服务端未返回这两个字段时保留已安装快照的原值，避免把未知误写成"兼容"。
-    if (marketPlugin.runtime_compatible !== undefined) plugin.runtime_compatible = marketPlugin.runtime_compatible
-    if (marketPlugin.runtime_message !== undefined) plugin.runtime_message = marketPlugin.runtime_message
-  })
-}
-
-/** 从当前市场快照隐藏插件，保留用户的排序、分页和滚动位置。 */
-function removeInstalledPluginFromMarket(pluginId: string) {
-  // 让安装前已发出的旧市场请求不能把过期条目写回列表。
-  marketWriterGeneration += 1
-  uninstalledList.value = uninstalledList.value.filter(plugin => plugin.id !== pluginId)
-  marketList.value = marketList.value.filter(plugin => plugin.id !== pluginId)
-}
-
-/** 安装失败时恢复被隐藏的市场条目，避免失败被误显示为已安装。 */
-function restorePluginToMarket(plugin: Plugin) {
-  marketWriterGeneration += 1
-  if (!uninstalledList.value.some(item => item.id === plugin.id)) {
-    uninstalledList.value = [...uninstalledList.value, plugin]
-  }
-  if (!marketList.value.some(item => item.id === plugin.id)) {
-    marketList.value = [...marketList.value, plugin]
-  }
-  initOptions(plugin)
-}
-
-/** 同一轮市场刷新的下载统计和评分快照，缺失项表示对应请求失败。 */
-interface PluginMarketMetrics {
-  statistics?: { [key: string]: number }
-  ratings?: { [key: string]: PluginRating }
-}
-
-type CompletePluginMarketMetrics = Required<PluginMarketMetrics>
-
-/** 将市场快照一次性投影到列表和过滤选项，避免请求过程暴露半成品状态。 */
-function applyMarketSnapshot(
-  marketResponse: Plugin[],
-  metrics?: CompletePluginMarketMetrics,
-  installedKey = getMarketInstalledKey(),
-) {
-  if (metrics) {
-    PluginStatistics.value = metrics.statistics
-    PluginRatings.value = metrics.ratings
-  }
-  mergeRatingsIntoPlugins(marketResponse, metrics?.ratings)
-  uninstalledList.value = marketResponse
-  mergeMarketMetadataIntoInstalled()
-  marketList.value = uninstalledList.value.filter(
-    item => !installingPluginIds.value.has(item.id) && !(item.has_update && item.installed),
-  )
-  authorFilterOptions.value = []
-  labelFilterOptions.value = []
-  repoFilterOptions.value = []
-  marketList.value.forEach(initOptions)
-  isAppMarketLoaded.value = true
-  marketLoadError.value = false
-  marketFetchedAt = Date.now()
-  marketInstalledKey = installedKey
-}
-
-/** 为市场清单的复用记录当前安装身份与版本，避免外部安装、更新后沿用旧清单。 */
-function getMarketInstalledKey(): string {
-  return JSON.stringify(dataList.value.map(plugin => [plugin.id, plugin.plugin_version, plugin.repo_url]).sort())
-}
-
-/** 查询完整市场清单，页面再次激活时复用短期快照，保留全局搜索、排序与过滤选项。 */
-async function fetchUninstalledPlugins(
-  force: boolean = false,
-  context: KeepAliveRefreshContext = {},
-  commit = true,
-): Promise<Plugin[] | undefined> {
-  const generation = ++marketWriterGeneration
-  const installedKey = getMarketInstalledKey()
-  if (
-    !force &&
-    !isMarketRefreshing.value &&
-    context.silent &&
-    context.source === 'activated' &&
-    isAppMarketLoaded.value &&
-    installedKey === marketInstalledKey &&
-    Date.now() - marketFetchedAt < MARKET_CACHE_TTL
-  )
-    return uninstalledList.value
-  // 一旦需要新清单，失败前的旧清单不再算作新鲜结果，便于下一次激活重试。
-  marketFetchedAt = Number.NEGATIVE_INFINITY
-  if (!context.silent || !isAppMarketLoaded.value) {
-    marketLoadError.value = false
-  }
-
-  try {
-    const marketResponse: Plugin[] = await api.get('plugin/', {
-      params: {
-        state: 'market',
-        force: force,
-      },
-    })
-    if (generation !== marketWriterGeneration) return
-
-    if (commit) applyMarketSnapshot(marketResponse, undefined, installedKey)
-    return marketResponse
-  } catch (error) {
-    console.error(error)
-    if (generation === marketWriterGeneration && !isAppMarketLoaded.value) {
-      marketLoadError.value = true
-    }
-    return undefined
-  }
-}
-
-/** 加载插件安装统计，丢弃被新一轮刷新替代的结果。 */
-async function fetchPluginStatistics(): Promise<{ [key: string]: number } | undefined> {
-  const generation = ++statisticWriterGeneration
-  try {
-    const statistics = await api.get<Record<string, number>, Record<string, number>>('plugin/statistic')
-    return generation === statisticWriterGeneration ? statistics : undefined
-  } catch (error) {
-    console.error(error)
-    return undefined
-  }
-}
-
-/** 不在 URL 中传递 ID 列表，加载完整评分后仅返回当前列表仍可接纳的快照。 */
-async function fetchPluginRatings(
-  plugins: Plugin[] = marketList.value,
-  marketGeneration = marketWriterGeneration,
-): Promise<{ [key: string]: PluginRating } | undefined> {
-  const generation = ++ratingWriterGeneration
-  const pluginIds = Array.from(new Set([...dataList.value, ...plugins].map(plugin => plugin.id).filter(Boolean)))
-  if (pluginIds.length === 0) {
-    return generation === ratingWriterGeneration ? {} : undefined
-  }
-
-  try {
-    const ratings = await getPluginRatings(pluginIds)
-
-    const currentPluginIds = Array.from(
-      new Set([...dataList.value, ...plugins].map(plugin => plugin.id).filter(Boolean)),
-    )
-    if (
-      generation !== ratingWriterGeneration ||
-      marketGeneration !== marketWriterGeneration ||
-      currentPluginIds.join('\0') !== pluginIds.join('\0')
-    )
-      return
-
-    return ratings
-  } catch (error) {
-    console.error(error)
-    return undefined
-  }
-}
-
-/** 下载量与评分属于同一份市场指标快照，始终在同一刷新时机加载。 */
-async function getPluginMarketMetrics(
-  plugins: Plugin[] = marketList.value,
-  commit = true,
-): Promise<PluginMarketMetrics> {
-  const marketGeneration = marketWriterGeneration
-  const [statistics, ratings] = await Promise.all([
-    fetchPluginStatistics(),
-    fetchPluginRatings(plugins, marketGeneration),
-  ])
-
-  if (commit && statistics !== undefined && ratings !== undefined) {
-    PluginStatistics.value = statistics
-    PluginRatings.value = ratings
-    mergeRatingsIntoPlugins([...dataList.value, ...uninstalledList.value, ...marketList.value], ratings, true)
-  }
-
-  return { statistics, ratings }
-}
-
-/** 新列表写入前复用最近一次评分快照，避免静默刷新期间评分闪烁。 */
-function mergeRatingsIntoPlugins(
-  plugins: Plugin[],
-  ratings: Record<string, PluginRating> = PluginRatings.value,
-  overwrite = false,
-) {
-  for (const plugin of plugins) {
-    const pluginRating = ratings[plugin.id]
-    if (!pluginRating) continue
-    if (overwrite || plugin.average_rating === undefined) plugin.average_rating = pluginRating.average_rating
-    if (overwrite || plugin.rating_count === undefined) plugin.rating_count = pluginRating.rating_count
-    if (overwrite || plugin.user_rating === undefined) plugin.user_rating = pluginRating.user_rating
-  }
-}
-
-/** 评分提交接口已返回新值，只回写当前插件，避免重新加载全部市场指标。 */
-function applyPluginRating(pluginRating: PluginRating) {
-  const pluginId = pluginRating.plugin_id
-  if (!pluginId) return
-
-  PluginRatings.value = {
-    ...PluginRatings.value,
-    [pluginId]: pluginRating,
-  }
-
-  mergeRatingsIntoPlugins(
-    [...dataList.value, ...uninstalledList.value, ...marketList.value],
-    {
-      [pluginId]: pluginRating,
-    },
-    true,
-  )
-}
-
-// 加载所有数据
-/**
- * 依次刷新已安装列表、市场列表与统计。
- * @param onInstalledReady 已安装列表就绪后立即执行的回调；深链打开目标插件只依赖已安装数据，不必等待远程市场请求。
- */
-async function refreshData(context: KeepAliveRefreshContext = {}, onInstalledReady?: () => Promise<void>) {
-  await fetchInstalledPlugins(context)
-  await onInstalledReady?.()
-  await fetchUninstalledPlugins(false, context)
-  await getPluginMarketMetrics()
-}
-
-/** 只有列表、评分和统计均来自同一轮请求时才发布市场快照。 */
-async function refreshMarketData(
-  force = false,
-  context: KeepAliveRefreshContext = {},
-  resetScroll = false,
-): Promise<boolean> {
-  const installedKey = getMarketInstalledKey()
-  const marketResponse = await fetchUninstalledPlugins(force, context, false)
-  if (!marketResponse) return false
-
-  const metrics = await getPluginMarketMetrics(marketResponse, false)
-  if (metrics.statistics === undefined || metrics.ratings === undefined) {
-    if (!isAppMarketLoaded.value) marketLoadError.value = true
-    console.warn('插件市场指标快照不完整，保留上一份市场数据')
-    return false
-  }
-
-  applyMarketSnapshot(
-    marketResponse,
-    {
-      statistics: metrics.statistics,
-      ratings: metrics.ratings,
-    },
-    installedKey,
-  )
-  if (resetScroll) {
-    marketVisibleCount.value = marketPageSize
-    tabScrollPositions.market = 0
-  }
-  return true
-}
-
-// 对uninstalledList进行排序到sortedUninstalledList
-watch([marketList, filterForm, activeSort, PluginStatistics, PluginRatings], () => {
-  // 匹配过滤函数
-  const match = (filter: Array<string>, value: unknown) => {
-    const text = normalizeMarketText(value).trim()
-
-    return filter.length === 0 || (!!text && filter.includes(text))
-  }
-  const matchMultiple = (filter: Array<string>, value: unknown) =>
-    filter.length === 0 || splitMarketValues(value).some(v => filter.includes(v))
-  const filterText = (filter: string, value: unknown) => {
-    const text = normalizeMarketText(value).toLowerCase()
-
-    return !filter || (!!text && text.includes(filter.toLowerCase()))
-  }
-
-  sortedUninstalledList.value = []
-
-  // 过滤
-  marketList.value.forEach(value => {
-    if (value) {
-      if (
-        filterText(
-          filterForm.name,
-          `${normalizeMarketText(value.plugin_name)} ${normalizeMarketText(value.plugin_desc)}`,
-        ) &&
-        match(filterForm.author, value.plugin_author) &&
-        matchMultiple(filterForm.label, value.plugin_label) &&
-        match(filterForm.repo, handleRepoUrl(value))
-      ) {
-        sortedUninstalledList.value.push(value)
-      }
-    }
-  })
-
-  // 排序
-  const sortKey = activeSort.value || 'count'
-  if (sortKey === 'count') {
-    // 每个插件在一次排序中会被反复比较，统计值先统一取出再比较。
-    const statisticCounts = new Map(
-      sortedUninstalledList.value.map(plugin => [plugin.id, lookupPluginStatistic(plugin.id)]),
-    )
-    sortedUninstalledList.value = sortedUninstalledList.value.sort((a, b) => {
-      return (statisticCounts.get(b.id) ?? 0) - (statisticCounts.get(a.id) ?? 0)
-    })
-  } else if (sortKey === 'average_rating') {
-    sortedUninstalledList.value = sortedUninstalledList.value.sort((a, b) => {
-      const aRating = PluginRatings.value[a.id]?.average_rating ?? a.average_rating ?? 0
-      const bRating = PluginRatings.value[b.id]?.average_rating ?? b.average_rating ?? 0
-      return bRating - aRating
-    })
-  } else {
-    sortedUninstalledList.value = sortedUninstalledList.value.sort((a, b) => {
-      if (sortKey === 'add_time') {
-        return a.add_time !== undefined && b.add_time !== undefined && a.add_time > b.add_time ? 1 : -1
-      }
-
-      const aValue = a[sortKey]
-      const bValue = b[sortKey]
-      return aValue !== undefined && bValue !== undefined && aValue > bValue ? 1 : -1
-    })
-  }
-
-  // 静默刷新和排序只替换完整快照，保留用户已经展开的页数。
-  marketVisibleCount.value = Math.max(
-    marketPageSize,
-    Math.min(marketVisibleCount.value, sortedUninstalledList.value.length),
-  )
-  resetMarketInfiniteScrollIfNeeded()
-})
-
-// 新安装了插件
-async function pluginInstalled() {
-  // 市场卡片和详情弹窗都可能通过 install 事件回调到这里；无论入口如何，
-  // 安装成功后都必须收口到“我的插件”，避免市场列表中的其它本地候选被误认为已安装。
-  activeTab.value = 'installed'
-  filterMarketPluginDialog.value = false
-  installedFilter.value = null
-  hasUpdateFilter.value = false
-  enabledFilter.value = false
-  pluginDialogClose()
-  await refreshData()
-  await pluginSidebarNavStore.ensureSidebarNav(true)
-}
-
-// 插件市场设置完成
-function marketSettingDone() {
-  // 重新加载数据
-  refreshData()
-}
-
-// 手动刷新插件市场
-async function refreshMarket() {
-  if (isMarketRefreshing.value) return
-
-  isMarketRefreshing.value = true
-  try {
-    const refreshed = await refreshMarketData(true, { silent: false, source: 'manual' }, true)
-    if (!refreshed) return
-
-    await nextTick()
-    window.scrollTo({ behavior: 'auto', top: 0 })
-  } catch (error) {
-    console.error(error)
-  } finally {
-    isMarketRefreshing.value = false
-  }
-}
-
-async function refreshActiveTabData(context: KeepAliveRefreshContext = {}) {
+async function refreshPage(context: KeepAliveRefreshContext = {}) {
   if (sortMode.value || isDraggingSortMode.value) return
 
-  if (activeTab.value === 'market') {
-    await fetchUninstalledPlugins(false, context)
-    await getPluginMarketMetrics()
-    return
-  }
-
-  await fetchInstalledPlugins(context)
-  await fetchUninstalledPlugins(false, context)
-  await getPluginMarketMetrics()
+  await loadPlugins(context)
 }
-
-// 处理掉github地址的前缀
-function handleRepoUrl(item: Plugin | string | undefined) {
-  const url = typeof item === 'string' ? item : normalizeMarketText(item?.repo_url)
-  if (!url) return ''
-  if (isLocalRepoSource(item)) return localRepoLabel.value
-  return url.replace('https://github.com/', '').replace('https://raw.githubusercontent.com/', '')
-}
-
-// 监测dataList变化或installedFilter、hasUpdateFilter变化时更新filteredDataList
-watch([dataList, installedFilter, hasUpdateFilter, enabledFilter], () => {
-  filteredDataList.value = dataList.value.filter(item => {
-    if (!installedFilter.value && !hasUpdateFilter.value && !enabledFilter.value) return true
-    if (hasUpdateFilter.value && enabledFilter.value) {
-      return item.has_update && item.state
-    }
-    if (hasUpdateFilter.value) return item.has_update
-    if (enabledFilter.value) return item.state
-    if (installedFilter.value) {
-      return item.plugin_name?.toLowerCase().includes((installedFilter.value as string).toLowerCase())
-    }
-    return true
-  })
-})
-
-// 插件市场加载更多数据
-function loadMarketMore({ done }: { done: (status: 'ok' | 'empty' | 'loading' | 'error') => void }) {
-  if (marketVisibleCount.value >= sortedUninstalledList.value.length) {
-    marketInfiniteExhausted = true
-    done('empty')
-    return
-  }
-
-  marketInfiniteExhausted = false
-  marketVisibleCount.value = Math.min(marketVisibleCount.value + marketPageSize, sortedUninstalledList.value.length)
-  done('ok')
-}
-
-// 组件挂载后
 
 onMounted(async () => {
   isPluginPageActive.value = true
   await loadPluginOrderConfig()
-  // 全局入口带目标插件进入时，已安装列表和运行时状态就绪即打开，市场列表与统计随后补齐。
-  await refreshData({}, async () => {
-    if (userStore.superUser) await pluginRuntimeStore.refresh()
-    await revealRoutePlugin()
-  })
+  await loadPlugins()
+  // 全局入口带目标插件进入时，列表和运行时状态就绪即打开。
+  await pluginRuntimeStore.refresh()
+  await revealRoutePlugin()
 })
 
-useKeepAliveRefresh(refreshActiveTabData)
-
-watch(activeTab, (newTab, oldTab) => {
-  if (!oldTab || newTab === oldTab || (newTab !== 'installed' && newTab !== 'market')) return
-
-  // 筛选菜单通过 Teleport 挂在页面外层，切换标签不会随内容窗自动关闭。
-  // 这里只关闭另一个标签的浮层，保留已选筛选条件供用户切回后继续使用。
-  if (newTab === 'installed') filterMarketPluginDialog.value = false
-  if (newTab === 'market') filterInstalledPluginDialog.value = false
-
-  if (oldTab === 'installed' || oldTab === 'market') {
-    tabScrollPositions[oldTab] = window.scrollY
-  }
-
-  const generation = ++tabScrollRestoreGeneration
-  void nextTick().then(() => {
-    if (generation !== tabScrollRestoreGeneration) return
-    window.scrollTo({ behavior: 'auto', top: tabScrollPositions[newTab] })
-  })
-
-  if (newTab === 'installed' && isPluginPageActive.value && !document.hidden) {
-    void reconcileInstalledRuntime()
-  }
-})
+useKeepAliveRefresh(refreshPage)
 
 watch(
   () => route.query.id,
@@ -1387,17 +407,13 @@ watch(
 watch(
   () => pluginRuntimeStore.reconciliation,
   () => {
-    if (isPluginPageActive.value && activeTab.value === 'installed' && !document.hidden) {
-      void reconcileInstalledRuntime()
-    }
+    if (isPluginPageActive.value && !document.hidden) void reconcileRuntime()
   },
 )
 
 onActivated(() => {
   isPluginPageActive.value = true
-  if (activeTab.value === 'installed' && !document.hidden) {
-    void reconcileInstalledRuntime()
-  }
+  if (!document.hidden) void reconcileRuntime()
 })
 
 onDeactivated(() => {
@@ -1414,68 +430,28 @@ function openPluginSearchDialog() {
     PluginSearchDialog,
     {
       keyword: keyword.value,
-      plugins: filterPlugins.value,
+      plugins: searchedPlugins.value,
     },
     {
       'open-plugin': openPlugin,
       'update:keyword': (value: string) => {
         keyword.value = value
-        searchDialogController?.updateProps({ keyword: value, plugins: filterPlugins.value })
+        searchDialogController?.updateProps({ keyword: value, plugins: searchedPlugins.value })
       },
     },
     { closeOn: ['close'] },
   )
 }
 
-function openMarketSettingDialog() {
-  openSharedDialog(
-    PluginMarketSettingDialog,
-    {},
-    {
-      changed: marketSettingDone,
-      save: marketSettingDone,
-    },
-    { closeOn: ['close', 'save'] },
-  )
-}
-
-const showSearchAction = computed(() => activeTab.value === 'installed' || activeTab.value === 'market')
 const canAdmin = computed(() =>
   hasPermission(buildUserPermissionContext(userStore.superUser, userStore.permissions), 'admin'),
 )
-const showMarketSettingAction = computed(() => activeTab.value === 'market' && canAdmin.value)
-
-const pluginDynamicMenuItems = computed(() => {
-  if (!appMode.value) return undefined
-  if (!showSearchAction.value) return undefined
-
-  const items: DynamicButtonMenuItem[] = [
-    {
-      titleKey: 'plugin.searchPlugins',
-      icon: 'mdi-magnify',
-      permission: 'admin',
-      action: openPluginSearchDialog,
-    },
-  ]
-
-  if (showMarketSettingAction.value) {
-    items.push({
-      titleKey: 'dialog.pluginMarketSetting.title',
-      icon: 'mdi-store-cog',
-      permission: 'admin',
-      action: openMarketSettingDialog,
-    })
-  }
-
-  return items.length > 1 ? items : undefined
-})
 
 useDynamicButton({
   icon: 'mdi-magnify',
   onClick: openPluginSearchDialog,
-  menuItems: pluginDynamicMenuItems,
   permission: 'admin',
-  show: computed(() => appMode.value && showSearchAction.value && isRefreshed.value),
+  show: computed(() => appMode.value && isRefreshed.value),
 })
 </script>
 
@@ -1487,49 +463,40 @@ useDynamicButton({
       'plugin-card-list-view--app-shell': appMode,
     }"
   >
-    <!-- 已安装插件过滤下拉菜单 -->
-    <Teleport to="body" v-if="filterInstalledPluginDialog">
+    <!-- 插件过滤下拉菜单 -->
+    <Teleport to="body" v-if="filterMenu">
       <VMenu
-        v-model="filterInstalledPluginDialog"
+        v-model="filterMenu"
         :close-on-content-click="false"
-        :activator="'[data-menu-activator=installed-filter-btn]'"
+        :activator="'[data-menu-activator=plugin-filter-btn]'"
         location="bottom end"
       >
         <VCard min-width="220">
           <!-- 名称搜索 -->
           <div class="pa-3">
             <VCombobox
-              v-model="installedFilter"
-              :items="installedPluginNames"
+              v-model="nameFilter"
+              :items="pluginNames"
               :placeholder="t('plugin.name')"
               prepend-inner-icon="mdi-magnify"
               density="compact"
               variant="outlined"
               hide-details
               clearable
-              @keyup.enter="submitInstalledNameFilter"
+              @keyup.enter="submitNameFilter"
             />
           </div>
           <VDivider class="mt-2" />
           <!-- 快捷筛选 -->
           <VList density="compact" class="px-2 py-1">
             <VListSubheader>{{ t('common.filter') }}</VListSubheader>
-            <VListItem :active="enabledFilter" @click="toggleEnabledInstalledFilter" density="compact">
+            <VListItem :active="runningFilter" @click="toggleRunningFilter" density="compact">
               <template #prepend>
                 <VIcon icon="mdi-play-circle" color="success" size="small" />
               </template>
               <VListItemTitle>{{ t('plugin.running') }}</VListItemTitle>
               <template #append>
-                <VIcon v-if="enabledFilter" icon="mdi-check" color="primary" size="small" />
-              </template>
-            </VListItem>
-            <VListItem :active="hasUpdateFilter" @click="toggleHasUpdateInstalledFilter" density="compact">
-              <template #prepend>
-                <VIcon icon="mdi-arrow-up-circle" color="info" size="small" />
-              </template>
-              <VListItemTitle>{{ t('plugin.hasNewVersion') }}</VListItemTitle>
-              <template #append>
-                <VIcon v-if="hasUpdateFilter" icon="mdi-check" color="primary" size="small" />
+                <VIcon v-if="runningFilter" icon="mdi-check" color="primary" size="small" />
               </template>
             </VListItem>
           </VList>
@@ -1537,275 +504,88 @@ useDynamicButton({
       </VMenu>
     </Teleport>
 
-    <!-- 插件市场过滤下拉菜单 -->
-    <Teleport to="body" v-if="filterMarketPluginDialog">
-      <VMenu
-        v-model="filterMarketPluginDialog"
-        :close-on-content-click="false"
-        :activator="'[data-menu-activator=market-filter-btn]'"
-        location="bottom end"
+    <div class="px-2">
+      <VPageContentTitle v-if="nameFilter" :title="t('plugin.filter', { name: nameFilter })" />
+      <LoadingBanner v-if="!isRefreshed && !loadError" class="mt-12" />
+      <NoDataFound
+        v-if="loadError && !isRefreshed"
+        error-code="500"
+        :error-title="t('common.serverConnectionFailed')"
+        :error-description="t('common.troubleshooting')"
       >
-        <VCard min-width="260" max-width="320">
-          <!-- 名称搜索 -->
-          <div class="pa-3">
-            <VTextField
-              v-model="filterForm.name"
-              :placeholder="t('plugin.name')"
-              prepend-inner-icon="mdi-magnify"
-              density="compact"
-              variant="outlined"
-              hide-details
-              clearable
-              @keyup.enter="submitMarketNameFilter"
-            />
-          </div>
-          <VDivider class="mt-2" />
-          <!-- 排序 -->
-          <VList density="compact" class="px-2 py-1">
-            <VListSubheader>{{ t('plugin.sortTitle') }}</VListSubheader>
-            <VListItem
-              v-for="option in sortOptions"
-              :key="option.value"
-              :active="(activeSort || 'count') === option.value"
-              @click="selectMarketSort(option.value)"
-              density="compact"
-            >
-              <VListItemTitle>{{ option.title }}</VListItemTitle>
-              <template #append>
-                <VIcon v-if="(activeSort || 'count') === option.value" icon="mdi-check" color="primary" size="small" />
-              </template>
-            </VListItem>
-          </VList>
-          <!-- 下拉多选筛选项 -->
-          <template
-            v-if="authorFilterOptions.length > 0 || labelFilterOptions.length > 0 || repoFilterOptions.length > 0"
-          >
-            <VDivider />
-            <VList density="compact" class="market-filter-options-list px-2 py-1">
-              <VListSubheader>{{ t('common.filter') }}</VListSubheader>
-              <div class="market-filter-options-list__controls">
-                <VSelect
-                  v-if="authorFilterOptions.length > 0"
-                  v-model="filterForm.author"
-                  :items="authorFilterOptions"
-                  :label="t('plugin.author')"
-                  mobile-control-width="75%"
-                  multiple
-                  chips
-                  closable-chips
-                  density="compact"
-                  variant="outlined"
-                  hide-details
-                  clearable
-                />
-                <VSelect
-                  v-if="labelFilterOptions.length > 0"
-                  v-model="filterForm.label"
-                  :items="labelFilterOptions"
-                  :label="t('plugin.label')"
-                  mobile-control-width="75%"
-                  multiple
-                  chips
-                  closable-chips
-                  density="compact"
-                  variant="outlined"
-                  hide-details
-                  clearable
-                />
-                <VSelect
-                  v-if="repoFilterOptions.length > 0"
-                  v-model="filterForm.repo"
-                  :items="repoFilterOptions"
-                  :label="t('plugin.repository')"
-                  mobile-control-width="75%"
-                  multiple
-                  chips
-                  closable-chips
-                  density="compact"
-                  variant="outlined"
-                  hide-details
-                  clearable
-                />
-              </div>
-            </VList>
-          </template>
-        </VCard>
-      </VMenu>
-    </Teleport>
+        <template #button>
+          <VBtn color="primary" variant="tonal" @click="loadPlugins()">
+            {{ t('common.retry') }}
+          </VBtn>
+        </template>
+      </NoDataFound>
+      <VAlert v-if="sortMode" color="warning" variant="tonal" class="mb-4 py-0 app-surface-static">
+        <div class="d-flex flex-wrap align-center justify-space-between gap-2 py-5">
+          <span>{{ t('common.sortModeHint') }}</span>
+          <VBtn variant="tonal" color="error" @click="sortMode = false">
+            {{ t('common.exit') }}
+          </VBtn>
+        </div>
+      </VAlert>
 
-    <VWindow v-model="activeTab" class="disable-tab-transition px-2" :touch="false">
-      <!-- 我的插件 -->
-      <VWindowItem value="installed">
-        <div :key="`installed-${activeTab}`" v-show="activeTab === 'installed'">
-          <VPageContentTitle v-if="installedFilter" :title="t('plugin.filter', { name: installedFilter })" />
-          <LoadingBanner v-if="!isRefreshed && !installedLoadError" class="mt-12" />
-          <NoDataFound
-            v-if="installedLoadError && !isRefreshed"
-            error-code="500"
-            :error-title="t('common.serverConnectionFailed')"
-            :error-description="t('common.troubleshooting')"
-          >
-            <template #button>
-              <VBtn color="primary" variant="tonal" @click="refreshData()">
-                {{ t('common.retry') }}
-              </VBtn>
-            </template>
-          </NoDataFound>
-          <VAlert v-if="sortMode" color="warning" variant="tonal" class="mb-4 py-0 app-surface-static">
-            <div class="d-flex flex-wrap align-center justify-space-between gap-2 py-5">
-              <span>{{ t('common.sortModeHint') }}</span>
-              <VBtn variant="tonal" color="error" @click="sortMode = false">
-                {{ t('common.exit') }}
-              </VBtn>
+      <!-- 插件网格 -->
+      <div v-if="sortablePluginList.length > 0 && isRefreshed">
+        <Draggable
+          v-if="sortMode"
+          v-model="sortablePluginList"
+          @end="saveSortOrder"
+          @start="onSortStart"
+          item-key="id"
+          tag="div"
+          class="grid gap-4 grid-plugin-card"
+          group="plugins"
+        >
+          <template #item="{ element }">
+            <div class="plugin-sort-item h-full" :data-plugin-id="element.id">
+              <PluginCard :plugin="element" :sortable="true" />
             </div>
-          </VAlert>
+          </template>
+        </Draggable>
+        <ProgressiveCardGrid
+          v-else
+          :items="sortablePluginList"
+          :get-item-key="item => item.id"
+          :min-item-width="264"
+          :estimated-item-height="156"
+          :scroll-to-index="scrollToIndex"
+        >
+          <template #default="{ item }">
+            <PluginCard
+              :plugin="item"
+              :action="pluginActions[item.id] || false"
+              :switching="switchingPluginIds.has(item.id)"
+              @save="loadPlugins({ silent: true })"
+              @toggle-enabled="enabled => togglePlugin(item, enabled)"
+              @action-done="pluginActions[item.id] = false"
+            />
+          </template>
+        </ProgressiveCardGrid>
+      </div>
 
-          <!-- 插件网格 -->
-          <div v-if="sortablePluginList.length > 0 && isRefreshed">
-            <Draggable
-              v-if="canDragSort"
-              v-model="sortablePluginList"
-              @end="saveSortOrder"
-              @start="onSortStart"
-              item-key="id"
-              tag="div"
-              class="grid gap-4 grid-plugin-card"
-              group="plugins"
-            >
-              <template #item="{ element }">
-                <div class="plugin-sort-item h-full" :data-plugin-id="element.id">
-                  <PluginCard
-                    :count="lookupPluginStatistic(element.id)"
-                    :plugin="element"
-                    :action="pluginActions[element.id] || false"
-                    :sortable="true"
-                    :runtime-settling="isPluginRuntimeSettling(element.id)"
-                    :installing="installingPluginIds.has(element.id)"
-                    :updating="updatingPluginIds.has(element.id)"
-                    @remove="refreshData()"
-                    @save="refreshData()"
-                    @rating="applyPluginRating"
-                    @source-transition="transitionPluginSource"
-                    @update="installPlugin"
-                    @action-done="pluginActions[element.id] = false"
-                  />
-                </div>
-              </template>
-            </Draggable>
-            <ProgressiveCardGrid
-              v-else-if="shouldVirtualizeInstalledList"
-              :items="sortablePluginList"
-              :get-item-key="item => item.id"
-              :min-item-width="264"
-              :estimated-item-height="156"
-              :scroll-to-index="installedScrollToIndex"
-            >
-              <template #default="{ item }">
-                <PluginCard
-                  :count="lookupPluginStatistic(item.id)"
-                  :plugin="item"
-                  :action="pluginActions[item.id] || false"
-                  :sortable="false"
-                  :runtime-settling="isPluginRuntimeSettling(item.id)"
-                  :installing="installingPluginIds.has(item.id)"
-                  :updating="updatingPluginIds.has(item.id)"
-                  @remove="refreshData()"
-                  @save="refreshData()"
-                  @rating="applyPluginRating"
-                  @source-transition="transitionPluginSource"
-                  @update="installPlugin"
-                  @action-done="pluginActions[item.id] = false"
-                />
-              </template>
-            </ProgressiveCardGrid>
-          </div>
+      <NoDataFound
+        v-if="filteredDataList.length === 0 && isRefreshed"
+        error-code="404"
+        :error-title="t('common.noData')"
+        :error-description="hasFilter ? t('plugin.noMatchingContent') : t('plugin.noPlugins')"
+      />
 
-          <NoDataFound
-            v-if="filteredDataList.length === 0 && isRefreshed"
-            error-code="404"
-            :error-title="t('common.noData')"
-            :error-description="
-              installedFilter || hasUpdateFilter ? t('plugin.noMatchingContent') : t('plugin.pleaseInstallFromMarket')
-            "
-          />
-        </div>
-      </VWindowItem>
-      <!-- 插件市场 -->
-      <VWindowItem value="market">
-        <div :key="`market-${activeTab}`" v-show="activeTab === 'market'">
-          <LoadingBanner
-            v-if="
-              (!isAppMarketLoaded && !marketLoadError) || (isMarketRefreshing && displayUninstalledList.length === 0)
-            "
-            class="mt-12"
-          />
-          <NoDataFound
-            v-if="marketLoadError && !isAppMarketLoaded"
-            error-code="500"
-            :error-title="t('common.serverConnectionFailed')"
-            :error-description="t('common.troubleshooting')"
-          >
-            <template #button>
-              <VBtn color="primary" variant="tonal" @click="refreshMarket()">
-                {{ t('common.retry') }}
-              </VBtn>
-            </template>
-          </NoDataFound>
-          <!-- 资源列表 -->
-          <VInfiniteScroll
-            v-if="isAppMarketLoaded && !(isMarketRefreshing && displayUninstalledList.length === 0)"
-            :key="marketInfiniteScrollKey"
-            mode="intersect"
-            side="end"
-            :items="displayUninstalledList"
-            @load="loadMarketMore"
-            class="overflow-visible"
-          >
-            <template #loading />
-            <template #empty />
-            <ProgressiveCardGrid
-              v-if="displayUninstalledList.length > 0"
-              :items="displayUninstalledList"
-              :get-item-key="item => item.id"
-              :min-item-width="264"
-              :estimated-item-height="156"
-            >
-              <template #default="{ item }">
-                <PluginAppCard
-                  :plugin="item"
-                  :count="lookupPluginStatistic(item.id)"
-                  :install-handler="
-                    (releaseVersion, repoUrl, sourceOptions) =>
-                      installPlugin(item, releaseVersion, repoUrl, sourceOptions)
-                  "
-                  @install="pluginInstalled"
-                />
-              </template>
-            </ProgressiveCardGrid>
-          </VInfiniteScroll>
-          <NoDataFound
-            v-if="displayUninstalledList.length === 0 && isAppMarketLoaded"
-            error-code="404"
-            :error-title="t('common.noData')"
-            :error-description="t('plugin.allPluginsInstalled')"
-          />
-        </div>
-      </VWindowItem>
-    </VWindow>
+      <p
+        v-if="isRefreshed && !hasFilter && !sortMode && userStore.level < FULL_LIST_LEVEL"
+        class="mt-4 text-center text-body-2 text-medium-emphasis"
+      >
+        {{ t('plugin.authForMore') }}
+      </p>
+    </div>
   </div>
 
   <!-- 插件搜索图标 -->
   <Teleport to="body" v-if="route.path === '/plugins'">
-    <div v-if="isRefreshed && !appMode && showSearchAction && canAdmin" class="compact-fab-stack">
-      <VFab
-        v-if="showMarketSettingAction"
-        icon="mdi-store-cog"
-        color="warning"
-        variant="tonal"
-        appear
-        class="compact-fab compact-fab--secondary"
-        @click="openMarketSettingDialog"
-      />
+    <div v-if="isRefreshed && !appMode && canAdmin" class="compact-fab-stack">
       <VFab
         icon="mdi-magnify"
         color="primary"
@@ -1841,40 +621,6 @@ useDynamicButton({
     border-radius: var(--app-surface-radius);
     background: rgba(33, 150, 243, 10%);
     opacity: 0.3;
-  }
-}
-
-// 避免 VList / VListItem 默认溢出裁切 outlined 浮动标签与聚焦描边，并为多选标签预留清晰间距。
-.market-filter-options-list {
-  overflow: visible;
-}
-
-.market-filter-options-list__controls {
-  display: flex;
-  flex-direction: column;
-  padding-block: 0.5rem 0.625rem;
-  padding-inline: 0.25rem;
-  gap: 0.875rem;
-}
-
-@media (width >= 960px) {
-  .market-filter-options-list__controls :deep(.v-select--chips .v-field--dirty .v-field__input) {
-    padding-block: 0.6875rem 0.375rem;
-    row-gap: 0.25rem;
-  }
-}
-
-@media (width < 960px) {
-  // 弹出菜单使用紧凑录入行，避免叠加全局移动表单高度与额外纵向留白。
-  .market-filter-options-list__controls {
-    padding-block: 0;
-    padding-inline: 0.75rem;
-    gap: 0;
-  }
-
-  .market-filter-options-list :deep(.app-responsive-input) {
-    min-block-size: 3rem;
-    padding-block: 0.125rem;
   }
 }
 </style>

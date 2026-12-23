@@ -1,10 +1,9 @@
 <script lang="ts" setup>
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
-import { resolvePluginInstallBlock } from '@/composables/usePluginInstallBlock'
 import api from '@/api'
 import { getApiBusinessErrorMessage } from '@/api/client'
-import type { Plugin, PluginRating, PluginSourceTransition } from '@/api/types'
+import type { Plugin } from '@/api/types'
 import { getLogoUrl, getProxyImageUrl } from '@/utils/imageUtils'
 import {
   resolvePluginAuthorAvatar,
@@ -23,32 +22,22 @@ const PluginConfigDialog = defineAsyncComponent(() => import('../dialog/PluginCo
 const PluginCapabilitiesDialog = defineAsyncComponent(() => import('../dialog/PluginCapabilitiesDialog.vue'))
 const PluginDataSummaryDialog = defineAsyncComponent(() => import('../dialog/PluginDataSummaryDialog.vue'))
 const PluginDataDialog = defineAsyncComponent(() => import('../dialog/PluginDataDialog.vue'))
-const ProgressDialog = defineAsyncComponent(() => import('../dialog/ProgressDialog.vue'))
 const PluginLogDialog = defineAsyncComponent(() => import('../dialog/PluginLogDialog.vue'))
-const PluginMarketDetailDialog = defineAsyncComponent(() => import('../dialog/PluginMarketDetailDialog.vue'))
-const PluginVersionHistoryDialog = defineAsyncComponent(() => import('../dialog/PluginVersionHistoryDialog.vue'))
 const PluginLogLevelDialog = defineAsyncComponent(() => import('../dialog/PluginLogLevelDialog.vue'))
 
 // 输入参数
 const props = defineProps({
-  plugin: Object as PropType<Plugin>,
-  count: Number, // 下载次数
+  plugin: {
+    type: Object as PropType<Plugin>,
+    required: true,
+  },
   action: Boolean, // 动作标识
-  width: String,
-  height: String,
   sortable: {
     type: Boolean,
     default: false,
   },
-  runtimeSettling: {
-    type: Boolean,
-    default: false,
-  },
-  installing: {
-    type: Boolean,
-    default: false,
-  },
-  updating: {
+  // 正在启用或停用
+  switching: {
     type: Boolean,
     default: false,
   },
@@ -59,113 +48,39 @@ const reloading = ref(false)
 
 // 定义触发的自定义事件
 const emit = defineEmits<{
-  remove: []
   save: []
   actionDone: []
-  rating: [pluginRating: PluginRating]
-  sourceTransition: [plugin: Plugin, transition: PluginSourceTransition]
-  update: [plugin: Plugin, releaseVersion?: string, repoUrl?: string]
+  toggleEnabled: [enabled: boolean]
 }>()
 
 // 多语言
 const { t } = useI18n()
 
-const hasCardRating = computed(() => (props.plugin?.rating_count || 0) > 0)
-const sourceBindingRequired = computed(() => props.plugin?.source_binding_status === 'binding_required')
-const restartRequired = computed(() =>
-  Boolean(props.plugin?.id && pluginRuntimeStore.summary?.restart_required_plugin_ids.includes(props.plugin.id)),
-)
-// 该插件的加载使 free-threaded 运行时回退到 GIL；进程级事实，重启后由后端重新观察
-const gilFallback = computed(() =>
-  Boolean(props.plugin?.id && pluginRuntimeStore.summary?.gil_enabled_plugin_ids?.includes(props.plugin.id)),
-)
-// 未启用插件在非阻塞态下适度降低横幅染色与图标饱和度，保持正文与底部创作者铭牌清晰可读
-const isPluginInactive = computed(
-  () => !props.plugin?.state && !props.installing && !runtimePending.value && !runtimeUnavailable.value,
-)
-const updateCandidate = computed(() => props.plugin?.update_candidate)
-const hasAlternativeUpdate = computed(() =>
-  Boolean(props.plugin?.has_update && updateCandidate.value && !updateCandidate.value.is_bound),
-)
-const updateSourceName = computed(() => {
-  const candidate = updateCandidate.value
-  if (!candidate) return ''
-  return candidate.source_key.startsWith('github:')
-    ? candidate.source_key.slice('github:'.length)
-    : candidate.source_key
-})
-const updateBadgeTitle = computed(() => {
-  const candidate = updateCandidate.value
-  if (!candidate) return t('plugin.hasUpdate')
-  return t(candidate.is_bound ? 'plugin.boundUpdateAvailable' : 'plugin.alternativeUpdateAvailable', {
-    source: updateSourceName.value,
-    version: candidate.version,
-  })
-})
-const runtimeStatus = computed(() => props.plugin?.runtime_status)
-// 兼容性判据挡住更新时给出原因，与市场详情弹窗共用同一套判定顺序
-const installBlock = computed(() => resolvePluginInstallBlock(props.plugin))
-const runtimePending = computed(
-  () => props.runtimeSettling && ['source_missing', 'dependency_pending', 'ready'].includes(runtimeStatus.value || ''),
-)
-const runtimeUnavailable = computed(
-  () =>
-    ['sync_failed', 'blocked_by_policy', 'load_failed', 'incompatible_runtime'].includes(runtimeStatus.value || '') ||
-    (!props.runtimeSettling && ['source_missing', 'dependency_pending', 'ready'].includes(runtimeStatus.value || '')),
-)
-const runtimeActionsBlocked = computed(
-  () => props.installing || reloading.value || runtimePending.value || runtimeUnavailable.value,
-)
-const reloadBlocked = computed(() => props.installing || reloading.value || runtimePending.value)
-const runtimePendingStatusKeys: Partial<Record<NonNullable<Plugin['runtime_status']>, string>> = {
-  source_missing: 'plugin.sourceRestoring',
-  dependency_pending: 'plugin.dependencyInstalling',
-  ready: 'plugin.runtimeLoading',
-}
-const runtimeUnavailableStatusKeys: Partial<Record<NonNullable<Plugin['runtime_status']>, string>> = {
-  sync_failed: 'plugin.syncFailed',
-  source_missing: 'plugin.sourceMissing',
-  dependency_pending: 'plugin.dependencyPending',
-  ready: 'plugin.runtimeReady',
-  blocked_by_policy: 'plugin.blockedByPolicy',
-  load_failed: 'plugin.runtimeLoadFailed',
-  incompatible_runtime: 'plugin.incompatibleRuntimeStatus',
-}
-const runtimeStatusIcon = computed(() => {
-  if (runtimeStatus.value === 'blocked_by_policy') return 'mdi-shield-lock-outline'
-  if (runtimeStatus.value === 'incompatible_runtime') return 'mdi-lock-outline'
-  return 'mdi-alert-circle-outline'
-})
-const showRuntimeStatusDot = computed(() => !runtimeStatus.value || runtimeStatus.value === 'active')
-const runtimeStatusDotColor = computed(() => (props.plugin?.state ? 'success' : 'secondary'))
-const runtimeStatusText = computed(() => {
-  if (props.installing) {
-    return props.updating ? t('plugin.updating', { name: props.plugin?.plugin_name }) : t('plugin.installingPlugin')
-  }
-  const status = runtimeStatus.value
-  const statusKey = status
-    ? (runtimePending.value ? runtimePendingStatusKeys : runtimeUnavailableStatusKeys)[status]
-    : undefined
+/** 卡片展示的阶段：没启用、加载中、没能加载（含未通过用户认证）、可以使用。 */
+type PluginPhase = 'disabled' | 'loading' | 'blocked' | 'failed' | 'active'
 
-  return statusKey ? t(statusKey) : ''
+const phase = computed<PluginPhase>(() => {
+  const { installed, is_enabled: isEnabled, runtime_status: status } = props.plugin
+  if (!installed || !isEnabled) return 'disabled'
+  if (status === 'active') return 'active'
+  if (status === 'blocked_by_policy') return 'blocked'
+  if (status === 'ready') return 'loading'
+  // 启动时逐个加载，还没轮到的插件没有状态；整体就绪后仍没有状态说明没能加载。
+  if (status !== 'load_failed' && !pluginRuntimeStore.summary?.ready) return 'loading'
+  return 'failed'
 })
-const cardRatingValue = computed(() => Number(props.plugin?.average_rating || 0).toFixed(1))
-const cardRatingSummary = computed(() =>
-  t('plugin.ratingSummary', {
-    rating: cardRatingValue.value,
-    count: props.plugin?.rating_count || 0,
-  }),
-)
-
-/** 紧凑格式化卡片下载量，省略整数冗余小数位并为署名留出横向空间。 */
-function formatCardCount(count?: number): string {
-  const value = Number(count || 0)
-  if (!Number.isFinite(value) || value <= 0) return '0'
-  if (value < 1000) return `${Math.round(value)}`
-  if (value < 99950) return `${(value / 1000).toFixed(1).replace(/\.0$/, '')}k`
-  if (value < 999500) return `${Math.round(value / 1000)}k`
-  return `${(value / 1000000).toFixed(1).replace(/\.0$/, '')}M`
-}
+const isEnabled = computed(() => phase.value !== 'disabled')
+const isActive = computed(() => phase.value === 'active')
+// 启停、重载和加载期间不接受其他操作
+const isBusy = computed(() => props.switching || reloading.value || phase.value === 'loading')
+const isUnavailable = computed(() => !isBusy.value && (phase.value === 'blocked' || phase.value === 'failed'))
+// 没在运行的插件适度降低图标饱和度，保持正文与底部作者信息清晰可读
+const isInactive = computed(() => !props.plugin.state && !isBusy.value && !isUnavailable.value)
+const overlayText = computed(() => {
+  if (props.switching) return t(isEnabled.value ? 'plugin.disabling' : 'plugin.enabling')
+  if (isBusy.value) return t('plugin.runtimeLoading')
+  return t(phase.value === 'blocked' ? 'plugin.blockedByPolicy' : 'plugin.runtimeLoadFailed')
+})
 
 /** 拆分中英文逗号分隔的插件联合署名列表。 */
 function parseAuthorParts(author?: string): string[] {
@@ -182,12 +97,9 @@ function formatAuthorDisplay(author?: string): string {
   return `${parts[0]} +${parts.length - 1}`
 }
 
-const pluginVersion = computed(() => {
-  const raw = props.plugin?.plugin_version || (props.plugin as (Plugin & { version?: string }) | undefined)?.version
-  return raw ? raw.replace(/^v/i, '') : ''
-})
-const authorDisplay = computed(() => formatAuthorDisplay(props.plugin?.plugin_author))
-const authorFullTitle = computed(() => parseAuthorParts(props.plugin?.plugin_author).join(' · '))
+const pluginVersion = computed(() => props.plugin.plugin_version?.replace(/^v/i, '') || '')
+const authorDisplay = computed(() => formatAuthorDisplay(props.plugin.plugin_author))
+const authorFullTitle = computed(() => parseAuthorParts(props.plugin.plugin_author).join(' · '))
 
 // 显示器宽度
 const display = useDisplay()
@@ -202,9 +114,6 @@ const pluginSidebarNavStore = usePluginSidebarNavStore()
 // 确认框
 const createConfirm = useConfirm()
 
-// 本身是否可见
-const isVisible = ref(true)
-
 // 菜单显示状态
 const menuVisible = ref(false)
 const advancedMenuVisible = ref(false)
@@ -214,22 +123,6 @@ const isAvatarLoaded = ref(false)
 const isAvatarError = ref(false)
 // 图片是否加载失败
 const imageLoadError = ref(false)
-
-let progressDialogController: ReturnType<typeof openSharedDialog> | null = null
-let marketDetailDialogController: ReturnType<typeof openSharedDialog> | null = null
-let versionHistoryDialogController: ReturnType<typeof openSharedDialog> | null = null
-
-/** 打开插件操作进度弹窗，插件卡片自身不再持有进度弹窗实例。 */
-function showPluginProgress(text: string) {
-  progressDialogController?.close()
-  progressDialogController = openSharedDialog(ProgressDialog, { text }, {}, { closeOn: false })
-}
-
-/** 关闭当前插件操作进度弹窗。 */
-function closePluginProgress() {
-  progressDialogController?.close()
-  progressDialogController = null
-}
 
 // 监听动作标识，如为true则打开详情
 watch(
@@ -252,56 +145,32 @@ function imageFailed() {
   resetAccentColor()
 }
 
-/** 打开已安装插件的版本历史，并保留更新到当前最新版本的操作。 */
-function showUpdateHistory() {
-  versionHistoryDialogController?.close()
-  versionHistoryDialogController = openSharedDialog(
-    PluginVersionHistoryDialog,
-    { plugin: props.plugin, showUpdateAction: true },
-    { update: updatePlugin, sourceAction: openSourceAction },
-    { closeOn: ['close', 'update:modelValue'] },
-  )
-}
-
-/** 打开能够完成来源绑定或切换的管理界面。 */
-async function openSourceAction() {
-  versionHistoryDialogController?.close()
-  versionHistoryDialogController = null
-  await showPluginAbout()
-}
-
-// 调用API卸载插件
-async function uninstallPlugin() {
-  const isConfirmed = await createConfirm({
-    title: t('common.confirm'),
-    content: t('plugin.confirmUninstall', { name: props.plugin?.plugin_name }),
-  })
-
-  if (!isConfirmed) return
-
-  showPluginProgress(t('plugin.uninstalling', { name: props.plugin?.plugin_name }))
-  try {
-    await api.delete(`plugin/${props.plugin?.id}`, { feedback: 'silent' })
-    $toast.success(t('plugin.uninstallSuccess', { name: props.plugin?.plugin_name }))
-
-    emit('remove')
-    // 生命周期成功后刷新动态导航。
-    void pluginSidebarNavStore.ensureSidebarNav(true)
-  } catch (error) {
-    $toast.error(
-      t('plugin.uninstallFailed', {
-        name: props.plugin?.plugin_name,
-        message: getApiBusinessErrorMessage(error) || t('common.serverConnectionFailed'),
-      }),
-    )
-    console.error(error)
-  } finally {
-    closePluginProgress()
+/** 启用插件；从卡片主体进入时先说明原因再启用。 */
+async function enablePlugin(confirmFirst = false) {
+  if (isBusy.value) return
+  if (confirmFirst) {
+    const isConfirmed = await createConfirm({
+      title: t('plugin.enable'),
+      content: t('plugin.confirmEnable', { name: props.plugin.plugin_name }),
+      confirmText: t('plugin.enable'),
+    })
+    if (!isConfirmed) return
   }
+  emit('toggleEnabled', true)
+}
+
+/** 停用插件，设置和数据都保留。 */
+async function disablePlugin() {
+  const isConfirmed = await createConfirm({
+    title: t('plugin.disable'),
+    content: t('plugin.confirmDisable', { name: props.plugin.plugin_name }),
+    confirmText: t('plugin.disable'),
+  })
+  if (isConfirmed) emit('toggleEnabled', false)
 }
 
 // 显示插件数据
-async function showPluginInfo() {
+function showPluginInfo() {
   openSharedDialog(
     PluginDataDialog,
     { plugin: props.plugin },
@@ -327,21 +196,25 @@ function showPluginLogLevel() {
   openSharedDialog(PluginLogLevelDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
 }
 
+/** 查看当前插件的运行日志。 */
+function showPluginLogs() {
+  openSharedDialog(PluginLogDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
+}
+
 /** 重新加载当前插件并刷新插件页相关运行事实。 */
 async function reloadPlugin() {
-  const pluginId = props.plugin?.id
-  if (!pluginId || reloadBlocked.value) return
+  if (isBusy.value) return
 
   reloading.value = true
   try {
-    await reloadPluginRuntime(pluginId)
+    await reloadPluginRuntime(props.plugin.id)
     await Promise.all([pluginRuntimeStore.refreshNow(), pluginSidebarNavStore.ensureSidebarNav(true)])
-    $toast.success(t('plugin.reloadSuccess', { name: props.plugin?.plugin_name }))
+    $toast.success(t('plugin.reloadSuccess', { name: props.plugin.plugin_name }))
     emit('save')
   } catch (error) {
     $toast.error(
       t('plugin.reloadFailed', {
-        name: props.plugin?.plugin_name,
+        name: props.plugin.plugin_name,
         message: getApiBusinessErrorMessage(error) || t('common.serverConnectionFailed'),
       }),
     )
@@ -351,14 +224,8 @@ async function reloadPlugin() {
   }
 }
 
-/** 根据运行态决定插件菜单项是否可操作。 */
-function isDropdownItemDisabled(value: number) {
-  if (value === 12) return reloadBlocked.value
-  return runtimeActionsBlocked.value && [1, 2, 4, 8].includes(value)
-}
-
 // 显示插件配置
-async function showPluginConfig() {
+function showPluginConfig() {
   openSharedDialog(
     PluginConfigDialog,
     { plugin: props.plugin },
@@ -372,20 +239,20 @@ async function showPluginConfig() {
 
 // 计算图标路径
 const iconPath: Ref<string> = computed(() => {
-  if (imageLoadError.value) return getLogoUrl('plugin')
+  if (imageLoadError.value || !props.plugin.plugin_icon) return getLogoUrl('plugin')
   // 如果是网络图片则使用代理后返回
-  if (props.plugin?.plugin_icon?.startsWith('http'))
+  if (props.plugin.plugin_icon.startsWith('http'))
     return getProxyImageUrl(props.plugin.plugin_icon, {
       proxy: true,
       useCache: globalSettingsStore.globalSettings.GLOBAL_IMAGE_CACHE,
     })
 
-  return `./plugin_icon/${props.plugin?.plugin_icon}`
+  return `./plugin_icon/${props.plugin.plugin_icon}`
 })
 
 // 插件作者头像路径（兼容逗号分隔联合署名与仓库链接）
 const authorPath: Ref<string> = computed(() => {
-  const avatarUrl = resolvePluginAuthorAvatar(props.plugin?.author_url, props.plugin?.plugin_author)
+  const avatarUrl = resolvePluginAuthorAvatar(props.plugin.author_url, props.plugin.plugin_author)
   if (!avatarUrl) return ''
 
   return getProxyImageUrl(avatarUrl, {
@@ -395,7 +262,7 @@ const authorPath: Ref<string> = computed(() => {
 })
 
 // 归一化后的作者主页链接
-const authorLinkHref = computed(() => resolvePluginAuthorUrl(props.plugin?.author_url, props.plugin?.plugin_author))
+const authorLinkHref = computed(() => resolvePluginAuthorUrl(props.plugin.author_url, props.plugin.plugin_author))
 
 watch(authorPath, () => {
   isAvatarLoaded.value = false
@@ -411,30 +278,25 @@ function handleAuthorAvatarError() {
   isAvatarError.value = true
 }
 
-function handleRatingClick() {
-  if (props.sortable) return
-  showPluginAbout()
-}
-
 // 重置插件
 async function resetPlugin() {
   const isConfirmed = await createConfirm({
     title: t('common.confirm'),
-    content: t('plugin.confirmReset', { name: props.plugin?.plugin_name }),
+    content: t('plugin.confirmReset', { name: props.plugin.plugin_name }),
   })
 
   if (!isConfirmed) return
 
   try {
-    await api.get(`plugin/reset/${props.plugin?.id}`, { feedback: 'silent' })
-    $toast.success(t('plugin.resetSuccess', { name: props.plugin?.plugin_name }))
+    await api.get(`plugin/reset/${props.plugin.id}`, { feedback: 'silent' })
+    $toast.success(t('plugin.resetSuccess', { name: props.plugin.plugin_name }))
     emit('save')
     // 生命周期成功后刷新动态导航。
     void pluginSidebarNavStore.ensureSidebarNav(true)
   } catch (error) {
     $toast.error(
       t('plugin.resetFailed', {
-        name: props.plugin?.plugin_name,
+        name: props.plugin.plugin_name,
         message: getApiBusinessErrorMessage(error) || t('common.serverConnectionFailed'),
       }),
     )
@@ -442,157 +304,11 @@ async function resetPlugin() {
   }
 }
 
-// 更新插件
-async function updatePlugin(releaseVersion?: string, repoUrl?: string) {
-  if (!releaseVersion && installBlock.value) {
-    $toast.error(installBlock.value.message || t(installBlock.value.fallbackKey))
-    return
-  }
-
-  if (releaseVersion) {
-    const isConfirmed = await createConfirm({
-      title: t('common.confirm'),
-      content: t('plugin.confirmInstallOldRelease', {
-        name: props.plugin?.plugin_name,
-        version: releaseVersion,
-      }),
-      confirmText: t('common.confirm'),
-    })
-
-    if (!isConfirmed) return
-  }
-
-  versionHistoryDialogController?.close()
-  versionHistoryDialogController = null
-  if (props.plugin) emit('update', props.plugin, releaseVersion, repoUrl)
-}
-
-/** 将 raw.githubusercontent.com 插件地址转换为可访问的 GitHub 项目主页。 */
-function normalizePluginRepoUrl(repoUrl?: string) {
-  if (!repoUrl || !repoUrl.includes('raw.githubusercontent.com')) return repoUrl
-
-  try {
-    const rawUrl = new URL(repoUrl)
-    const [user, repo] = rawUrl.pathname.split('/').filter(Boolean)
-
-    if (user && repo) return `https://github.com/${user}/${repo}`
-  } catch (error) {
-    console.error(error)
-  }
-
-  return repoUrl
-}
-
-/** 判断插件当前是否已经有可用的远程项目地址。 */
-function hasRemoteRepoUrl(plugin?: Plugin) {
-  return Boolean(plugin?.repo_url && !plugin.repo_url.startsWith('local://'))
-}
-
-/** 优先解析插件仓库地址，本地插件或缺少仓库地址时回退到作者主页。 */
-function resolvePluginPageUrl(plugin?: Plugin) {
-  if (!plugin) return ''
-
-  const repoUrl = hasRemoteRepoUrl(plugin) ? normalizePluginRepoUrl(plugin.repo_url) : plugin.author_url
-
-  return repoUrl || plugin.author_url || ''
-}
-
-/**
- * 读取已安装插件的最新市场详情，并保留本地运行状态字段。
- *
- * @param force 是否让宿主忽略市场索引缓存重新取一次；「更新」按市场当前版本安装时必须为真
- */
-async function fetchInstalledPluginDetail(force = false) {
-  let pluginDetail = props.plugin
-  if (!props.plugin?.id) return pluginDetail
-
-  try {
-    const historyPlugin: Plugin = await api.get(`plugin/history/${props.plugin.id}`, {
-      params: {
-        force,
-      },
-    })
-    pluginDetail = { ...(props.plugin || {}), ...(historyPlugin || {}), installed: true } as Plugin
-  } catch (error) {
-    console.error(error)
-  }
-  return pluginDetail
-}
-
-/** 先展示本地快照，再用市场详情补齐仍处于打开状态的同一个弹窗。 */
-function showPluginAbout(initialSourceSelectionOpen = false) {
-  const pluginDetail = props.plugin
-  if (!pluginDetail) return
-
-  marketDetailDialogController?.close()
-  const controller = openSharedDialog(
-    PluginMarketDetailDialog,
-    {
-      plugin: pluginDetail,
-      count: props.count,
-      initialSourceSelectionOpen,
-    },
-    {
-      install: () => {
-        emit('save')
-        // 详情弹窗的安装事件只刷新父列表，动态导航由卡片补充同步。
-        void pluginSidebarNavStore.ensureSidebarNav(true)
-      },
-      rating: (pluginRating: PluginRating) => emit('rating', pluginRating),
-      sourceTransition: (transition: PluginSourceTransition) => {
-        if (props.plugin) emit('sourceTransition', props.plugin, transition)
-      },
-    },
-    { closeOn: ['close', 'install', 'update:modelValue'] },
-  )
-  marketDetailDialogController = controller
-
-  // 卡片的「更新」不带版本号，宿主安装链路按设计不刷新市场索引
-  // （application/plugin/gateway.py: 安装 force 只控制载荷覆盖），tag 由索引里的版本拼出。
-  // 因此标记有更新时必须在这里强制取一次当前索引，否则索引缓存期内点更新
-  // 会重装同一个旧版本并提示成功；「版本历史」入口本来就是 force 读取，行为才一致。
-  void fetchInstalledPluginDetail(Boolean(props.plugin?.has_update)).then(latestPluginDetail => {
-    if (latestPluginDetail && marketDetailDialogController === controller) {
-      controller.updateProps({ plugin: latestPluginDetail })
-    }
-  })
-}
-
-/** 更新来自其他仓库时先展开来源选择，否则进入绑定仓库的更新说明。 */
-function handleUpdateAction() {
-  if (hasAlternativeUpdate.value) {
-    void showPluginAbout(true)
-    return
-  }
-  showUpdateHistory()
-}
-
-/** 使用单插件查询返回的可信仓库打开主页，未绑定来源时沿用作者主页。 */
-async function visitPluginPage() {
-  const popup = window.open('about:blank', '_blank')
-  const pluginDetail = await fetchInstalledPluginDetail()
-
-  if (popup) popup.opener = null
-
-  const repoUrl = resolvePluginPageUrl(pluginDetail)
-
-  if (repoUrl) {
-    if (popup) {
-      popup.location.replace(repoUrl)
-      return
-    }
-
-    window.open(repoUrl, '_blank')
-    return
-  }
-
-  popup?.close()
-}
-
-// 打开插件详情
+/** 打开数据页或设置；没启用的插件打不开，先询问是否启用。 */
 function openPluginDetail() {
-  if (runtimeActionsBlocked.value) return
-  if (props.plugin?.has_page) showPluginInfo()
+  if (phase.value === 'disabled') void enablePlugin(true)
+  else if (isBusy.value || !isActive.value) return
+  else if (props.plugin.has_page) showPluginInfo()
   else showPluginConfig()
 }
 
@@ -609,150 +325,97 @@ function configDone() {
   emit('save')
 }
 
-onUnmounted(() => {
-  closePluginProgress()
-  marketDetailDialogController?.close()
-  versionHistoryDialogController?.close()
-})
-
-// 弹出菜单
-const dropdownItems = ref([
+// 弹出菜单；从没启用过的插件只有“启用”按钮，不需要菜单
+const dropdownItems = computed(() => [
   {
-    title: t('plugin.about'),
-    value: 10,
-    show: true,
-    props: {
-      prependIcon: 'mdi-information-outline',
-      click: () => showPluginAbout(),
-    },
-  },
-  {
+    key: 'data',
     title: t('plugin.viewData'),
-    value: 1,
-    show: props.plugin?.has_page,
-    props: {
-      prependIcon: 'mdi-information-outline',
-      click: showPluginInfo,
-    },
+    icon: 'mdi-information-outline',
+    show: isEnabled.value && Boolean(props.plugin.has_page),
+    disabled: isBusy.value || !isActive.value,
+    click: showPluginInfo,
   },
   {
+    key: 'settings',
     title: t('plugin.settings'),
-    value: 2,
-    show: true,
-    props: {
-      prependIcon: 'mdi-cog-outline',
-      click: showPluginConfig,
-    },
+    icon: 'mdi-cog-outline',
+    show: isEnabled.value,
+    disabled: isBusy.value || !isActive.value,
+    click: showPluginConfig,
   },
   {
-    title: hasAlternativeUpdate.value ? t('plugin.viewUpdateSources') : t('plugin.update'),
-    value: 3,
-    show: props.plugin?.has_update,
-    props: {
-      prependIcon: 'mdi-arrow-up-circle-outline',
-      color: 'success',
-      click: handleUpdateAction,
-    },
+    key: 'enable',
+    title: t('plugin.enable'),
+    icon: 'mdi-play-circle-outline',
+    color: 'success',
+    show: !isEnabled.value,
+    disabled: isBusy.value,
+    click: () => enablePlugin(),
   },
   {
-    title: t('plugin.reset'),
-    value: 4,
-    show: true,
-    props: {
-      prependIcon: 'mdi-cancel',
-      color: 'warning',
-      click: resetPlugin,
-    },
-  },
-  {
-    title: t('plugin.uninstall'),
-    value: 5,
-    show: true,
-    props: {
-      prependIcon: 'mdi-trash-can-outline',
-      color: 'error',
-      click: uninstallPlugin,
-    },
-  },
-  {
-    title: t('plugin.versionHistory'),
-    value: 9,
-    show: !props.plugin?.has_update,
-    props: {
-      prependIcon: 'mdi-update',
-      click: showUpdateHistory,
-    },
-  },
-  {
+    key: 'logs',
     title: t('plugin.viewLogs'),
-    value: 6,
+    icon: 'mdi-file-document-outline',
     show: true,
-    props: {
-      prependIcon: 'mdi-file-document-outline',
-      click: () => {
-        openSharedDialog(PluginLogDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
-      },
-    },
+    disabled: false,
+    click: showPluginLogs,
   },
   {
-    title: t('plugin.projectHome'),
-    value: 7,
+    key: 'disable',
+    title: t('plugin.disable'),
+    icon: 'mdi-pause-circle-outline',
+    color: 'warning',
+    show: isEnabled.value,
+    disabled: isBusy.value,
+    click: disablePlugin,
+  },
+  {
+    key: 'reset',
+    title: t('plugin.reset'),
+    icon: 'mdi-cancel',
+    color: 'error',
     show: true,
-    props: {
-      prependIcon: 'mdi-github',
-      click: visitPluginPage,
-    },
+    disabled: isBusy.value,
+    click: resetPlugin,
   },
 ])
+const visibleDropdownItems = computed(() => dropdownItems.value.filter(item => item.show))
 
 // 低频诊断与维护能力收进二级菜单，避免插件卡片一级菜单过长。
-const advancedDropdownItems = [
+const advancedDropdownItems = computed(() => [
   {
+    key: 'capabilities',
     title: t('plugin.runtimeCapabilities'),
-    value: 11,
-    prependIcon: 'mdi-puzzle-check-outline',
+    icon: 'mdi-puzzle-check-outline',
+    disabled: isBusy.value || !isActive.value,
     click: showPluginCapabilities,
   },
   {
+    key: 'data-summary',
     title: t('plugin.dataSummary'),
-    value: 13,
-    prependIcon: 'mdi-database-eye-outline',
+    icon: 'mdi-database-eye-outline',
+    disabled: false,
     click: showPluginDataSummary,
   },
   {
+    key: 'log-level',
     title: t('plugin.logLevel'),
-    value: 14,
-    prependIcon: 'mdi-tune-variant',
+    icon: 'mdi-tune-variant',
+    disabled: false,
     click: showPluginLogLevel,
   },
   {
+    key: 'reload',
     title: t('plugin.reload'),
-    value: 12,
-    prependIcon: 'mdi-reload',
+    icon: 'mdi-reload',
+    disabled: isBusy.value,
     click: reloadPlugin,
   },
-]
-
-// 监听插件状态变化
-watch(
-  () => [props.plugin?.has_update, props.plugin?.update_candidate?.is_bound] as const,
-  ([newHasUpdate]) => {
-    const updateItemIndex = dropdownItems.value.findIndex(item => item.value === 3)
-    if (updateItemIndex !== -1) {
-      dropdownItems.value[updateItemIndex].show = newHasUpdate
-      dropdownItems.value[updateItemIndex].title = hasAlternativeUpdate.value
-        ? t('plugin.viewUpdateSources')
-        : t('plugin.update')
-    }
-
-    const updateHistoryItemIndex = dropdownItems.value.findIndex(item => item.value === 9)
-    if (updateHistoryItemIndex !== -1) dropdownItems.value[updateHistoryItemIndex].show = !newHasUpdate
-  },
-)
+])
 
 // 监听插件窗口状态变化
 watch(
-  () => props.plugin?.page_open,
+  () => props.plugin.page_open,
   newOpenState => {
     if (newOpenState) openPluginDetail()
   },
@@ -766,86 +429,42 @@ watch(
     <VHover>
       <template #default="hover">
         <!-- Hover 命中区域保持静止，避免卡片上浮后底边反复触发 mouseleave。 -->
-        <div v-if="isVisible" v-bind="hover.props" class="plugin-card-hover-area h-full">
+        <div v-bind="hover.props" class="plugin-card-hover-area h-full">
           <VCard
-            :width="props.width"
-            :height="props.height"
             @click="handleCardClick"
             class="plugin-card app-hover-lift-card flex flex-col h-full"
             :class="{
               'app-hover-lift-card--hovering': hover.isHovering && !props.sortable,
               'cursor-move': props.sortable,
-              'plugin-card--inactive': isPluginInactive,
-              'plugin-card--runtime-blocked': runtimeActionsBlocked,
-              'plugin-card--runtime-pending': runtimePending,
-              'plugin-card--runtime-unavailable': runtimeUnavailable,
+              'plugin-card--inactive': isInactive,
+              'plugin-card--runtime-blocked': isBusy || isUnavailable,
+              'plugin-card--runtime-pending': isBusy,
+              'plugin-card--runtime-unavailable': isUnavailable,
             }"
             :style="accentStyle"
-            :ripple="!props.sortable && !runtimeActionsBlocked"
+            :ripple="!props.sortable && !isBusy && !isUnavailable"
           >
             <div class="plugin-card__banner flex-grow">
               <div class="plugin-card__header">
                 <VCardTitle class="plugin-card__title">
                   <VBadge
-                    v-if="showRuntimeStatusDot"
+                    v-if="isActive"
                     dot
                     inline
-                    :color="runtimeStatusDotColor"
+                    :color="props.plugin.state ? 'success' : 'secondary'"
                     class="plugin-card__state-dot"
-                    :aria-label="props.plugin?.state ? t('plugin.running') : t('plugin.disable')"
+                    aria-hidden="true"
                   />
-                  <span class="plugin-card__title-text plugin-card__name" :title="props.plugin?.plugin_name">
-                    {{ props.plugin?.plugin_name }}
+                  <span class="plugin-card__title-text plugin-card__name" :title="props.plugin.plugin_name">
+                    {{ props.plugin.plugin_name }}
                   </span>
                 </VCardTitle>
-                <button
-                  v-if="sourceBindingRequired"
-                  type="button"
-                  class="plugin-card__status plugin-card__status--binding"
-                  :aria-label="t('plugin.sourceBindingRequired')"
-                  @click.stop="openSourceAction"
-                >
-                  <VIcon icon="mdi-shield-alert-outline" size="12" />
-                  {{ t('plugin.sourceBindingRequired') }}
-                  <VTooltip activator="parent" location="top">{{ t('plugin.sourceBindingRequiredHint') }}</VTooltip>
-                </button>
-                <div
-                  v-else-if="gilFallback"
-                  class="plugin-card__status plugin-card__status--restart"
-                  :aria-label="t('plugin.gilFallbackBadge')"
-                >
-                  <VIcon icon="mdi-speedometer-slow" size="13" />
-                  {{ t('plugin.gilFallbackBadge') }}
-                  <VTooltip activator="parent" location="top">{{ t('plugin.gilFallbackBadgeHint') }}</VTooltip>
-                </div>
-                <div
-                  v-else-if="restartRequired"
-                  class="plugin-card__status plugin-card__status--restart"
-                  :aria-label="t('plugin.restartRequiredBadge')"
-                >
-                  <VIcon icon="mdi-restart-alert" size="13" />
-                  {{ t('plugin.restartRequiredBadge') }}
-                  <VTooltip activator="parent" location="top">{{ t('plugin.restartRequiredBadgeHint') }}</VTooltip>
-                </div>
-                <button
-                  v-else-if="props.plugin?.has_update"
-                  type="button"
-                  class="plugin-card__status plugin-card__status--update num"
-                  :aria-label="t('plugin.hasUpdate')"
-                  @click.stop="handleUpdateAction"
-                >
-                  <VIcon icon="mdi-arrow-up-bold-circle-outline" size="13" />
-                  <span class="plugin-card__status-label">{{
-                    pluginVersion ? `v${pluginVersion}` : t('plugin.hasUpdate')
-                  }}</span>
-                  <VTooltip activator="parent" location="top">{{ updateBadgeTitle }}</VTooltip>
-                </button>
-                <span v-else-if="pluginVersion" class="plugin-card__version-pill num"> v{{ pluginVersion }} </span>
+                <span v-if="pluginVersion" class="plugin-card__version-pill num"> v{{ pluginVersion }} </span>
               </div>
               <div class="plugin-card__body">
                 <div class="plugin-card__body-main">
-                  <div class="plugin-card__desc line-clamp-2">
-                    {{ props.plugin?.plugin_desc }}
+                  <div class="plugin-card__desc line-clamp-2" :title="props.plugin.plugin_desc">
+                    {{ props.plugin.plugin_desc }}
                   </div>
                 </div>
                 <div class="plugin-card__icon-slot" :class="{ 'cursor-move': props.sortable && display.mdAndUp.value }">
@@ -862,27 +481,22 @@ watch(
                 </div>
               </div>
               <div
-                v-if="props.installing || runtimePending || runtimeUnavailable"
+                v-if="isBusy || isUnavailable"
                 class="plugin-card__runtime-state"
-                :class="{ 'plugin-card__runtime-state--error': runtimeUnavailable }"
+                :class="{ 'plugin-card__runtime-state--error': isUnavailable }"
                 role="status"
                 aria-live="polite"
               >
-                <VProgressCircular v-if="props.installing || runtimePending" indeterminate size="22" width="2" />
-                <VIcon v-else :icon="runtimeStatusIcon" size="22" />
-                <span>{{ runtimeStatusText }}</span>
-                <VBtn
-                  v-if="runtimeStatus === 'sync_failed'"
-                  size="x-small"
-                  variant="text"
-                  color="warning"
-                  @click.stop="showPluginAbout(true)"
-                >
-                  {{ t('common.retry') }}
-                </VBtn>
+                <VProgressCircular v-if="isBusy" indeterminate size="22" width="2" />
+                <VIcon
+                  v-else
+                  :icon="phase === 'blocked' ? 'mdi-shield-lock-outline' : 'mdi-alert-circle-outline'"
+                  size="22"
+                />
+                <span>{{ overlayText }}</span>
               </div>
             </div>
-            <!-- 创作者生态铭牌栏：常驻展示作者头像、作者名、下载量与星级评分，采用静态吸收色层不叠加二次模糊 -->
+            <!-- 底栏：作者头像与作者名，右侧是运行状态、启用按钮与菜单，采用静态吸收色层不叠加二次模糊 -->
             <div class="plugin-card__creator-bar" :class="{ 'plugin-card__creator-bar--sortable': props.sortable }">
               <div class="plugin-card__creator">
                 <div class="plugin-card__author-avatar">
@@ -922,26 +536,25 @@ watch(
               </div>
               <div class="plugin-card__metrics">
                 <span
-                  v-if="props.count"
-                  class="plugin-card__metric download-count num"
-                  :title="t('plugin.totalDownloads', { count: props.count })"
+                  v-if="isActive && !isBusy"
+                  class="plugin-card__state-text"
+                  :title="props.plugin.state ? undefined : t('plugin.switchOffHint')"
                 >
-                  <VIcon size="14" icon="mdi-download-outline" />
-                  <span>{{ formatCardCount(props.count) }}</span>
+                  {{ t(props.plugin.state ? 'plugin.running' : 'plugin.switchOff') }}
                 </span>
-                <button
-                  v-if="hasCardRating"
-                  type="button"
-                  class="plugin-card__rating-pill plugin-card__rating plugin-card__status--rating num"
-                  :aria-label="cardRatingSummary"
-                  :title="cardRatingSummary"
-                  @click.stop="handleRatingClick"
+                <VBtn
+                  v-if="!isEnabled && !props.sortable"
+                  class="plugin-card__enable"
+                  size="small"
+                  variant="tonal"
+                  color="primary"
+                  :disabled="isBusy"
+                  @click.stop="enablePlugin()"
                 >
-                  <VIcon icon="mdi-star" color="warning" size="14" />
-                  <span>{{ cardRatingValue }}</span>
-                </button>
+                  {{ t('plugin.enable') }}
+                </VBtn>
                 <IconBtn
-                  v-if="!props.sortable"
+                  v-if="!props.sortable && props.plugin.installed"
                   class="plugin-card__menu"
                   size="small"
                   :aria-label="t('nav.more')"
@@ -950,21 +563,16 @@ watch(
                   <VIcon size="18" icon="mdi-dots-vertical" />
                   <VMenu v-model="menuVisible" activator="parent" close-on-content-click>
                     <VList>
-                      <template v-for="(item, i) in dropdownItems" :key="i">
-                        <VListItem
-                          v-show="item.show"
-                          :base-color="item.props.color"
-                          :disabled="isDropdownItemDisabled(item.value)"
-                          @click="item.props.click"
-                        >
+                      <template v-for="item in visibleDropdownItems" :key="item.key">
+                        <VListItem :base-color="item.color" :disabled="item.disabled" @click="item.click">
                           <template #prepend>
-                            <VIcon :icon="item.props.prependIcon" />
+                            <VIcon :icon="item.icon" />
                           </template>
                           <VListItemTitle>{{ item.title }}</VListItemTitle>
                         </VListItem>
 
                         <VMenu
-                          v-if="item.value === 1 && props.plugin?.installed"
+                          v-if="item.key === 'settings'"
                           v-model="advancedMenuVisible"
                           :location="display.smAndDown.value ? 'bottom end' : 'start top'"
                           :offset="display.smAndDown.value ? 4 : 8"
@@ -988,12 +596,12 @@ watch(
                           <VList min-width="12rem">
                             <VListItem
                               v-for="advancedItem in advancedDropdownItems"
-                              :key="advancedItem.value"
-                              :disabled="isDropdownItemDisabled(advancedItem.value)"
+                              :key="advancedItem.key"
+                              :disabled="advancedItem.disabled"
                               @click="advancedItem.click"
                             >
                               <template #prepend>
-                                <VIcon :icon="advancedItem.prependIcon" />
+                                <VIcon :icon="advancedItem.icon" />
                               </template>
                               <VListItemTitle>{{ advancedItem.title }}</VListItemTitle>
                             </VListItem>
@@ -1080,50 +688,6 @@ watch(
   padding-block: 0.1875rem;
   padding-inline: 0.4375rem;
   white-space: nowrap;
-}
-
-.plugin-card__status {
-  z-index: 2;
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  border-radius: 9999px;
-  font-size: 0.6875rem;
-  font-weight: 600;
-  gap: 0.1875rem;
-  line-height: 1.15;
-  padding-block: 0.1875rem;
-  padding-inline: 0.3125rem;
-  white-space: nowrap;
-}
-
-.plugin-card__status--binding,
-.plugin-card__status--restart {
-  border: 1px solid var(--mp-warning-border, rgba(var(--v-theme-warning), 0.38));
-  background: var(--mp-warning-soft, rgba(var(--v-theme-warning), 0.14));
-  color: var(--mp-warning-fg, rgb(var(--v-theme-warning)));
-}
-
-.plugin-card__status--update {
-  border: 1px solid var(--mp-success-border, rgba(var(--v-theme-success), 0.34));
-  background: var(--mp-success-soft, rgba(var(--v-theme-success), 0.14));
-  color: var(--mp-success-fg, rgb(var(--v-theme-success)));
-}
-
-button.plugin-card__status {
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    border-color 0.16s ease;
-
-  &:hover {
-    filter: brightness(0.97);
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mp-ring, rgba(var(--v-theme-primary), 0.68));
-    outline-offset: 2px;
-  }
 }
 
 .plugin-card__body {
@@ -1268,43 +832,16 @@ a.plugin-card__author-name:focus-visible {
   gap: 0.25rem;
 }
 
-.plugin-card__metric {
-  display: inline-flex;
-  align-items: center;
+.plugin-card__state-text {
   color: var(--mp-muted-fg, rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)));
   font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
   font-weight: 500;
-  gap: 0.125rem;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
-.plugin-card__rating-pill {
-  display: inline-flex;
-  align-items: center;
-  border: none;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--mp-fg, rgb(var(--v-theme-on-surface)));
-  cursor: pointer;
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 600;
-  gap: 0.1875rem;
-  line-height: 1.2;
-  padding-block: 0.1875rem;
-  padding-inline: 0.25rem;
-  transition: background-color 0.16s ease;
-
-  &:hover,
-  &:focus-visible {
-    background: var(--mp-warning-soft, rgba(var(--v-theme-warning), 0.12));
-  }
-
-  &:focus-visible {
-    outline: 2px solid var(--mp-ring, rgba(var(--v-theme-primary), 0.68));
-    outline-offset: 2px;
-  }
+.plugin-card__enable:last-child {
+  margin-inline-end: 0.375rem;
 }
 
 .plugin-card__menu {
@@ -1314,19 +851,6 @@ a.plugin-card__author-name:focus-visible {
   color: var(--mp-muted-fg, rgba(var(--v-theme-on-surface), var(--v-medium-emphasis-opacity)));
   inline-size: 1.75rem !important;
   min-inline-size: 1.75rem !important;
-}
-
-@container plugin-card (max-width: 240px) {
-  .plugin-card__status--update {
-    justify-content: center;
-    padding: 0;
-    block-size: 1.375rem;
-    inline-size: 1.375rem;
-
-    .plugin-card__status-label {
-      display: none;
-    }
-  }
 }
 
 @container plugin-card (max-width: 300px) {
@@ -1340,11 +864,6 @@ a.plugin-card__author-name:focus-visible {
 
   .plugin-card__metrics {
     gap: 0.125rem;
-  }
-
-  .plugin-card__rating-pill {
-    gap: 0.125rem;
-    padding-inline: 0.125rem;
   }
 }
 

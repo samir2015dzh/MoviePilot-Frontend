@@ -63,6 +63,25 @@ interface BundleScriptConfig {
 }
 
 /**
+ * 内置插件的设置与数据页里出现、源码中扫描不到的图标（含表单清除按钮）；不打进包会改向外网图标服务请求。
+ */
+const BUILTIN_PLUGIN_MDI_ICONS: string[] = [
+  'mdi:calendar-check',
+  'mdi:cat',
+  'mdi:close-circle',
+  'mdi:cookie-off',
+  'mdi:dog',
+  'mdi:duck',
+  'mdi:emoticon-confused-outline',
+  'mdi:emoticon-cool-outline',
+  'mdi:emoticon-happy-outline',
+  'mdi:flower-tulip',
+  'mdi:panda',
+  'mdi:paw',
+  'mdi:rabbit',
+]
+
+/**
  * 官方与社区联邦插件高频使用的 MDI 图标兜底清单，确保在本地运行时壳与离线环境下零空白占位。
  */
 const PLUGIN_COMPAT_MDI_ICONS: string[] = [
@@ -182,7 +201,12 @@ const sources: BundleScriptConfig = {
     // },
   ],
 
-  icons: ['material-symbols:passkey', 'line-md:loading-twotone-loop', ...PLUGIN_COMPAT_MDI_ICONS],
+  icons: [
+    'material-symbols:passkey',
+    'line-md:loading-twotone-loop',
+    ...BUILTIN_PLUGIN_MDI_ICONS,
+    ...PLUGIN_COMPAT_MDI_ICONS,
+  ],
 
   json: [],
 }

@@ -42,7 +42,7 @@ describe('PluginCapabilitiesDialog', () => {
     mocks.getCapabilities.mockResolvedValueOnce(capabilities)
     await renderDialog()
 
-    expect(await screen.findByText('演示插件运行能力')).toBeInTheDocument()
+    expect(await screen.findByText('演示插件的命令和定时服务')).toBeInTheDocument()
     expect(screen.getByText('/demo')).toBeInTheDocument()
     expect(screen.getByText('执行演示命令')).toBeInTheDocument()
     expect(screen.getByText('每日任务').closest('.v-list-item')).toHaveTextContent("daily · cron[hour='1']")
@@ -53,14 +53,14 @@ describe('PluginCapabilitiesDialog', () => {
     mocks.getCapabilities.mockResolvedValueOnce({ commands: [], services: [] })
     await renderDialog()
 
-    expect(await screen.findByText('该插件当前没有注册命令或定时服务')).toBeInTheDocument()
+    expect(await screen.findByText('这个插件没有命令和定时服务，或者设置里的开关还没有打开')).toBeInTheDocument()
   })
 
   it('keeps failure local and retries the same plugin', async () => {
     mocks.getCapabilities.mockRejectedValueOnce(new Error('network unavailable')).mockResolvedValueOnce(capabilities)
     await renderDialog()
 
-    expect(await screen.findByText('运行能力加载失败，请稍后重试')).toBeInTheDocument()
+    expect(await screen.findByText('加载失败，请稍后重试')).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: '重试' }))
 
     await waitFor(() => expect(mocks.getCapabilities).toHaveBeenCalledTimes(2))

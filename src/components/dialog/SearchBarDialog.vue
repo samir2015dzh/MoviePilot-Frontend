@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import api from '@/api'
+import { fetchPlugins } from '@/api/plugin'
 import type { MediaDataSource, Site, Plugin, Subscribe } from '@/api/types'
 import { getNavMenus, getSettingTabs } from '@/router/i18n-menu'
 import { NavMenu } from '@/@layouts/types'
@@ -301,17 +302,13 @@ const matchedMenuItems = computed(() => {
   return []
 })
 
-// 所有插件（已安装）
+// 全部内置插件
 const pluginItems = ref<Plugin[]>([])
 
-/** 加载已安装插件，供搜索结果匹配。 */
-async function fetchInstalledPlugins() {
+/** 加载全部内置插件，供搜索结果匹配；没启用的点开后会询问是否启用。 */
+async function loadPluginItems() {
   try {
-    pluginItems.value = await api.get('plugin/', {
-      params: {
-        state: 'installed',
-      },
-    })
+    pluginItems.value = await fetchPlugins()
   } catch (error) {
     console.error(error)
   }
@@ -443,12 +440,11 @@ function searchHistory() {
   closeSearch()
 }
 
-/** 打开匹配插件的已安装详情。 */
+/** 到插件页打开匹配的插件。 */
 function showPlugin(pluginId: string) {
   router.push({
     path: `/plugins/`,
     query: {
-      tab: 'installed',
       id: pluginId,
     },
   })
@@ -505,7 +501,7 @@ onMounted(() => {
   initializeMediaSearchSources()
   // 根据权限加载不同的数据
   if (hasAdminPermission.value) {
-    fetchInstalledPlugins()
+    loadPluginItems()
   }
   if (hasSubscribePermission.value) {
     fetchSubscribes()

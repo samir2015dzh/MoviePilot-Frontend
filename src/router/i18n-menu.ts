@@ -187,14 +187,9 @@ export function getSubscribeTabs(t: Composer['t']): NavMenuTabItem[] {
 export function getPluginTabs(t: Composer['t']): NavMenuTabItem[] {
   return [
     {
-      title: t('pluginTabs.installed'),
-      tab: 'installed',
+      title: t('pluginTabs.all'),
+      tab: 'all',
       icon: 'mdi-apps',
-    },
-    {
-      title: t('pluginTabs.market'),
-      tab: 'market',
-      icon: 'mdi-shopping',
     },
   ]
 }

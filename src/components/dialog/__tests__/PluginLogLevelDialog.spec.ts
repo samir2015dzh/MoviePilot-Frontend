@@ -75,7 +75,7 @@ describe('PluginLogLevelDialog', () => {
     expect(await screen.findByText('跟随全局')).toBeInTheDocument()
     expect(screen.getByText('生效：INFO')).toBeInTheDocument()
     expect(mocks.getPluginInstanceLogLevels).toHaveBeenCalledWith('DemoPlugin')
-    expect(screen.queryByRole('button', { name: '清除覆盖' })).toBeNull()
+    expect(screen.queryByRole('button', { name: '恢复跟随全局' })).toBeNull()
   })
 
   it('提交覆盖时把失效时间送成带时区的 ISO 字符串', async () => {
@@ -115,11 +115,11 @@ describe('PluginLogLevelDialog', () => {
     await renderDialog()
 
     expect(await screen.findByText('已配置：DEBUG')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '清除覆盖' }))
+    await fireEvent.click(screen.getByRole('button', { name: '恢复跟随全局' }))
 
     await waitFor(() => expect(mocks.clearPluginInstanceLogLevel).toHaveBeenCalledWith('DemoPlugin', 'DemoPlugin'))
     expect(await screen.findByText('跟随全局')).toBeInTheDocument()
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('已清除日志等级覆盖，回落全局等级')
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('已恢复跟随全局日志等级')
   })
 
   it('设置失败时保留填写内容并报出后端原因', async () => {
