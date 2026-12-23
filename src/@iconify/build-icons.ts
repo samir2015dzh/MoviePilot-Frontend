@@ -226,7 +226,7 @@ const target = join(__dirname, 'icons-bundle.js')
  */
 // eslint-disable-next-line sonarjs/cognitive-complexity
 ;(async function () {
-  const scannedIcons = await collectUsedIcons(projectSrcDir)
+  const scannedIcons = [...(await collectUsedIcons(projectSrcDir)), ...(await collectVuetifyIcons())]
 
   if (sources.icons) {
     sources.icons.push(...scannedIcons)
@@ -402,6 +402,17 @@ async function collectUsedIcons(rootDir: string): Promise<string[]> {
   }
 
   return Array.from(icons).sort()
+}
+
+/**
+ * 收集 Vuetify 组件自带的默认图标（翻页、单选框、清除按钮等）：它们只写在 Vuetify 里，源码中扫描不到。
+ */
+async function collectVuetifyIcons(): Promise<string[]> {
+  const content = await fs.readFile(require.resolve('vuetify/iconsets/mdi'), 'utf8')
+  const icons = Array.from(content.matchAll(/'mdi-([a-z0-9-]+)'/g), match => `mdi:${match[1]}`)
+  if (!icons.length) throw new Error('Cannot find default icons of Vuetify')
+
+  return icons
 }
 
 async function walkDirectory(dir: string): Promise<string[]> {

@@ -1,22 +1,26 @@
 import FileBrowserView from '@/views/reorganize/FileBrowserView.vue'
+import { useUserStore } from '@/stores'
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   apiGet: vi.fn(),
+  apiRequest: vi.fn(),
 }))
 
 vi.mock('@/api', () => ({
   default: createDataApiMock({
     get: mocks.apiGet,
+    request: mocks.apiRequest,
   }),
 }))
 
 const FileBrowserStub = defineComponent({
   name: 'FileBrowser',
   emits: ['pathchanged'],
-  props: ['item', 'itemstack', 'storages'],
+  props: ['axios', 'item', 'itemstack', 'storages'],
   template: '<div data-testid="file-browser" />',
 })
 
@@ -27,6 +31,7 @@ function mockSettings(
   mocks.apiGet.mockImplementation((endpoint: string) => {
     if (endpoint === 'storage/options') return storages
     if (endpoint === 'download/paths') return directories
+    if (endpoint === 'storage/directories') return directories
     throw new Error(`Unexpected GET ${endpoint}`)
   })
 }
@@ -43,8 +48,46 @@ async function mountView() {
   return wrapper
 }
 
+describe('FileBrowserView access range', () => {
+  const directories = [
+    { download_path: '/media/movies', storage: 'local' },
+    { download_path: '/media/tv', storage: 'local' },
+  ]
+  const listMedia = {
+    url: '/storage/list?sort=name',
+    data: { storage: 'local', type: 'dir', name: 'media', path: '/media/' },
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    mocks.apiGet.mockReset()
+    mocks.apiRequest.mockReset().mockResolvedValue([])
+    mockSettings([{ name: '本地', type: 'local' }], directories)
+  })
+
+  it('shows the configured directories to managers instead of a forbidden parent', async () => {
+    useUserStore().superUser = false
+    const browser = (await mountView()).getComponent(FileBrowserStub)
+
+    expect(browser.props('item').path).toBe('/media/')
+    const items: Array<{ path: string }> = await browser.props('axios').request(listMedia)
+    expect(items.map(item => item.path)).toEqual(['/media/movies/', '/media/tv/'])
+    expect(mocks.apiRequest).not.toHaveBeenCalled()
+  })
+
+  it('lets superusers browse every directory through the server', async () => {
+    useUserStore().superUser = true
+    const browser = (await mountView()).getComponent(FileBrowserStub)
+
+    await browser.props('axios').request(listMedia)
+    expect(mocks.apiRequest).toHaveBeenCalledOnce()
+    expect(mocks.apiGet).not.toHaveBeenCalledWith('storage/directories', expect.anything())
+  })
+})
+
 describe('FileBrowserView initialization', () => {
   beforeEach(() => {
+    setActivePinia(createPinia())
     mocks.apiGet.mockReset()
   })
 
