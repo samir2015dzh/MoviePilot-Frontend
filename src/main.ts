@@ -4,6 +4,7 @@ import '@/@core/utils/compatibility'
 // 2. 核心插件和 UI 框架
 import { createApp, defineAsyncComponent } from 'vue'
 import vuetify from '@/plugins/vuetify'
+import { loadIconBundle } from '@/plugins/vuetify/iconBundle'
 import router from '@/router'
 import pinia from '@/stores/index'
 import i18n from '@/plugins/i18n'
@@ -37,12 +38,6 @@ function runWhenBrowserIdle(callback: () => void, timeout = 1500) {
   }
 
   globalThis.setTimeout(callback, 0)
-}
-
-function loadIconBundle() {
-  import('@/@iconify/icons-bundle').catch(error => {
-    console.error('Failed to load icon bundle', error)
-  })
 }
 
 function loadRemoteComponentsAfterLogin() {

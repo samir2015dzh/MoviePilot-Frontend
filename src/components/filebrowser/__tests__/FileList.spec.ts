@@ -233,11 +233,14 @@ describe('FileList list state', () => {
     await screen.findByText('part-0')
     expect(request).toHaveBeenCalledTimes(1)
     expect(getRequestConfig(axios, 0).params).toEqual({ page: 1, count: 200 })
-    await fireEvent.click(screen.getByRole('button', { name: '加载更多' }))
+    // 两百行里按角色查找要逐个计算按钮名称，忙的机器上会超过用例时限；这里按文字找到同一个按钮。
+    const loadMore = screen.getByText('加载更多').closest('button')
+    expect(loadMore).not.toBeNull()
+    await fireEvent.click(loadMore as HTMLButtonElement)
     expect(await screen.findByText('last-part')).toBeInTheDocument()
     expect(screen.getByText('part-0')).toBeInTheDocument()
     expect(getRequestConfig(axios, 1).params).toEqual({ page: 2, count: 200 })
-    expect(screen.queryByRole('button', { name: '加载更多' })).not.toBeInTheDocument()
+    expect(screen.queryByText('加载更多')).not.toBeInTheDocument()
   })
 
   it('uses the endpoint method, sort URL and current file item payload, then renders directories before files', async () => {

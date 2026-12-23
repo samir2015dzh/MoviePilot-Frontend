@@ -46,9 +46,9 @@ describe('PluginDataSummaryDialog', () => {
     mocks.getSummary.mockResolvedValueOnce(summary)
     await renderDialog()
 
-    expect(await screen.findByText('演示插件数据诊断')).toBeInTheDocument()
+    expect(await screen.findByText('演示插件已保存的数据')).toBeInTheDocument()
     expect(screen.getByText('api_token')).toBeInTheDocument()
-    expect(screen.getByText('敏感键')).toBeInTheDocument()
+    expect(screen.getByText('敏感内容')).toBeInTheDocument()
     expect(screen.getByText('history')).toBeInTheDocument()
     expect(screen.queryByText('secret-token')).not.toBeInTheDocument()
     expect(mocks.getSummary).toHaveBeenCalledWith('DemoPlugin')
@@ -58,14 +58,14 @@ describe('PluginDataSummaryDialog', () => {
     mocks.getSummary.mockResolvedValueOnce({ ...summary, count: 0, total_chars: 0, keys: [] })
     await renderDialog()
 
-    expect(await screen.findByText('该插件当前没有持久化数据')).toBeInTheDocument()
+    expect(await screen.findByText('这个插件还没有保存数据')).toBeInTheDocument()
   })
 
   it('retries the same plugin after a local load failure', async () => {
     mocks.getSummary.mockRejectedValueOnce(new Error('network unavailable')).mockResolvedValueOnce(summary)
     await renderDialog()
 
-    expect(await screen.findByText('数据摘要加载失败，请稍后重试')).toBeInTheDocument()
+    expect(await screen.findByText('加载失败，请稍后重试')).toBeInTheDocument()
     await fireEvent.click(screen.getByRole('button', { name: '重试' }))
 
     await waitFor(() => expect(mocks.getSummary).toHaveBeenCalledTimes(2))

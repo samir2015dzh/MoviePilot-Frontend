@@ -67,7 +67,6 @@ const systemSettingsDefaults = {
     DB_BACKUP_MAX_COUNT: 30,
     DB_BACKUP_ON_UPGRADE: true,
     // 媒体
-    RECOGNIZE_PLUGIN_FIRST: false,
     MEDIA_RECOGNIZE_SHARE: true,
     TMDB_API_DOMAIN: null,
     TMDB_API_KEY: null,
@@ -84,7 +83,6 @@ const systemSettingsDefaults = {
     // 网络
     PROXY_HOST: null,
     GITHUB_PROXY: null,
-    PIP_PROXY: null,
     SECURITY_IMAGE_DOMAINS: [] as string[],
     IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: [] as string[],
     // 日志
@@ -94,9 +92,7 @@ const systemSettingsDefaults = {
     LOG_BACKUP_COUNT: '3',
     LOG_FILE_FORMAT: '【%(levelname)s】%(asctime)s - %(message)s',
     // 实验室
-    PLUGIN_AUTO_RELOAD: false,
     API_DOCS_ENABLE: false,
-    PLUGIN_LOCAL_REPO_PATHS: '',
     RUST_ACCEL: false,
     ENCODING_DETECTION_PERFORMANCE_MODE: true,
     TRANSFER_THREADS: 1,
@@ -617,19 +613,6 @@ const githubMirrorsItems: string[] = [
   // str: 'https://ghp.ci/', // GitHub Proxy 子站
 ]
 
-// 预设部分PIP镜像站
-const pipMirrorsItems = [
-  'https://mirrors.tuna.tsinghua.edu.cn/pypi/web/simple', // 清华大学
-  'https://pypi.mirrors.ustc.edu.cn/simple', // 中国科技大学
-  'https://mirrors.pku.edu.cn/pypi/web/simple', // 北京大学
-  'https://mirrors.aliyun.com/pypi/simple', // 阿里云
-  'https://mirrors.cloud.tencent.com/pypi/simple', // 腾讯云
-  'https://mirrors.163.com/pypi/simple', // 网易云
-  'https://pypi.doubanio.com/simple', // 豆瓣
-  'https://mirrors.hust.edu.cn/pypi/web/simple', // 华中理工大学
-  'https://mirrors.bfsu.edu.cn/pypi/web/simple', // 北京外国语大学
-]
-
 // Github加速代理显示处理
 const githubProxyDisplay = computed({
   get: () => {
@@ -637,16 +620,6 @@ const githubProxyDisplay = computed({
   },
   set: val => {
     SystemSettings.value.Advanced.GITHUB_PROXY = val === null ? '' : val
-  },
-})
-
-// PIP加速代理显示处理
-const pipProxyDisplay = computed({
-  get: () => {
-    return SystemSettings.value.Advanced.PIP_PROXY || null
-  },
-  set: val => {
-    SystemSettings.value.Advanced.PIP_PROXY = val === null ? '' : val
   },
 })
 
@@ -1153,14 +1126,6 @@ useSilentSettingRefresh(
                   </VCol>
                   <VCol cols="12" md="6">
                     <VSwitch
-                      v-model="SystemSettings.Advanced.RECOGNIZE_PLUGIN_FIRST"
-                      :label="t('setting.system.recognizePluginFirst')"
-                      :hint="t('setting.system.recognizePluginFirstHint')"
-                      persistent-hint
-                    />
-                  </VCol>
-                  <VCol cols="12" md="6">
-                    <VSwitch
                       v-model="SystemSettings.Advanced.MEDIA_RECOGNIZE_SHARE"
                       :label="t('setting.system.mediaRecognizeShare')"
                       :hint="t('setting.system.mediaRecognizeShareHint')"
@@ -1393,18 +1358,6 @@ useSilentSettingRefresh(
                     :items="githubMirrorsItems"
                     clearable
                     prepend-inner-icon="mdi-github"
-                  />
-                </VCol>
-                <VCol cols="12">
-                  <VCombobox
-                    v-model="pipProxyDisplay"
-                    :label="t('setting.system.pipProxy')"
-                    :placeholder="t('setting.system.pipProxyPlaceholder')"
-                    :hint="t('setting.system.pipProxyHint')"
-                    persistent-hint
-                    :items="pipMirrorsItems"
-                    clearable
-                    prepend-inner-icon="mdi-package"
                   />
                 </VCol>
               </VRow>
@@ -1760,15 +1713,6 @@ useSilentSettingRefresh(
               <VRow>
                 <VCol cols="12" md="6">
                   <VTextField
-                    v-model="SystemSettings.Advanced.PLUGIN_LOCAL_REPO_PATHS"
-                    :label="t('setting.system.pluginLocalRepoPaths')"
-                    :hint="t('setting.system.pluginLocalRepoPathsHint')"
-                    persistent-hint
-                    prepend-inner-icon="mdi-folder"
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField
                     v-model.number="SystemSettings.Advanced.TRANSFER_THREADS"
                     :label="t('setting.system.transferThreads')"
                     :hint="t('setting.system.transferThreadsHint')"
@@ -1861,14 +1805,6 @@ useSilentSettingRefresh(
                     v-model="SystemSettings.Advanced.TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION"
                     :label="t('setting.system.transferSuccessNotificationAggregation')"
                     :hint="t('setting.system.transferSuccessNotificationAggregationHint')"
-                    persistent-hint
-                  />
-                </VCol>
-                <VCol cols="12" md="6">
-                  <VSwitch
-                    v-model="SystemSettings.Advanced.PLUGIN_AUTO_RELOAD"
-                    :label="t('setting.system.pluginAutoReload')"
-                    :hint="t('setting.system.pluginAutoReloadHint')"
                     persistent-hint
                   />
                 </VCol>

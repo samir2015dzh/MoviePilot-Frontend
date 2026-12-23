@@ -56,7 +56,7 @@ MoviePilot 同时承载影视海报浏览与全天候自动化运维。海报与
 
 1. **海报与封面媒体卡**（`MediaCard`、`PosterCard`、`BackdropCard`、`PlayingBackdropCard` 等全铺实图卡） 底部叠 `media-scrim` 渐变遮罩，文字固定使用 `on-media`，无图占位回退到标准 `card`。
 2. **影像底图运维卡**（`SubscribeCard`、`DownloadingCard`、`LibraryCard` 等） 剧照加载成功时走 `media-scrim`、`on-media` 与烟熏暗底镜头徽标，未加载或无图态回退到标准 `card` 与语义前景。
-3. **品牌色插件卡**（`PluginCard`、`PluginAppCard`） 插件卡保持整卡一体材质（浅色局部图标柔光、深色透光渐变，创作者铭牌栏靠留白与字阶分层）。
+3. **品牌色插件卡**（`PluginCard`） 插件卡保持整卡一体材质（浅色局部图标柔光、深色透光渐变，创作者铭牌栏靠留白与字阶分层）。
 4. **彩色配置摘要卡**（存储、下载器、媒体服务器、通知、规则组卡片） 沿用 `.app-card-colorful` 紧凑摘要骨架与统一内边距。
 5. **高密度工作台与资源面板**（资源搜索种子行、整理历史、文件浏览、日志、缓存） 面板外框复用 `card`，工具栏与表头复用 `muted`，种子属性标签统一消费语义柔和胶囊（`*-soft` 与 `*-border`），不硬编码实底彩色色块。
 6. **分组设置卡片**（各系统设置页与 `.app-grouped-list`） 桌面端使用标准 `card` 圆角与内部分隔线，移动端小屏表单行使用 `.app-responsive-input` 左说明右控件紧凑排版。

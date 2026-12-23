@@ -10,9 +10,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   accentFromImage: vi.fn(),
-  apiDelete: vi.fn(),
   apiGet: vi.fn(),
-  apiPost: vi.fn(),
   confirm: vi.fn(),
   dialogCloses: [] as Array<ReturnType<typeof vi.fn>>,
   dialogUpdates: [] as Array<ReturnType<typeof vi.fn>>,
@@ -25,9 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('@/api', () => ({
   default: createDataApiMock({
-    delete: mocks.apiDelete,
     get: mocks.apiGet,
-    post: mocks.apiPost,
   }),
 }))
 
@@ -58,6 +54,8 @@ const plugin: Plugin = {
   plugin_version: '1.0.0',
   plugin_author: 'MoviePilot',
   installed: true,
+  is_enabled: true,
+  runtime_status: 'active',
   state: true,
 }
 
@@ -77,9 +75,7 @@ async function openAdvancedActions(container: Element) {
 describe('PluginCard lifecycle actions', () => {
   beforeEach(() => {
     mocks.accentFromImage.mockReset().mockResolvedValue('#123456')
-    mocks.apiDelete.mockReset()
     mocks.apiGet.mockReset()
-    mocks.apiPost.mockReset()
     mocks.confirm.mockReset().mockResolvedValue(true)
     mocks.dialogCloses.length = 0
     mocks.dialogUpdates.length = 0
@@ -101,68 +97,20 @@ describe('PluginCard lifecycle actions', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
-  it('refreshes plugin sidebar navigation after uninstall succeeds', async () => {
-    mocks.apiDelete.mockResolvedValue({ success: true })
-    const { container, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
-    const sidebarStore = usePluginSidebarNavStore(pinia)
-    vi.mocked(sidebarStore.ensureSidebarNav).mockResolvedValue(undefined)
-
-    const menuButton = container.querySelector<HTMLButtonElement>('.v-card .v-btn')
-    expect(menuButton).not.toBeNull()
-    await fireEvent.click(menuButton!)
-    await fireEvent.click(await screen.findByText('卸载'))
-
-    await waitFor(() => expect(mocks.apiDelete).toHaveBeenCalledWith('plugin/DemoPlugin'))
-    await waitFor(() => expect(sidebarStore.ensureSidebarNav).toHaveBeenCalledWith(true))
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 卸载成功！')
-    expect(mocks.dialogCloses[0]).toHaveBeenCalled()
-  })
-
-  it('honors uninstall cancellation and preserves the card on business failure', async () => {
-    mocks.confirm.mockResolvedValueOnce(false)
-    const cancelled = await renderWithProviders(PluginCard, { props: { plugin } })
-    await fireEvent.click(cancelled.container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('卸载'))
-    expect(mocks.apiDelete).not.toHaveBeenCalled()
-    cancelled.unmount()
-
-    mocks.confirm.mockResolvedValueOnce(true)
-    mocks.apiDelete.mockResolvedValueOnce({ success: false, message: '仍有任务运行' })
-    const failed = await renderWithProviders(PluginCard, { props: { plugin } })
-    await fireEvent.click(failed.container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('卸载'))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('插件 演示插件 卸载失败：仍有任务运行'))
-    expect(failed.emitted()).not.toHaveProperty('remove')
-    expect(failed.container.querySelector('.plugin-card-hover-area')).not.toBeNull()
-  })
-
-  it('reports uninstall HTTP failures and always closes progress', async () => {
-    mocks.apiDelete.mockRejectedValue(new Error('network unavailable'))
-    const { container, emitted } = await renderWithProviders(PluginCard, { props: { plugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('卸载'))
-
-    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith(expect.stringContaining('卸载失败')))
-    expect(mocks.dialogCloses[0]).toHaveBeenCalled()
-    expect(emitted()).not.toHaveProperty('remove')
-  })
-
   it('resets plugin data only after confirmation and refreshes navigation on success', async () => {
     mocks.apiGet.mockResolvedValue({ success: true })
     const { container, emitted, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
     const sidebarStore = usePluginSidebarNavStore(pinia)
     vi.mocked(sidebarStore.ensureSidebarNav).mockResolvedValue(undefined)
 
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
     await fireEvent.click(await screen.findByText('重置'))
 
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('plugin/reset/DemoPlugin'))
     expect(mocks.confirm).toHaveBeenCalledWith(
       expect.objectContaining({ content: expect.stringContaining('演示插件') }),
     )
-    expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 数据已重置')
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 已重置')
     expect(sidebarStore.ensureSidebarNav).toHaveBeenCalledWith(true)
     expect(emitted().save).toHaveLength(1)
   })
@@ -170,7 +118,7 @@ describe('PluginCard lifecycle actions', () => {
   it('reports reset business and HTTP failures without emitting save', async () => {
     mocks.apiGet.mockResolvedValueOnce({ success: false, message: '无法清理数据' })
     const businessFailed = await renderWithProviders(PluginCard, { props: { plugin } })
-    await fireEvent.click(businessFailed.container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
+    await fireEvent.click(businessFailed.container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
     await fireEvent.click(await screen.findByText('重置'))
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('插件 演示插件 重置失败：无法清理数据'))
     expect(businessFailed.emitted()).not.toHaveProperty('save')
@@ -178,277 +126,10 @@ describe('PluginCard lifecycle actions', () => {
 
     mocks.apiGet.mockRejectedValueOnce(new Error('network unavailable'))
     const httpFailed = await renderWithProviders(PluginCard, { props: { plugin } })
-    await fireEvent.click(httpFailed.container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
+    await fireEvent.click(httpFailed.container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
     await fireEvent.click(await screen.findByText('重置'))
     await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('插件 演示插件 重置失败：服务器连接失败'))
     expect(httpFailed.emitted()).not.toHaveProperty('save')
-  })
-
-  it('delegates a confirmed Release update to the list transaction owner', async () => {
-    const updatablePlugin = {
-      ...plugin,
-      has_update: true,
-      repo_url: 'https://github.com/example/plugins',
-    }
-    const { container, emitted } = await renderWithProviders(PluginCard, {
-      props: { plugin: updatablePlugin },
-    })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('更新'))
-    const versionEvents = mocks.openSharedDialog.mock.calls[0][2] as {
-      update: (releaseVersion?: string, repoUrl?: string) => Promise<void>
-    }
-    await versionEvents.update('0.9.0', 'https://github.com/example/releases')
-
-    expect(mocks.confirm).toHaveBeenCalledWith(expect.objectContaining({ content: expect.stringContaining('v0.9.0') }))
-    expect(emitted().update).toEqual([[updatablePlugin, '0.9.0', 'https://github.com/example/releases']])
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('plugin/install/DemoPlugin', expect.anything())
-    expect(mocks.toastSuccess).not.toHaveBeenCalled()
-    expect(mocks.dialogCloses[0]).toHaveBeenCalled()
-  })
-
-  it('keeps the latest update action when opening version history', async () => {
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('版本历史'))
-
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-    expect(mocks.openSharedDialog.mock.calls[0][1]).toMatchObject({
-      plugin,
-      showUpdateAction: true,
-    })
-  })
-
-  it('marks a plugin whose native dependency update requires a restart without blocking its actions', async () => {
-    const { container, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
-    const runtimeStore = usePluginRuntimeStore(pinia)
-    runtimeStore.summary = {
-      failed_count: 0,
-      generation: 2,
-      pending_count: 0,
-      ready: true,
-      restart_required_plugin_ids: ['DemoPlugin'],
-    }
-
-    expect(await screen.findByText('重启后生效')).toBeInTheDocument()
-    expect(container.querySelector('.plugin-card')).not.toHaveClass('plugin-card--runtime-blocked')
-    expect(container.querySelector('.plugin-card__runtime-state')).toBeNull()
-  })
-
-  it('attributes a free-threaded GIL fallback to the plugin ahead of the restart badge', async () => {
-    const { container, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
-    const runtimeStore = usePluginRuntimeStore(pinia)
-    runtimeStore.summary = {
-      failed_count: 0,
-      generation: 3,
-      pending_count: 0,
-      ready: true,
-      restart_required_plugin_ids: ['DemoPlugin'],
-      gil_enabled_plugin_ids: ['DemoPlugin'],
-    }
-
-    expect(await screen.findByText('GIL 回退（v3t）')).toBeInTheDocument()
-    expect(screen.queryByText('重启后生效')).toBeNull()
-    expect(container.querySelector('.plugin-card')).not.toHaveClass('plugin-card--runtime-blocked')
-  })
-
-  it('does not mark other plugins when a different plugin caused the GIL fallback', async () => {
-    const { pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
-    const runtimeStore = usePluginRuntimeStore(pinia)
-    runtimeStore.summary = {
-      failed_count: 0,
-      generation: 3,
-      pending_count: 0,
-      ready: true,
-      restart_required_plugin_ids: [],
-      gil_enabled_plugin_ids: ['OtherPlugin'],
-    }
-    await Promise.resolve()
-
-    expect(screen.queryByText('GIL 回退（v3t）')).toBeNull()
-  })
-
-  it('shows the same card-level busy state for updates without opening a progress dialog', async () => {
-    const updatablePlugin = { ...plugin, has_update: true }
-    const { container } = await renderWithProviders(PluginCard, {
-      props: { installing: true, plugin: updatablePlugin, updating: true },
-    })
-
-    expect(await screen.findByText('正在更新 演示插件 ...')).toBeInTheDocument()
-    expect(container.querySelector('.plugin-card__runtime-state .v-progress-circular')).toBeInTheDocument()
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
-  })
-
-  it('shows the repository type and keeps bound updates on the version history flow', async () => {
-    const updatablePlugin: Plugin = {
-      ...plugin,
-      has_update: true,
-      update_candidate: {
-        source_type: 'third_party',
-        source_key: 'github:example/plugins',
-        repo_url: 'https://github.com/example/plugins',
-        version: '2.0.0',
-        is_bound: true,
-      },
-    }
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin: updatablePlugin } })
-
-    await fireEvent.mouseEnter(screen.getByLabelText('有更新'))
-    expect(await screen.findByText('example/plugins 有可直接安装的新版本 v2.0.0')).toBeInTheDocument()
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('更新'))
-
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('plugin/history/DemoPlugin', expect.anything())
-  })
-
-  it('opens repository selection for an update published by another repository', async () => {
-    const updatablePlugin: Plugin = {
-      ...plugin,
-      has_update: true,
-      update_candidate: {
-        source_type: 'official',
-        source_key: 'github:jxxghp/moviepilot-plugins',
-        repo_url: 'https://github.com/jxxghp/MoviePilot-Plugins',
-        version: '2.0.0',
-        is_bound: false,
-      },
-    }
-    mocks.apiGet.mockResolvedValue(updatablePlugin)
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin: updatablePlugin } })
-
-    await fireEvent.mouseEnter(screen.getByLabelText('有更新'))
-    expect(await screen.findByText('jxxghp/moviepilot-plugins 有新版本 v2.0.0，需要确认更换仓库')).toBeInTheDocument()
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('查看更新'))
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-
-    expect(mocks.apiGet).toHaveBeenCalledWith('plugin/history/DemoPlugin', {
-      params: { force: true },
-    })
-    expect(mocks.openSharedDialog.mock.calls[0][1]).toMatchObject({
-      initialSourceSelectionOpen: true,
-      plugin: expect.objectContaining({ id: 'DemoPlugin' }),
-    })
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('plugin/install/DemoPlugin', expect.anything())
-  })
-
-  it('prioritizes repository confirmation over the update marker', async () => {
-    await renderWithProviders(PluginCard, {
-      props: {
-        plugin: {
-          ...plugin,
-          has_update: true,
-          source_binding_status: 'binding_required',
-        },
-      },
-    })
-
-    expect(screen.getByText('需确认仓库')).toBeInTheDocument()
-    expect(screen.queryByLabelText('有更新')).not.toBeInTheDocument()
-    await fireEvent.mouseEnter(screen.getByText('需确认仓库'))
-    expect(await screen.findByText('该插件尚未绑定仓库，请在「关于」中确认')).toBeInTheDocument()
-  })
-
-  it('forwards a confirmed repository change to the list transaction owner', async () => {
-    mocks.apiGet.mockResolvedValue(plugin)
-    const { container, emitted } = await renderWithProviders(PluginCard, { props: { plugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('关于'))
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    const detailEvents = mocks.openSharedDialog.mock.calls[0][2] as {
-      sourceTransition: (transition: { action: 'change'; expected_revision: number; repo_url: string }) => void
-    }
-    detailEvents.sourceTransition({
-      action: 'change',
-      expected_revision: 7,
-      repo_url: 'https://github.com/example/target',
-    })
-
-    expect(emitted().sourceTransition).toContainEqual([
-      plugin,
-      {
-        action: 'change',
-        expected_revision: 7,
-        repo_url: 'https://github.com/example/target',
-      },
-    ])
-  })
-
-  it('opens about immediately and enriches the same dialog after history loads', async () => {
-    let resolveHistory!: (value: Plugin) => void
-    mocks.apiGet.mockImplementation(
-      () =>
-        new Promise<Plugin>(resolve => {
-          resolveHistory = resolve
-        }),
-    )
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('关于'))
-
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-    expect(mocks.openSharedDialog.mock.calls[0][1]).toMatchObject({ plugin })
-    const controller = mocks.openSharedDialog.mock.results[0].value as {
-      updateProps: ReturnType<typeof vi.fn>
-    }
-    expect(controller.updateProps).not.toHaveBeenCalled()
-
-    resolveHistory({ ...plugin, plugin_desc: '市场补充详情' })
-    await waitFor(() =>
-      expect(controller.updateProps).toHaveBeenCalledWith({
-        plugin: expect.objectContaining({ plugin_desc: '市场补充详情' }),
-      }),
-    )
-  })
-
-  it('blocks an incompatible latest update without sending a request', async () => {
-    const updatablePlugin = {
-      ...plugin,
-      has_update: true,
-      system_version_compatible: false,
-      system_version_message: '需要更高版本',
-    }
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin: updatablePlugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('更新'))
-    const versionEvents = mocks.openSharedDialog.mock.calls[0][2] as { update: () => Promise<void> }
-    await versionEvents.update()
-
-    expect(mocks.toastError).toHaveBeenCalledWith('需要更高版本')
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('plugin/install/DemoPlugin', expect.anything())
-  })
-
-  it('blocks an update on a runtime the plugin declares unsupported', async () => {
-    // v3t 上不兼容的原因要如实说明，不能被报成主程序版本问题
-    const updatablePlugin = {
-      ...plugin,
-      has_update: true,
-      runtime_compatible: false,
-      runtime_message: '插件声明不支持 free-threaded 运行时（v3t）',
-    }
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin: updatablePlugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    await fireEvent.click(await screen.findByText('更新'))
-    const versionEvents = mocks.openSharedDialog.mock.calls[0][2] as { update: () => Promise<void> }
-    await versionEvents.update()
-
-    expect(mocks.toastError).toHaveBeenCalledWith('插件声明不支持 free-threaded 运行时（v3t）')
-    expect(mocks.apiGet).not.toHaveBeenCalledWith('plugin/install/DemoPlugin', expect.anything())
-  })
-
-  it('no longer offers the removed plugin clone action in the card menu', async () => {
-    const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
-
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
-    expect(await screen.findByText('卸载')).toBeInTheDocument()
-    expect(screen.queryByText('分身')).not.toBeInTheDocument()
   })
 
   it('opens data and config surfaces with reciprocal switch contracts', async () => {
@@ -505,7 +186,7 @@ describe('PluginCard lifecycle actions', () => {
 
   it('opens the shared log dialog from the menu', async () => {
     const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
-    await fireEvent.click(container.querySelector<HTMLButtonElement>('.v-card .v-btn')!)
+    await fireEvent.click(container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
     await fireEvent.click(await screen.findByText('查看日志'))
 
     expect(mocks.openSharedDialog).toHaveBeenCalledWith(
@@ -519,9 +200,9 @@ describe('PluginCard lifecycle actions', () => {
   it('opens the shared read-only runtime capabilities dialog from the menu', async () => {
     const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
-    expect(screen.queryByText('运行能力')).not.toBeInTheDocument()
+    expect(screen.queryByText('命令和定时服务')).not.toBeInTheDocument()
     await fireEvent.click(await screen.findByTestId('plugin-advanced-menu'))
-    await fireEvent.click(await screen.findByText('运行能力'))
+    await fireEvent.click(await screen.findByText('命令和定时服务'))
 
     expect(mocks.openSharedDialog).toHaveBeenCalledWith(
       expect.any(Object),
@@ -534,7 +215,7 @@ describe('PluginCard lifecycle actions', () => {
   it('opens the shared redacted data diagnostics dialog from the menu', async () => {
     const { container } = await renderWithProviders(PluginCard, { props: { plugin } })
     await openAdvancedActions(container)
-    await fireEvent.click(await screen.findByText('数据诊断'))
+    await fireEvent.click(await screen.findByText('已保存的数据'))
 
     expect(mocks.openSharedDialog).toHaveBeenCalledWith(
       expect.any(Object),
@@ -620,160 +301,132 @@ describe('PluginCard lifecycle actions', () => {
 
   it('opens plugin detail from an external action exactly once', async () => {
     const { emitted, rerender } = await renderWithProviders(PluginCard, {
-      props: { plugin, action: false },
+      props: { plugin },
     })
 
-    await rerender({ plugin, action: true })
+    await rerender({ plugin, action: 'detail' })
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
     expect(emitted().actionDone).toHaveLength(1)
   })
 
-  it('keeps the card in installation progress after the runtime becomes active', async () => {
-    const pending = await renderWithProviders(PluginCard, {
-      props: {
-        installing: true,
-        plugin: { ...plugin, runtime_status: 'active' },
-      },
-    })
+  it('要求打开设置时，带数据页的插件也直接打开设置', async () => {
+    const withPage = { ...plugin, has_page: true, state: false }
+    const { emitted, rerender } = await renderWithProviders(PluginCard, { props: { plugin: withPage } })
 
-    expect(screen.getByText('正在安装插件...')).toBeInTheDocument()
-    await fireEvent.click(pending.container.querySelector('.v-card')!)
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
+    await rerender({ plugin: withPage, action: 'settings' })
+    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
+    expect(mocks.openSharedDialog.mock.calls[0][3]).toEqual({ closeOn: ['close', 'save', 'switch'] })
+    expect(emitted().actionDone).toHaveLength(1)
   })
 
-  it('distinguishes a running recovery from a settled unavailable plugin', async () => {
-    const recovering = await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'dependency_pending' },
-        runtimeSettling: true,
-      },
-    })
-    expect(screen.getByText('正在安装插件依赖')).toBeInTheDocument()
-    await fireEvent.click(recovering.container.querySelector('.v-card')!)
-    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
-    recovering.unmount()
-
-    await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'dependency_pending' },
-        runtimeSettling: false,
-      },
-    })
-    expect(screen.getByText('插件依赖未就绪')).toBeInTheDocument()
-  })
-
-  it('uses the host policy and load failure copy for terminal runtime states', async () => {
-    const blocked = await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'blocked_by_policy' },
-        runtimeSettling: false,
-      },
-    })
-    expect(screen.getByText('未通过用户认证，请查看日志')).toBeInTheDocument()
-    blocked.unmount()
-
-    await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'load_failed' },
-        runtimeSettling: false,
-      },
-    })
-    expect(screen.getByText('插件加载失败，请查看日志')).toBeInTheDocument()
-  })
-
-  it('explains an incompatible runtime instead of leaving a silent card', async () => {
-    // 已安装插件在 v3t 上被跳过加载时，卡片必须说明不支持，而不是既不运行也不解释
-    await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'incompatible_runtime' },
-        runtimeSettling: false,
-      },
-    })
-    expect(screen.getByText('插件不支持当前运行时（v3t）')).toBeInTheDocument()
-  })
-
-  it('shows a retry action for startup synchronization failures', async () => {
-    await renderWithProviders(PluginCard, {
-      props: {
-        plugin: { ...plugin, runtime_status: 'sync_failed' },
-        runtimeSettling: false,
-      },
-    })
-
-    expect(screen.getByText('插件同步失败，请重试')).toBeInTheDocument()
-    await fireEvent.click(screen.getByRole('button', { name: '重试' }))
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-  })
-
-  it('softens inactive cards and lets clicking the update capsule open the update flow directly', async () => {
-    const updatableInactivePlugin: Plugin = {
-      ...plugin,
-      state: false,
-      has_update: true,
-      average_rating: 4.8,
-      rating_count: 19,
-      update_candidate: {
-        source_type: 'official',
-        source_key: 'github:jxxghp/moviepilot-plugins',
-        repo_url: 'https://github.com/jxxghp/MoviePilot-Plugins',
-        version: '2.1.0',
-        is_bound: false,
-      },
-    }
-    mocks.apiGet.mockResolvedValue(updatableInactivePlugin)
-    const { container, rerender } = await renderWithProviders(PluginCard, {
-      props: { plugin: updatableInactivePlugin },
-    })
-
-    expect(container.querySelector('.plugin-card')).toHaveClass('plugin-card--inactive')
-    expect(screen.getByLabelText('4.8 分，共 19 人评分')).toBeInTheDocument()
-
-    await fireEvent.click(screen.getByLabelText('有更新'))
-    expect(mocks.openSharedDialog).toHaveBeenCalledOnce()
-    expect(mocks.openSharedDialog.mock.calls[0][1]).toMatchObject({
-      initialSourceSelectionOpen: true,
-      plugin: expect.objectContaining({ id: 'DemoPlugin' }),
-    })
-
-    await rerender({ plugin: { ...updatableInactivePlugin, state: true } })
-    expect(container.querySelector('.plugin-card')).not.toHaveClass('plugin-card--inactive')
-  })
-
-  it('anchors version in the top-right header slot, merges it into the update pill when updatable, and formats co-authors compactly', async () => {
+  it('在卡片右上角显示版本，联合署名只显示第一位作者和人数', async () => {
     const { container, rerender } = await renderWithProviders(PluginCard, {
       props: {
-        count: 185000,
-        plugin: {
-          ...plugin,
-          plugin_name: '订阅助手（增强版）',
-          plugin_version: '0.7.11',
-          has_update: false,
-          plugin_author: 'InfinityPacer,Kurisu',
-          author_url: 'https://github.com/InfinityPacer',
-        },
+        plugin: { ...plugin, plugin_version: 'v0.7.11', plugin_author: 'InfinityPacer,Kurisu' },
       },
     })
 
-    expect(container.querySelector('.plugin-card__header')).toHaveTextContent('订阅助手（增强版）')
     expect(container.querySelector('.plugin-card__version-pill')).toHaveTextContent('v0.7.11')
+    expect(screen.getByText('InfinityPacer +1')).toHaveAttribute('title', 'InfinityPacer · Kurisu')
 
-    const authorLink = screen.getByText('InfinityPacer +1')
-    expect(authorLink).toHaveAttribute('title', 'InfinityPacer · Kurisu')
-    expect(container.querySelector('.download-count')).toHaveTextContent('185k')
-
-    await rerender({
-      count: 13000,
-      plugin: {
-        ...plugin,
-        plugin_version: undefined,
-        version: 'v1.2.3',
-        has_update: true,
-        plugin_author: 'InfinityPacer，Kurisu,MoviePilot',
-      } as Plugin,
-    })
+    await rerender({ plugin: { ...plugin, plugin_version: undefined } })
     expect(container.querySelector('.plugin-card__version-pill')).toBeNull()
-    expect(container.querySelector('.plugin-card__status--update')).toHaveTextContent('v1.2.3')
-    expect(screen.getByText('InfinityPacer +2')).toHaveAttribute('title', 'InfinityPacer · Kurisu · MoviePilot')
-    expect(container.querySelector('.download-count')).toHaveTextContent('13k')
+  })
+
+  it('没启用过的内置插件只提供启用按钮，不显示菜单', async () => {
+    const { container, emitted } = await renderWithProviders(PluginCard, {
+      props: { plugin: { ...plugin, installed: false, is_enabled: false, runtime_status: undefined, state: false } },
+    })
+
+    expect(container.querySelector('.plugin-card__menu')).toBeNull()
+    await fireEvent.click(screen.getByRole('button', { name: '启用' }))
+
+    expect(emitted().toggleEnabled).toEqual([[true]])
+    expect(mocks.confirm).not.toHaveBeenCalled()
+  })
+
+  it('点击没启用的卡片先询问，取消时不启用也不打开设置', async () => {
+    const disabled = { ...plugin, is_enabled: false, runtime_status: undefined, state: false }
+    mocks.confirm.mockResolvedValueOnce(false)
+    const { container, emitted } = await renderWithProviders(PluginCard, { props: { plugin: disabled } })
+
+    await fireEvent.click(container.querySelector('.v-card')!)
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce())
+    expect(emitted()).not.toHaveProperty('toggleEnabled')
+
+    await fireEvent.click(container.querySelector('.v-card')!)
+    await waitFor(() => expect(emitted().toggleEnabled).toEqual([[true]]))
+    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
+  })
+
+  it('停用前要确认，停用后的菜单不再提供数据和设置', async () => {
+    mocks.confirm.mockResolvedValueOnce(false)
+    const { container, emitted, rerender } = await renderWithProviders(PluginCard, {
+      props: { plugin: { ...plugin, has_page: true } },
+    })
+    const menu = container.querySelector<HTMLButtonElement>('.plugin-card__menu')!
+    await fireEvent.click(menu)
+    expect(await screen.findByText('查看数据')).toBeInTheDocument()
+    await fireEvent.click(screen.getByText('停用'))
+    await waitFor(() => expect(mocks.confirm).toHaveBeenCalledOnce())
+    expect(emitted()).not.toHaveProperty('toggleEnabled')
+
+    await fireEvent.click(menu)
+    await fireEvent.click(await screen.findByText('停用'))
+    await waitFor(() => expect(emitted().toggleEnabled).toEqual([[false]]))
+
+    await rerender({ plugin: { ...plugin, has_page: true, is_enabled: false, runtime_status: undefined } })
+    await waitFor(() => expect(screen.queryByText('查看数据')).not.toBeInTheDocument())
+    expect(screen.queryByText('设置')).not.toBeInTheDocument()
+    expect(screen.queryByText('停用')).not.toBeInTheDocument()
+  })
+
+  it('启停进行中显示进度，不接受点击和重复启用', async () => {
+    const disabled = { ...plugin, is_enabled: false, runtime_status: undefined, state: false }
+    const { container, emitted, rerender } = await renderWithProviders(PluginCard, {
+      props: { plugin: disabled, switching: true },
+    })
+
+    expect(screen.getByRole('status')).toHaveTextContent('正在启用')
+    expect(screen.getByRole('button', { name: '启用' })).toBeDisabled()
+    await fireEvent.click(container.querySelector('.v-card')!)
+    expect(mocks.confirm).not.toHaveBeenCalled()
+    expect(emitted()).not.toHaveProperty('toggleEnabled')
+
+    await rerender({ plugin, switching: true })
+    expect(screen.getByRole('status')).toHaveTextContent('正在停用')
+  })
+
+  it('区分正在加载、需要用户认证和加载失败，三种状态都不打开设置', async () => {
+    const { container, pinia, rerender } = await renderWithProviders(PluginCard, {
+      props: { plugin: { ...plugin, runtime_status: 'ready' } },
+    })
+    const runtimeStore = usePluginRuntimeStore(pinia)
+    runtimeStore.summary = { failed_count: 0, generation: 1, pending_count: 0, ready: false }
+    expect(await screen.findByText('正在加载')).toBeInTheDocument()
+
+    // 启动时还没轮到加载的插件没有状态
+    await rerender({ plugin: { ...plugin, runtime_status: undefined } })
+    expect(screen.getByText('正在加载')).toBeInTheDocument()
+
+    runtimeStore.summary = { failed_count: 1, generation: 2, pending_count: 0, ready: true }
+    expect(await screen.findByText('加载失败，请查看日志')).toBeInTheDocument()
+
+    await rerender({ plugin: { ...plugin, runtime_status: 'blocked_by_policy' } })
+    expect(screen.getByText('需要先完成用户认证才能使用')).toBeInTheDocument()
+    await fireEvent.click(container.querySelector('.v-card')!)
+    expect(mocks.openSharedDialog).not.toHaveBeenCalled()
+  })
+
+  it('已启用但还没开始工作时如实标出，不显示成运行中', async () => {
+    const { container, rerender } = await renderWithProviders(PluginCard, {
+      props: { plugin: { ...plugin, state: false } },
+    })
+    expect(container.querySelector('.plugin-card')).toHaveClass('plugin-card--inactive')
+    expect(screen.getByText('还没开始工作')).toBeInTheDocument()
+
+    await rerender({ plugin })
+    expect(container.querySelector('.plugin-card')).not.toHaveClass('plugin-card--inactive')
+    expect(screen.getByText('运行中')).toBeInTheDocument()
   })
 })

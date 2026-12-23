@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import api from '@/api'
+import { fetchPlugins } from '@/api/plugin'
 import type { Plugin } from '@/api/types'
 import { getLogoUrl } from '@/utils/imageUtils'
 import { useI18n } from 'vue-i18n'
@@ -64,7 +64,7 @@ const normalizedSearchKeyword = computed(() => (searchKeyword.value ?? '').trim(
 // 是否正在搜索
 const hasSearchKeyword = computed(() => normalizedSearchKeyword.value.length > 0)
 
-// 已安装且可打开的插件 ID，用于清理历史记录中已经失效的入口。
+// 可打开的插件 ID，用于清理历史记录中已经失效的入口。
 const availablePluginIds = computed(() => new Set(pluginsWithPage.value.map(plugin => plugin.id)))
 
 // 固定的常用插件
@@ -150,13 +150,9 @@ async function fetchPluginsWithPage() {
 
   try {
     loading.value = true
-    const allPlugins: Plugin[] = await api.get('plugin/', {
-      params: {
-        state: 'installed',
-      },
-    })
+    const allPlugins = await fetchPlugins('installed')
 
-    // 只保留已安装且提供详情页面的插件。
+    // 只保留正在运行且提供详情页面的插件。
     pluginsWithPage.value = allPlugins
       .filter(plugin => plugin.has_page)
       .sort((a, b) => (a.plugin_name || '').localeCompare(b.plugin_name || ''))

@@ -19,7 +19,6 @@ function createSummary(overrides: Partial<PluginRuntimeSummary> = {}): PluginRun
     generation: 1,
     pending_count: 0,
     ready: true,
-    restart_required_plugin_ids: [],
     ...overrides,
   }
 }
@@ -107,7 +106,7 @@ describe('plugin runtime store', () => {
     expect(store.reconciliation).toBe(0)
   })
 
-  it('forces a post-install snapshot without accepting an older inflight response', async () => {
+  it('forces a snapshot after a plugin change without accepting an older inflight response', async () => {
     let resolveOldSummary!: (summary: PluginRuntimeSummary) => void
     apiMocks.get
       .mockReturnValueOnce(
@@ -115,24 +114,14 @@ describe('plugin runtime store', () => {
           resolveOldSummary = resolve
         }),
       )
-      .mockResolvedValueOnce(
-        createSummary({
-          generation: 3,
-          restart_required_plugin_ids: ['DemoPlugin'],
-        }),
-      )
+      .mockResolvedValueOnce(createSummary({ generation: 3, failed_count: 1 }))
 
     const oldRefresh = store.refresh()
     await store.refreshNow()
     resolveOldSummary(createSummary({ generation: 2 }))
     await oldRefresh
 
-    expect(store.summary).toEqual(
-      createSummary({
-        generation: 3,
-        restart_required_plugin_ids: ['DemoPlugin'],
-      }),
-    )
+    expect(store.summary).toEqual(createSummary({ generation: 3, failed_count: 1 }))
     expect(store.reconciliation).toBe(1)
   })
 })

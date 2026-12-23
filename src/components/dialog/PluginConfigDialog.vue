@@ -191,7 +191,15 @@ onBeforeMount(async () => {
       </VCardText>
       <VCardText v-else>
         <div>
-          <FormRender v-for="(item, index) in pluginFormItems" :key="index" :config="item" :model="pluginConfigForm" />
+          <!-- 说明文字只在聚焦时出现的话，输入框失焦会改变表单高度，紧接着点“保存”或开关时按钮已移位，点击落空。 -->
+          <VDefaultsProvider :defaults="{ global: { persistentHint: true } }">
+            <FormRender
+              v-for="(item, index) in pluginFormItems"
+              :key="index"
+              :config="item"
+              :model="pluginConfigForm"
+            />
+          </VDefaultsProvider>
           <div v-if="!pluginFormItems || pluginFormItems.length === 0">此插件没有可配置项</div>
         </div>
       </VCardText>

@@ -58,12 +58,6 @@ function pluginIconError(item: Plugin) {
   pluginIconLoaded.value[item.id || '0'] = false
 }
 
-// 获取插件标签列表。
-function pluginLabels(label: string | undefined) {
-  if (!label) return []
-  return label.split(',')
-}
-
 // 关闭搜索弹窗并通知共享弹窗 Host 回收实例。
 function closeDialog() {
   emit('close')
@@ -123,21 +117,9 @@ function closeDialog() {
                   <span class="plugin-search-result-version text-caption text-medium-emphasis">
                     v{{ item.plugin_version }}
                   </span>
-                  <VIcon v-if="item.installed" color="success" icon="mdi-check-circle" size="small" />
+                  <VIcon v-if="item.is_enabled" color="success" icon="mdi-check-circle" size="small" />
                 </div>
                 <p class="plugin-search-result-description text-body-2 text-medium-emphasis">{{ item.plugin_desc }}</p>
-                <div v-if="item.plugin_label" class="plugin-search-result-labels">
-                  <VChip
-                    v-for="label in pluginLabels(item.plugin_label)"
-                    :key="label"
-                    variant="tonal"
-                    size="small"
-                    color="info"
-                    label
-                  >
-                    {{ label }}
-                  </VChip>
-                </div>
               </VListItem>
             </template>
           </VVirtualScroll>
@@ -211,17 +193,6 @@ function closeDialog() {
   overflow-wrap: anywhere;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-}
-
-.plugin-search-result-labels {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-block-start: 6px;
-
-  .v-chip {
-    max-inline-size: 100%;
-  }
 }
 
 .plugin-search-empty {

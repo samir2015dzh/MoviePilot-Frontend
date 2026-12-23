@@ -670,7 +670,6 @@ describe('AccountSettingSystem', () => {
       AUXILIARY_AUTH_ENABLE: true,
       TMDB_API_KEY: 'old-tmdb-key',
       LOG_FILE_FORMAT: '',
-      PLUGIN_LOCAL_REPO_PATHS: '/plugins/old',
       RUST_ACCEL_AVAILABLE: true,
       RUST_ACCEL: true,
     }
@@ -691,7 +690,6 @@ describe('AccountSettingSystem', () => {
     await fireEvent.click(dialog.getByRole('tab', { name: '实验室' }))
     expect(dialog.getByLabelText('Rust 加速')).toBeChecked()
     expect(dialog.getByLabelText('Rust 加速')).toHaveAttribute('aria-disabled', 'false')
-    await fireEvent.update(dialog.getByLabelText('本地插件仓库路径'), '/plugins/new')
 
     await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -699,7 +697,6 @@ describe('AccountSettingSystem', () => {
       expect.objectContaining({
         AUXILIARY_AUTH_ENABLE: false,
         LOG_FILE_FORMAT: null,
-        PLUGIN_LOCAL_REPO_PATHS: '/plugins/new',
         RUST_ACCEL: true,
         TMDB_API_KEY: 'new-tmdb-key',
       }),
@@ -837,13 +834,7 @@ describe('AccountSettingSystem', () => {
     await fireEvent.update(dialog.getByLabelText('TMDB 图片服务地址'), 'image.tmdb.org')
     await selectOption('TMDB 元数据语言', '繁体中文')
     await fireEvent.update(dialog.getByLabelText('单条媒体元数据缓存有效期'), '48')
-    for (const label of [
-      '跟随TMDB识别整理',
-      'TMDB 刮削原语种图片',
-      '优先使用插件识别',
-      '共享使用媒体识别数据',
-      'Fanart图片数据源',
-    ]) {
+    for (const label of ['跟随TMDB识别整理', 'TMDB 刮削原语种图片', '共享使用媒体识别数据', 'Fanart图片数据源']) {
       await fireEvent.click(dialog.getByLabelText(label))
     }
     const fanartLanguages = dialog.getByLabelText('Fanart语言')
@@ -861,7 +852,6 @@ describe('AccountSettingSystem', () => {
         FANART_LANG: 'zh,ja',
         MEDIA_RECOGNIZE_SHARE: false,
         META_CACHE_EXPIRE: '48',
-        RECOGNIZE_PLUGIN_FIRST: true,
         SCRAP_FOLLOW_TMDB: false,
         TMDB_API_DOMAIN: 'api.tmdb.org',
         TMDB_API_KEY: 'tmdb-key',
@@ -886,7 +876,6 @@ describe('AccountSettingSystem', () => {
     expect(dialog.queryByLabelText('DNS Over HTTPS')).not.toBeInTheDocument()
     await fireEvent.update(dialog.getByLabelText('代理服务器'), 'socks5://proxy.example:1080')
     await fireEvent.update(dialog.getByLabelText('Github加速代理'), 'https://github-proxy.example')
-    await fireEvent.update(dialog.getByLabelText('PIP加速代理'), 'https://pypi.example/simple')
     await user.click(dialog.getByText('安全图片域名'))
 
     const domainInput = dialog.getByPlaceholderText('添加域名，如：image.tmdb.org')
@@ -902,7 +891,6 @@ describe('AccountSettingSystem', () => {
       expect.objectContaining({
         GITHUB_PROXY: 'https://github-proxy.example',
         IMAGE_PROXY_ALLOWED_PRIVATE_RANGES: ['10.0.0.0/8'],
-        PIP_PROXY: 'https://pypi.example/simple',
         PROXY_HOST: 'socks5://proxy.example:1080',
         SECURITY_IMAGE_DOMAINS: ['cdn.example.com'],
       }),
@@ -1106,13 +1094,11 @@ describe('AccountSettingSystem', () => {
     })
     await renderSettings()
     const dialog = await openAdvancedTab('实验室')
-    await fireEvent.update(dialog.getByLabelText('本地插件仓库路径'), '/plugins/local')
     await fireEvent.update(dialog.getByLabelText('文件整理线程数'), '4')
     await fireEvent.update(dialog.getByLabelText('整理失败重试次数'), '6')
     await fireEvent.update(dialog.getByLabelText('文件操作超时（秒）'), '45')
     await fireEvent.update(dialog.getByLabelText('文件复制停滞超时（秒）'), '180')
     for (const label of [
-      '插件热加载',
       '开放 API 文档',
       '按媒体聚合整理失败通知',
       '按批次聚合整理成功通知',
@@ -1135,8 +1121,6 @@ describe('AccountSettingSystem', () => {
         FS_PROXY_TIMEOUT: 45,
         MONITOR_NETWORK_FAST_MODE: true,
         API_DOCS_ENABLE: true,
-        PLUGIN_AUTO_RELOAD: true,
-        PLUGIN_LOCAL_REPO_PATHS: '/plugins/local',
         RUST_ACCEL: true,
         TRANSFER_FAILURE_NOTIFICATION_AGGREGATION: false,
         TRANSFER_SUCCESS_NOTIFICATION_AGGREGATION: false,

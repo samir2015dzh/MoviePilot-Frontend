@@ -74,13 +74,6 @@ const schedulerVisualRules: SchedulerVisualRule[] = [
     rgb: '155, 108, 243',
   },
   { ids: ['sitedata_refresh'], names: ['站点数据'], icon: 'mdi-web-refresh', color: '#25b6c8', rgb: '37, 182, 200' },
-  {
-    ids: ['plugin_market_refresh'],
-    names: ['插件市场'],
-    icon: 'mdi-puzzle-outline',
-    color: '#ff704d',
-    rgb: '255, 112, 77',
-  },
   { ids: ['full_gc'], names: ['内存回收'], icon: 'mdi-memory', color: '#25b6c8', rgb: '37, 182, 200' },
   { ids: ['usage_report'], names: ['统计上报'], icon: 'mdi-chart-line', color: '#42c336', rgb: '66, 195, 54' },
   { ids: ['plugin'], icon: 'mdi-puzzle-outline', color: '#ff704d', rgb: '255, 112, 77' },

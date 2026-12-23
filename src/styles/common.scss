@@ -1378,6 +1378,11 @@ html .v-table {
   border-radius: var(--app-surface-radius);
 }
 
+// 插件表格的表头可能不带 tr，Vuetify 只给 tr 里的单元格铺底色；补在 thead 上，避免滚动时表头与内容重叠。
+.v-table--fixed-header > .v-table__wrapper > table > thead {
+  background: rgb(var(--v-theme-surface));
+}
+
 // 紧接标题的贴边表格由外层卡片负责顶部轮廓，避免内层顶角在标题分隔线处形成缺口。
 html .v-card > :is(.v-card-item, .v-card-title, .v-card-subtitle, .v-toolbar, .v-divider) + .v-table,
 html .app-table-flush-top > :is(.v-card, .v-table),

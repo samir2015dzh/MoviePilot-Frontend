@@ -157,7 +157,7 @@ function createRemoteConfig(captures: RemoteCapture[]): Component {
   })
 }
 
-async function renderDialog() {
+async function renderDialog(stubs: Record<string, unknown> = {}) {
   return renderWithProviders(PluginConfigDialog, {
     props: { modelValue: true, plugin },
     global: {
@@ -167,6 +167,7 @@ async function renderDialog() {
         ProgressDialog: ProgressDialogStub,
         VDialog: DialogStub,
         VDialogCloseBtn: CloseButtonStub,
+        ...stubs,
       },
     },
   })
@@ -207,6 +208,19 @@ describe('PluginConfigDialog', () => {
 
     await fireEvent.click(screen.getByRole('button', { name: '保存' }))
     await waitFor(() => expect(mocks.apiPut).toHaveBeenCalledWith('plugin/DemoPlugin', {}, { feedback: 'silent' }))
+  })
+
+  it('表单项的说明文字一直显示，不随聚焦出现和消失', async () => {
+    mocks.apiGet.mockResolvedValue({
+      render_mode: 'vuetify',
+      conf: [{ component: 'VTextField', props: { model: 'cron', label: '执行周期', hint: '不填则不定时执行' } }],
+      model: { cron: '' },
+    })
+
+    await renderDialog({ FormRender: false })
+
+    expect(await screen.findByLabelText('执行周期')).not.toHaveFocus()
+    expect(screen.getByText('不填则不定时执行')).toBeInTheDocument()
   })
 
   it('does not expose configuration saving while the form is loading or failed', async () => {
