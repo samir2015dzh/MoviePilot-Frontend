@@ -19,13 +19,13 @@ describe('内置插件接口', () => {
         scopes.push(new URL(request.url).searchParams.get('state'))
         return apiJson([
           { id: 'AutoSignIn', plugin_name: '站点自动签到', installed: true, runtime_status: 'active' },
-          { id: 'SiteRefresh', plugin_name: '站点自动更新', installed: false, runtime_status: null },
+          { id: 'SiteStatistic', plugin_name: '站点数据统计', installed: false, runtime_status: null },
           { id: 'OldPythonPlugin', plugin_name: 'OldPythonPlugin', installed: true, runtime_status: 'source_missing' },
         ])
       }),
     )
 
-    expect((await fetchPlugins()).map(plugin => plugin.id)).toEqual(['AutoSignIn', 'SiteRefresh'])
+    expect((await fetchPlugins()).map(plugin => plugin.id)).toEqual(['AutoSignIn', 'SiteStatistic'])
     await fetchPlugins('installed')
     expect(scopes).toEqual(['all', 'installed'])
   })

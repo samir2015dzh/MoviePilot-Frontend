@@ -332,7 +332,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/components/dialog/UserAddEditDialog.vue',
         'src/components/dialog/OTPAuthDialog.vue',
         'src/components/dialog/PasskeyDialog.vue',
-        'src/components/dialog/SiteCookieUpdateDialog.vue',
         'src/components/dialog/SiteImportDialog.vue',
         'src/components/dialog/SubscribeEditDialog.vue',
         'src/components/dialog/SubscribeFilesDialog.vue',
@@ -624,12 +623,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           statements: 90,
         },
         'src/components/dialog/SiteAddEditDialog.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/components/dialog/SiteCookieUpdateDialog.vue': {
           branches: 75,
           functions: 80,
           lines: 80,
