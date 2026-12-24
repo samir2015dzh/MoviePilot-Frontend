@@ -336,8 +336,8 @@ onMounted(async () => {
             <VCol cols="12" md="6">
               <VSwitch
                 v-model="siteForm.render"
-                :label="t('site.fields.browserSimulation')"
-                :hint="t('site.hints.browserSimulation')"
+                :label="t('site.fields.flaresolverr')"
+                :hint="t('site.hints.flaresolverr')"
                 persistent-hint
               />
             </VCol>

@@ -611,7 +611,7 @@ export interface Site {
   proxy?: number | boolean
   // 过滤规则
   filter?: string
-  // 是否演染
+  // 是否用 FlareSolverr 打开
   render?: number | boolean
   // 是否公开站点
   public?: number

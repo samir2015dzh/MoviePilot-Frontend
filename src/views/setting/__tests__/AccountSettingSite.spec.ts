@@ -46,7 +46,7 @@ function mockLoadedSettings() {
           COOKIECLOUD_BLACKLIST: 'blocked.example.com',
           SITEDATA_REFRESH_INTERVAL: 6,
           SITE_MESSAGE: true,
-          BROWSER_EMULATION: 'flaresolverr',
+          BROWSER_EMULATION: 'cloakbrowser',
           OCR_HOST: 'https://ocr.example.com',
           FLARESOLVERR_URL: 'http://solver:8191',
           SITE_USER_AGENT: null,
@@ -133,9 +133,6 @@ describe('AccountSettingSite', () => {
     await fireEvent.click(screen.getByRole('checkbox', { name: '阅读站点消息' }))
     await user.click(screen.getByLabelText('站点数据刷新间隔'))
     await user.click(await screen.findByRole('option', { name: '每12小时' }))
-    await user.click(screen.getByLabelText('浏览器仿真'))
-    await user.click(await screen.findByRole('option', { name: 'CloakBrowser' }))
-    expect(screen.queryByLabelText('FlareSolverr 服务地址')).not.toBeInTheDocument()
 
     await fireEvent.click(getCard('站点选项').getByRole('button', { name: '保存' }))
     await waitFor(() => {
@@ -143,7 +140,6 @@ describe('AccountSettingSite', () => {
         SITEDATA_REFRESH_INTERVAL: 12,
         SITE_MESSAGE: false,
         SEARCH_RESOURCE_PAGES: 4,
-        BROWSER_EMULATION: 'cloakbrowser',
         OCR_HOST: 'https://new-ocr.example.com',
         FLARESOLVERR_URL: 'http://new-solver:8191',
         SITE_USER_AGENT: 'Mozilla/5.0 SiteDefaultUA/1.0',

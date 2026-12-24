@@ -72,7 +72,7 @@ describe('SiteAddEditDialog', () => {
     await fireEvent.update(screen.getByLabelText('周期内访问次数'), '5')
     await fireEvent.update(screen.getByLabelText('访问间隔（秒）'), '2')
     await user.click(screen.getByLabelText('使用代理访问'))
-    await user.click(screen.getByLabelText('浏览器仿真'))
+    await user.click(screen.getByLabelText('用 FlareSolverr 打开'))
     await user.click(screen.getByRole('button', { name: '新增站点' }))
 
     await waitFor(() => expect(saved).toHaveBeenCalledOnce())
@@ -153,7 +153,7 @@ describe('SiteAddEditDialog', () => {
 
     expect(await screen.findByText(site.name)).toBeInTheDocument()
     expect(screen.getByLabelText('使用代理访问')).toBeChecked()
-    expect(screen.getByLabelText('浏览器仿真')).not.toBeChecked()
+    expect(screen.getByLabelText('用 FlareSolverr 打开')).not.toBeChecked()
     expect(screen.getByLabelText('限制站点访问频率')).toBeChecked()
     expect(screen.getByDisplayValue('api-key')).toBeInTheDocument()
   })
