@@ -151,8 +151,8 @@ async function loadTransferTypeItems() {
   if (!source || !target) return
   try {
     const [sourceResult, targetResult] = await Promise.all([
-      manageStorage<{ transtype?: Record<string, string> }>(source, 'support_transtype'),
-      manageStorage<{ transtype?: Record<string, string> }>(target, 'support_transtype'),
+      manageStorage<{ transtype?: Record<string, string> }>(source, 'support_transtype', {}, { feedback: 'silent' }),
+      manageStorage<{ transtype?: Record<string, string> }>(target, 'support_transtype', {}, { feedback: 'silent' }),
     ])
     if (generation !== transferGeneration || source !== sourceStorage.value || target !== targetStorage.value) return
     if (!sourceResult?.transtype || !targetResult?.transtype) return

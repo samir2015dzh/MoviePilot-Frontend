@@ -1,12 +1,11 @@
 import {
-  createStorageId,
   findStorage,
   firstStorageInstances,
   resolveStorageReference,
   splitStorageUri,
   storageReference,
 } from '@/utils/storage'
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 describe('storage instance references', () => {
   const storages = [
@@ -43,14 +42,5 @@ describe('storage instance references', () => {
     ['../raw:path', 'local', '../raw:path'],
   ])('preserves raw URI %s', (uri, storage, path) => {
     expect(splitStorageUri(uri)).toEqual({ storage, path })
-  })
-
-  it('creates independent safe identities and retains non-secure HTTP support', () => {
-    const generated = Array.from({ length: 30 }, createStorageId)
-    expect(new Set(generated).size).toBe(generated.length)
-    vi.stubGlobal('crypto', undefined)
-    const fallback = Array.from({ length: 30 }, createStorageId)
-    expect(new Set(fallback).size).toBe(fallback.length)
-    for (const id of [...generated, ...fallback]) expect(id).toMatch(/^[A-Za-z0-9][A-Za-z0-9_.-]{0,47}$/)
   })
 })

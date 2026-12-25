@@ -1,5 +1,6 @@
 import {
   listDownloadDirectories,
+  listSavedStorageOptions,
   listStorageCatalogOptions,
   listStorageOptions,
   listTransferDirectories,
@@ -32,10 +33,15 @@ describe('storage API adapters', () => {
     expect(mocks.apiGet).toHaveBeenCalledWith('download/paths')
   })
 
-  it('queries redacted storage options', async () => {
-    await expect(listStorageOptions()).resolves.toEqual([])
+  it('offers only local storage but keeps saved remote names readable', async () => {
+    const local = { id: 'local', type: 'local', name: '本地' }
+    const saved = [{ id: 'storage-nas', type: 'nas', name: '旧网盘' }, local]
+    mocks.apiGet.mockResolvedValue(saved)
+    await expect(listStorageOptions()).resolves.toEqual([local])
+    await expect(listSavedStorageOptions()).resolves.toEqual(saved)
+    await expect(listStorageCatalogOptions()).resolves.toEqual([local])
 
-    expect(mocks.apiGet).toHaveBeenCalledWith('storage/options')
+    expect(mocks.apiGet.mock.calls).toEqual([['storage/options'], ['storage/options'], ['storage/catalog']])
   })
 
   it('saves only instance metadata and preserves returned ordering and identities', async () => {
@@ -47,12 +53,6 @@ describe('storage API adapters', () => {
     const withCredentials = metadata.map(item => ({ ...item, config: { password: crypto.randomUUID() }, extra: true }))
     await expect(saveStorageInstances(withCredentials)).resolves.toEqual(metadata)
     expect(mocks.apiPost).toHaveBeenCalledExactlyOnceWith('storage/instances', metadata)
-  })
-
-  it('queries the backend storage type catalog', async () => {
-    await expect(listStorageCatalogOptions()).resolves.toEqual([])
-
-    expect(mocks.apiGet).toHaveBeenCalledWith('storage/catalog')
   })
 
   it('normalizes malformed nullable collection responses to empty lists', async () => {

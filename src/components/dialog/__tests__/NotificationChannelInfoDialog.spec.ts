@@ -66,6 +66,22 @@ describe('NotificationChannelInfoDialog', () => {
     expect(onChange).not.toHaveBeenCalled()
   })
 
+  it('企业微信只提供自建应用，旧的智能机器人配置保存后改为自建应用', async () => {
+    const onChange = vi.fn()
+    const notification = { ...wechatNotification, config: { WECHAT_MODE: 'bot', WECHAT_CORPID: 'corp' } }
+    await renderWithProviders(NotificationChannelInfoDialog, {
+      props: { modelValue: true, notification, notifications: [notification], onChange },
+      global: { stubs: { VDialogCloseBtn: true } },
+    })
+    expect(screen.queryByText(/智能机器人/)).not.toBeInTheDocument()
+    expect(screen.getByLabelText('企业ID')).toHaveValue('corp')
+    await fireEvent.click(screen.getByRole('button', { name: '确认' }))
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ config: { WECHAT_MODE: 'app', WECHAT_CORPID: 'corp' } }),
+      'wechat-channel',
+    )
+  })
+
   it('按渠道保存 Telegram 话题 ID', async () => {
     const notification = {
       id: 'telegram-channel',

@@ -1,5 +1,10 @@
 import type { StorageOption } from '@/api/types'
 
+/** 后端只能操作本地存储；旧版留下的远程存储不再提供选择。 */
+export function isSupportedStorage(storage: Pick<StorageOption, 'type'>): boolean {
+  return storage.type === 'local'
+}
+
 /** 返回稳定实例引用；兼容没有 id 的旧服务端选项。 */
 export function storageReference(storage: Pick<StorageOption, 'id' | 'type'>): string {
   return storage.id || storage.type
@@ -34,14 +39,4 @@ export function splitStorageUri(uri: string, defaultStorage = 'local'): { storag
   const match = /^([A-Za-z0-9][A-Za-z0-9_.-]*):([\s\S]*)$/.exec(uri)
   if (match && !/^[A-Za-z]$/.test(match[1])) return { storage: match[1], path: match[2] }
   return { storage: defaultStorage, path: uri }
-}
-
-let instanceSequence = 0
-
-/** 生成与提供方、名称无关的公开实例身份，兼容非安全 HTTP 环境。 */
-export function createStorageId(): string {
-  const uuid = globalThis.crypto?.randomUUID?.()
-  if (uuid) return `storage-${uuid}`
-  instanceSequence++
-  return `storage-${Date.now().toString(36)}-${instanceSequence.toString(36)}-${Math.random().toString(36).slice(2, 14)}`
 }

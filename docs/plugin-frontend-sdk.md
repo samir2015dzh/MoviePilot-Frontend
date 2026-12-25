@@ -123,7 +123,7 @@ if (sdk.supports('media.select')) {
 
 稳定实例 `id`、驱动 `type` 和展示 `name` 分别使用。原始 REST `GET /storage/options` 返回全部脱敏实例；SDK 为旧插件保留以下默认视图：
 
-- `catalogs.storages()` 每种类型只取配置首项，以旧类型作为 `id`；`catalogs.storages({ instances: true })` 返回全部实例的精确 `id/type/name`。
+- `catalogs.storages()` 只返回后端支持的存储（目前只有本地），每种类型只取配置首项，以旧类型作为 `id`；`catalogs.storages({ instances: true })` 返回全部实例的精确 `id/type/name`。
 - `files.select()` 默认只选择每类型首实例，结果使用旧类型引用。需要选择第二账号时显式传 `{ instances: true }`，并将完整结果继续交给文件操作，保留 `storage/fileid/parent_fileid/drive_id/pickcode` 等字段。
 - `storage` 是区分大小写的稳定身份，不能由显示名称或类型拼出。未知 ID 不回落本地；旧模式显式指定第二实例会拒绝，避免误用首账号。
 - `directories()` 结果还包含目标 `libraryStorage`，不能假定源目录与媒体库使用同一实例。缓存与选择项以实例 ID 加路径或 fileid 区分。

@@ -102,12 +102,8 @@ function ensureWechatConfigDefaults(notification: NotificationConf) {
   if (!notification.config) {
     notification.config = {}
   }
-  if (!notification.config.WECHAT_MODE) {
-    notification.config.WECHAT_MODE = 'app'
-  }
-  if (!notification.config.WECHAT_BOT_WS_URL) {
-    notification.config.WECHAT_BOT_WS_URL = 'wss://openws.work.weixin.qq.com'
-  }
+  // 后端只支持自建应用；旧配置若是智能机器人模式，保存后改为自建应用
+  notification.config.WECHAT_MODE = 'app'
 }
 
 /** 补齐微信客服通知的默认配置。 */
@@ -216,19 +212,6 @@ function getWechatClawBotRequestParams(extraParams: Record<string, unknown> = {}
     ...extraParams,
   }
 }
-
-const isWechatBotMode = computed({
-  get: () => notificationInfo.value.config?.WECHAT_MODE === 'bot',
-  set: value => {
-    if (!notificationInfo.value.config) {
-      notificationInfo.value.config = {}
-    }
-    notificationInfo.value.config.WECHAT_MODE = value ? 'bot' : 'app'
-    if (value && !notificationInfo.value.config.WECHAT_BOT_WS_URL) {
-      notificationInfo.value.config.WECHAT_BOT_WS_URL = 'wss://openws.work.weixin.qq.com'
-    }
-  },
-})
 
 /** 初始化通知渠道编辑数据并按需加载微信客服状态。 */
 function openNotificationInfoDialog() {
@@ -526,109 +509,59 @@ onMounted(() => {
               />
             </VCol>
             <VCol cols="12" md="6">
-              <VSwitch
-                v-model="isWechatBotMode"
-                :label="t('notification.wechat.useBotMode')"
-                :hint="t('notification.wechat.useBotModeHint')"
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_CORPID"
+                :label="t('notification.wechat.corpId')"
+                :hint="t('notification.wechat.corpIdHint')"
                 persistent-hint
-                color="primary"
+                prepend-inner-icon="mdi-domain"
               />
             </VCol>
-            <template v-if="isWechatBotMode">
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_BOT_ID"
-                  :label="t('notification.wechat.botId')"
-                  :hint="t('notification.wechat.botIdHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-robot"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_BOT_SECRET"
-                  :label="t('notification.wechat.botSecret')"
-                  :hint="t('notification.wechat.botSecretHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-key"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_BOT_CHAT_ID"
-                  :label="t('notification.wechat.botChatId')"
-                  :placeholder="t('notification.wechat.botChatIdPlaceholder')"
-                  :hint="t('notification.wechat.botChatIdHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-chat-processing"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_BOT_WS_URL"
-                  :label="t('notification.wechat.botWsUrl')"
-                  :hint="t('notification.wechat.botWsUrlHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-lan-connect"
-                />
-              </VCol>
-            </template>
-            <template v-else>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_CORPID"
-                  :label="t('notification.wechat.corpId')"
-                  :hint="t('notification.wechat.corpIdHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-domain"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_APP_ID"
-                  :label="t('notification.wechat.appId')"
-                  :hint="t('notification.wechat.appIdHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-application"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_APP_SECRET"
-                  :label="t('notification.wechat.appSecret')"
-                  :hint="t('notification.wechat.appSecretHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-key"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_PROXY"
-                  :label="t('notification.wechat.proxy')"
-                  :hint="t('notification.wechat.proxyHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-server-network"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_TOKEN"
-                  :label="t('notification.wechat.token')"
-                  :hint="t('notification.wechat.tokenHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-key-variant"
-                />
-              </VCol>
-              <VCol cols="12" md="6">
-                <VTextField
-                  v-model="notificationInfo.config.WECHAT_ENCODING_AESKEY"
-                  :label="t('notification.wechat.encodingAesKey')"
-                  :hint="t('notification.wechat.encodingAesKeyHint')"
-                  persistent-hint
-                  prepend-inner-icon="mdi-lock"
-                />
-              </VCol>
-            </template>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_APP_ID"
+                :label="t('notification.wechat.appId')"
+                :hint="t('notification.wechat.appIdHint')"
+                persistent-hint
+                prepend-inner-icon="mdi-application"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_APP_SECRET"
+                :label="t('notification.wechat.appSecret')"
+                :hint="t('notification.wechat.appSecretHint')"
+                persistent-hint
+                prepend-inner-icon="mdi-key"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_PROXY"
+                :label="t('notification.wechat.proxy')"
+                :hint="t('notification.wechat.proxyHint')"
+                persistent-hint
+                prepend-inner-icon="mdi-server-network"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_TOKEN"
+                :label="t('notification.wechat.token')"
+                :hint="t('notification.wechat.tokenHint')"
+                persistent-hint
+                prepend-inner-icon="mdi-key-variant"
+              />
+            </VCol>
+            <VCol cols="12" md="6">
+              <VTextField
+                v-model="notificationInfo.config.WECHAT_ENCODING_AESKEY"
+                :label="t('notification.wechat.encodingAesKey')"
+                :hint="t('notification.wechat.encodingAesKeyHint')"
+                persistent-hint
+                prepend-inner-icon="mdi-lock"
+              />
+            </VCol>
           </VRow>
           <VRow v-else-if="notificationInfo.type == 'wechatclawbot'">
             <VCol cols="12" md="6">

@@ -6,6 +6,7 @@ import type {
   StorageOption,
   TransferDirectoryConf,
 } from '@/api/types'
+import { isSupportedStorage } from '@/utils/storage'
 
 /** 目录查询支持的用途筛选。 */
 export type TransferDirectoryType = 'all' | 'download' | 'library'
@@ -26,10 +27,15 @@ export async function listDownloadDirectories(): Promise<DownloadDirectory[]> {
   return Array.isArray(result) ? result : []
 }
 
-/** 查询不包含连接配置和凭据的存储选项。 */
-export async function listStorageOptions(): Promise<StorageOption[]> {
+/** 查询全部已保存的存储，含旧版留下的远程存储；只用于显示历史记录里的存储名称。 */
+export async function listSavedStorageOptions(): Promise<StorageOption[]> {
   const result = await api.get<StorageOption[]>('storage/options', { feedback: 'silent' })
   return Array.isArray(result) ? result : []
+}
+
+/** 查询可选用的存储，不包含连接配置和凭据。 */
+export async function listStorageOptions(): Promise<StorageOption[]> {
+  return (await listSavedStorageOptions()).filter(isSupportedStorage)
 }
 
 /** 原子保存实例身份、名称和顺序，明确剔除调用方附带的连接配置。 */
@@ -41,10 +47,10 @@ export async function saveStorageInstances(instances: readonly StorageInstanceSe
   )
 }
 
-/** 查询所有可新增存储类型及其展示元数据。 */
+/** 查询可用存储类型及其展示元数据。 */
 export async function listStorageCatalogOptions(): Promise<StorageCatalogOption[]> {
   const result = await api.get<StorageCatalogOption[]>('storage/catalog', { feedback: 'silent' })
-  return Array.isArray(result) ? result : []
+  return Array.isArray(result) ? result.filter(isSupportedStorage) : []
 }
 
 /** 按用途和存储位置查询完整目录选择合同。 */
