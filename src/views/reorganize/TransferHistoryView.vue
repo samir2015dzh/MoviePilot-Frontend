@@ -2,7 +2,7 @@
 import { debounce } from 'lodash-es'
 import { useToast } from 'vue-toastification'
 import api, { isApiBusinessFailure } from '@/api'
-import { listStorageOptions } from '@/api/storage'
+import { listSavedStorageOptions } from '@/api/storage'
 import type {
   StorageOption,
   TransferHistory,
@@ -362,7 +362,7 @@ const storages = ref<StorageOption[]>([])
 // 查询存储
 async function loadStorages() {
   try {
-    storages.value = await listStorageOptions()
+    storages.value = await listSavedStorageOptions()
   } catch (error) {
     console.log(error)
   }

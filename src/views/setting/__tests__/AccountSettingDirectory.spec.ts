@@ -71,7 +71,6 @@ vi.mock('@/components/cards/StorageCard.vue', async () => {
         <span :data-testid="'storage-reference-' + storage.name">{{ storage.id || storage.type }}</span>
         <button :aria-label="'rename-storage-' + storage.name" @click="$emit('rename', storage.name + ' 已改名')">rename</button>
         <button :aria-label="'remove-' + storage.name" @click="$emit('close')">remove</button>
-        <button :aria-label="'reload-' + storage.name" @click="$emit('done')">done</button>
       </section>
     `,
     }),
@@ -194,11 +193,9 @@ function mockLoadedSettings(
     reloadedDirectories?: TransferDirectoryConf[]
     categories?: ClassificationCategory[]
     storages?: StorageConf[]
-    reloadedStorages?: StorageConf[]
   } = {},
 ) {
   let directoryReadCount = 0
-  let storageReadCount = 0
   mocks.apiGet.mockImplementation((endpoint: string, config?: { params?: { setting_key?: string } }) => {
     if (endpoint === 'storage/directories') {
       directoryReadCount += 1
@@ -208,23 +205,8 @@ function mockLoadedSettings(
           : (options.directories ?? directoriesFixture)
       return { data: structuredClone(value) }
     }
-    if (endpoint === 'system/setting/Storages') {
-      storageReadCount++
-      return {
-        data: {
-          value: structuredClone(
-            storageReadCount > 1 && options.reloadedStorages
-              ? options.reloadedStorages
-              : (options.storages ?? storagesFixture),
-          ),
-        },
-      }
-    }
-    if (endpoint === 'storage/catalog')
-      return [
-        { type: 'local', name: '本地', name_i18n: '本地', icon: 'mdi-folder', remote: false },
-        { type: 'nas', name: 'NAS', name_i18n: 'NAS', icon: 'mdi-server', remote: true },
-      ]
+    if (endpoint === 'system/setting/Storages')
+      return { data: { value: structuredClone(options.storages ?? storagesFixture) } }
     if (endpoint === 'media/source') return []
     if (endpoint === 'media/classification/policy') {
       return {
@@ -500,92 +482,45 @@ describe('AccountSettingDirectory', () => {
     ])
 
     mocks.apiPost.mockClear()
-    await user.click(screen.getByRole('button', { name: 'remove-自定义存储 1' }))
-    await user.click(getCard('存储').getByRole('button', { name: '保存' }))
-    expect(mocks.apiPost).toHaveBeenCalledWith('storage/instances', [{ id: 'local', name: '本地存储', type: 'local' }])
-  })
-
-  it('filters only local and confirms a custom type before its first metadata save', async () => {
-    const user = userEvent.setup()
-    await renderDirectorySettings()
-    await screen.findByText('自定义存储 1')
-    const storageCard = getCard('存储')
-    const actionButtons = storageCard.getAllByRole('button')
-    await user.click(actionButtons.at(-1)!)
-
-    expect(screen.queryByText('本地', { selector: '.v-list-item-title' })).not.toBeInTheDocument()
-    await user.click(await screen.findByText('自定义', { selector: '.v-list-item-title' }))
-
-    expect(mocks.apiPost).not.toHaveBeenCalled()
-    const [, props, events] = mocks.openSharedDialog.mock.calls[0]
-    expect(props.allowTypeEdit).toBe(true)
-    await events.done({ ...props.storage, type: 'my-plugin', name: '插件账号' })
-    expect(mocks.apiPost).toHaveBeenCalledWith(
-      'storage/instances',
-      expect.arrayContaining([{ id: expect.stringMatching(/^storage-/), name: '插件账号', type: 'my-plugin' }]),
-    )
-  })
-
-  it('keeps the custom form open with its draft after a rejected initial save', async () => {
-    const user = userEvent.setup()
-    await renderDirectorySettings()
-    await screen.findByText('自定义存储 1')
-    await user.click(getCard('存储').getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('自定义', { selector: '.v-list-item-title' }))
-    const [, props, events] = mocks.openSharedDialog.mock.calls[0]
-    const controller = mocks.openSharedDialog.mock.results[0].value
-    mocks.apiPost.mockRejectedValueOnce(new Error('offline'))
-    const confirmed = { ...props.storage, type: 'plugin', name: '草稿' }
-    await events.done(confirmed)
-    expect(controller.close).not.toHaveBeenCalled()
-    expect(controller.updateProps).toHaveBeenLastCalledWith({ saving: false })
-    expect(screen.queryByText('草稿')).not.toBeInTheDocument()
-    await events.done(confirmed)
-    expect(controller.close).toHaveBeenCalledTimes(1)
-    expect(screen.getByText('草稿')).toBeInTheDocument()
-  })
-
-  it('adds another instance of an existing type with a stable independent identity and no credentials in the request', async () => {
-    const user = userEvent.setup()
-    mockLoadedSettings({
-      storages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: { password: 'private' } }],
-    })
-    await renderDirectorySettings()
-    await screen.findByText('NAS')
-    await user.click(getCard('存储').getAllByRole('button').at(-1)!)
-    await user.click(await screen.findByText('NAS', { selector: '.v-list-item-title' }))
-    await screen.findByText('NAS 2')
-    const payload = mocks.apiPost.mock.calls.at(-1)?.[1]
-    expect(payload).toHaveLength(4)
-    expect(payload[2]).toEqual({ id: 'storage-nas', type: 'nas', name: 'NAS' })
-    expect(payload[3]).toEqual({ id: expect.stringMatching(/^storage-/), type: 'nas', name: 'NAS 2' })
-    expect(payload[3].id).not.toBe('storage-nas')
-
-    await user.click(screen.getByRole('button', { name: 'remove-NAS 2' }))
-    expect(screen.queryByText('NAS 2')).not.toBeInTheDocument()
-  })
-
-  it('keeps unsaved name, order and removal drafts when authorization refreshes credentials', async () => {
-    const user = userEvent.setup()
-    mockLoadedSettings({
-      storages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: {} }],
-      reloadedStorages: [...storagesFixture, { id: 'storage-nas', type: 'nas', name: 'NAS', config: { token: 'new' } }],
-    })
-    await renderDirectorySettings()
-    await screen.findByText('NAS')
-    await user.click(screen.getByRole('button', { name: 'remove-自定义存储 1' }))
-    await user.click(screen.getByRole('button', { name: 'rename-storage-NAS' }))
-    await user.click(screen.getByRole('button', { name: 'reverse-本地存储' }))
-    await user.click(screen.getByRole('button', { name: 'reload-NAS 已改名' }))
-    await waitFor(() =>
-      expect(mocks.apiGet.mock.calls.filter(([url]) => url === 'system/setting/Storages')).toHaveLength(2),
-    )
+    await user.click(screen.getByRole('button', { name: 'remove-本地存储' }))
     await user.click(getCard('存储').getByRole('button', { name: '保存' }))
     expect(mocks.apiPost).toHaveBeenCalledWith('storage/instances', [
-      { id: 'storage-nas', type: 'nas', name: 'NAS 已改名' },
-      { id: 'local', type: 'local', name: '本地存储' },
+      { id: 'storage-plugin', name: '自定义存储 1', type: 'custom1' },
     ])
+  })
+
+  it('hides remote storages left by the old version and keeps their records when saving', async () => {
+    const user = userEvent.setup()
+    await renderDirectorySettings()
+    await screen.findByText('本地存储')
     expect(screen.queryByText('自定义存储 1')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: '添加本地存储' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'rename-storage-本地存储' }))
+    // 静默刷新保留未保存的名称
+    await mocks.useSilentSettingRefresh.mock.calls[0]?.[0]()
+    await user.click(getCard('存储').getByRole('button', { name: '保存' }))
+    expect(mocks.apiPost).toHaveBeenCalledWith('storage/instances', [
+      { id: 'local', type: 'local', name: '本地存储 已改名' },
+      { id: 'storage-plugin', type: 'custom1', name: '自定义存储 1' },
+    ])
+  })
+
+  it('offers to add local storage back only when it is missing', async () => {
+    const user = userEvent.setup()
+    mockLoadedSettings({ storages: [storagesFixture[1]] })
+    await renderDirectorySettings()
+    mocks.apiPost.mockRejectedValueOnce(new Error('offline'))
+    await user.click(await screen.findByRole('button', { name: '添加本地存储' }))
+    expect(screen.queryByTestId('storage-reference-本地')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '添加本地存储' }))
+    expect(await screen.findByTestId('storage-reference-本地')).toHaveTextContent('local')
+    expect(mocks.apiPost).toHaveBeenLastCalledWith('storage/instances', [
+      { id: 'local', type: 'local', name: '本地' },
+      { id: 'storage-plugin', type: 'custom1', name: '自定义存储 1' },
+    ])
+    expect(screen.queryByRole('button', { name: '添加本地存储' })).not.toBeInTheDocument()
   })
 
   it('converts cleared rename formats to null and requires both organization saves to succeed', async () => {

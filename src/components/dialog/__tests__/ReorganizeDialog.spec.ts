@@ -36,6 +36,12 @@ const mocks = vi.hoisted(() => ({
   openSharedDialog: vi.fn(),
 }))
 
+// 多账号与远程目录的选择逻辑按类型通用；这里放开类型，后端可用类型的筛选见 storage API 测试。
+vi.mock('@/utils/storage', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/utils/storage')>()),
+  isSupportedStorage: () => true,
+}))
+
 vi.mock('@/composables/useSharedDialog', () => ({
   openSharedDialog: (...args: unknown[]) => mocks.openSharedDialog(...args),
 }))

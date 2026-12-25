@@ -2,16 +2,11 @@
 import type { StorageConf } from '@/api/types'
 import { formatBytes } from '@core/utils/formatters'
 import storage_png from '@images/misc/storage.png'
-import custom_png from '@images/misc/database.png'
 import { manageStorage } from '@/api/manage'
 import { useToast } from 'vue-toastification'
-import { isNullOrEmptyObject } from '@/@core/utils'
 import { useI18n } from 'vue-i18n'
-import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useCardAccentColor } from '@/composables/useCardAccentColor'
 import { storageReference } from '@/utils/storage'
-
-const StorageCustomConfigDialog = defineAsyncComponent(() => import('../dialog/StorageCustomConfigDialog.vue'))
 
 // 国际化
 const { t } = useI18n()
@@ -30,11 +25,10 @@ const props = defineProps({
 })
 
 // 定义事件
-const emit = defineEmits(['done', 'close', 'rename'])
+const emit = defineEmits(['close', 'rename'])
 const renameOpen = ref(false)
 const draftName = ref('')
 let queryGeneration = 0
-let disposed = false
 
 // 提示信息
 const $toast = useToast()
@@ -50,29 +44,10 @@ const used = computed(() => {
   return total.value - available.value
 })
 
-/** 本地存储无需配置；插件注册的自定义存储打开通用配置弹窗。 */
+/** 本地存储无需配置。 */
 function openStorageDialog() {
-  if (props.disabled) return
-  if (props.storage.type === 'local') {
-    $toast.info(t('storage.noConfigNeeded'))
-    return
-  }
-
-  const reference = storageReference(props.storage)
-  openSharedDialog(
-    StorageCustomConfigDialog,
-    { storage: props.storage },
-    {
-      done: (storage?: StorageConf) => {
-        if (!disposed && reference === storageReference(props.storage)) handleDone(storage)
-      },
-    },
-    { closeOn: ['close', 'done', 'update:modelValue'] },
-  )
+  if (!props.disabled) $toast.info(t('storage.noConfigNeeded'))
 }
-
-// 根据存储类型选择图标
-const getIcon = computed(() => (props.storage.type === 'local' ? storage_png : custom_png))
 
 // 计算进度条颜色
 const progressColor = computed(() => {
@@ -106,15 +81,8 @@ async function queryStorage() {
   }
 }
 
-/** 完成配置后的处理并通知父级刷新。 */
-function handleDone(storage?: StorageConf) {
-  if (storage) emit('rename', storage.name)
-  emit('done', storage || props.storage)
-}
-
-watch([() => storageReference(props.storage), () => props.storage.config], queryStorage, { immediate: true })
+watch(() => storageReference(props.storage), queryStorage, { immediate: true })
 onBeforeUnmount(() => {
-  disposed = true
   queryGeneration++
 })
 
@@ -137,10 +105,6 @@ function onClose() {
   if (!props.disabled) emit('close')
 }
 
-// 解析存储类型展示名称，插件注册的自定义类型显示为“自定义”。
-const storageTypeLabel = computed(() => (props.storage.type === 'local' ? t('storage.local') : t('storage.custom')))
-
-const isUnconfigured = computed(() => props.storage.type !== 'local' && isNullOrEmptyObject(props.storage.config))
 const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))
 </script>
 
@@ -148,13 +112,12 @@ const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))
   <VCard
     variant="flat"
     class="app-card-shell app-card-colorful mp-setting-card mp-setting-card--interactive"
-    :class="{ 'mp-setting-card--inactive': isUnconfigured }"
     :style="{ '--app-card-accent-rgb': accentRgb }"
     @click="openStorageDialog"
   >
     <div class="mp-setting-card__header">
       <div class="mp-setting-card__icon mp-setting-card__icon--logo" aria-hidden="true">
-        <VImg ref="imageRef" :src="getIcon" contain class="mp-setting-card__logo" @load="updateAccentColor" />
+        <VImg ref="imageRef" :src="storage_png" contain class="mp-setting-card__logo" @load="updateAccentColor" />
       </div>
       <div class="mp-setting-card__heading">
         <div class="mp-setting-card__title-row">
@@ -164,7 +127,7 @@ const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))
           <span v-if="total" class="mp-setting-card__subtitle-text num">
             {{ `${formatBytes(used, 1)} / ${formatBytes(total, 1)}` }}
           </span>
-          <span v-else class="mp-setting-card__subtitle-text">{{ storageTypeLabel }}</span>
+          <span v-else class="mp-setting-card__subtitle-text">{{ t('storage.local') }}</span>
         </div>
       </div>
       <div class="mp-setting-card__actions">
@@ -175,9 +138,6 @@ const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))
           @click.stop="openRename"
         >
           <VIcon icon="mdi-pencil-outline" />
-        </IconBtn>
-        <IconBtn class="mp-setting-card__action cursor-move" :aria-label="t('settingCard.dragSort')" @click.stop>
-          <VIcon class="cursor-move" icon="mdi-drag" />
         </IconBtn>
         <VDialogCloseBtn
           :disabled="disabled"
@@ -198,14 +158,10 @@ const clampedUsage = computed(() => Math.min(100, Math.max(0, usage.value)))
         </div>
         <span class="mp-setting-card__progress-pct">{{ `${usage}%` }}</span>
       </div>
-      <span v-else-if="isUnconfigured" class="mp-setting-card__badge mp-setting-card__badge--warning">
-        {{ t('storage.notConfigured') }}
-      </span>
       <span v-else class="mp-setting-card__status mp-setting-card__status--active">
         <span class="mp-setting-card__status-dot mp-setting-card__status-dot--active" />
         {{ t('settingCard.configured') }}
       </span>
-      <VIcon v-if="storage.type !== 'local'" class="mp-setting-card__chevron" icon="mdi-chevron-right" size="16" />
     </div>
     <VDialog v-model="renameOpen" max-width="30rem">
       <VCard :title="t('file.rename')" @click.stop>

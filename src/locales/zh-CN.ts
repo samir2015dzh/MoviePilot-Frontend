@@ -568,8 +568,6 @@ export default {
     config: '配置',
     wechat: {
       name: '企业微信',
-      useBotMode: '使用智能机器人',
-      useBotModeHint: '开启后使用智能机器人长连接，固定 dmPolicy=open、groupPolicy=disabled',
       corpId: '企业ID',
       corpIdHint: '企业微信后台企业信息中的企业ID',
       appId: '应用 AgentId',
@@ -582,15 +580,6 @@ export default {
       tokenHint: '微信企业自建应用->API接收消息配置中的Token',
       encodingAesKey: 'EncodingAESKey',
       encodingAesKeyHint: '微信企业自建应用->API接收消息配置中的EncodingAESKey',
-      botId: '机器人 BotID',
-      botIdHint: '企业微信智能机器人的 BotID',
-      botSecret: '机器人 Secret',
-      botSecretHint: '企业微信智能机器人长连接专用 Secret',
-      botChatId: '默认通知目标',
-      botChatIdHint: '可填写用户 userid；如需主动发群消息可填写 group:群聊chatid，不填则默认发给已互动用户',
-      botChatIdPlaceholder: 'userid 或 group:chatid',
-      botWsUrl: '长连接地址',
-      botWsUrlHint: '企业微信智能机器人 WebSocket 地址，通常使用默认值',
     },
     wechatclawbot: {
       name: '微信 ClawBot',
@@ -1060,12 +1049,9 @@ export default {
   storage: {
     name: '名称',
     type: '类型',
-    customTypeHint: '自定义存储类型，用于插件等场景',
     usedPercent: '已使用 {percent}%',
     noConfigNeeded: '此存储类型无需配置参数，请直接配置目录！',
-    notConfigured: '未配置',
     local: '本地',
-    custom: '自定义',
   },
   filterRules: {
     specSub: '特效字幕',
@@ -2414,7 +2400,8 @@ export default {
     },
     directory: {
       storage: '存储',
-      storageDesc: '设置本地存储或插件提供的存储',
+      storageDesc: '设置本地存储',
+      addLocalStorage: '添加本地存储',
       directory: '目录',
       directoryDesc: '设置媒体文件整理目录结构，按先后顺序依次匹配。',
       organizeAndScrap: '整理 & 刮削',

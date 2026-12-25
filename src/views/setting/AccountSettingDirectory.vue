@@ -14,14 +14,11 @@ import { useSilentSettingRefresh } from '@/composables/useSilentSettingRefresh'
 import { configureAceEditorPadding } from '@/utils/aceEditor'
 import { useMediaClassification } from '@/composables/useMediaClassification'
 import { useMediaSources } from '@/composables/useMediaSources'
-import { useStorageOptions } from '@/composables/useStorageOptions'
-import { openSharedDialog } from '@/composables/useSharedDialog'
-import { createStorageId, findStorage, storageReference } from '@/utils/storage'
+import { isSupportedStorage, storageReference } from '@/utils/storage'
 
 const { t } = useI18n()
 const { global: globalTheme } = useTheme()
 const { mediaSourceItems: getMediaSourceItems, loadMediaSources } = useMediaSources()
-const { catalog: storageCatalog, loadStorageCatalog } = useStorageOptions()
 
 const props = defineProps({
   active: {
@@ -35,15 +32,13 @@ const Draggable = defineAsyncComponent(() => import('vuedraggable').then(module 
 const AccountSettingClassification = defineAsyncComponent(() =>
   import('@/views/setting/AccountSettingClassification.vue').then(module => module.default),
 )
-const StorageCustomConfigDialog = defineAsyncComponent(
-  () => import('@/components/dialog/StorageCustomConfigDialog.vue'),
-)
-
 // 所有下载目录
 const directories = ref<TransferDirectoryConf[]>([])
 
-// 所有存储
+// 可用的存储：只有本地
 const storages = ref<StorageConf[]>([])
+// 旧版留下的远程存储，不显示；保存时原样交回，免得连接配置被删掉
+let hiddenStorages: StorageConf[] = []
 const storageSaving = ref(false)
 const storagesLoaded = ref(false)
 let storageReadGeneration = 0
@@ -68,16 +63,6 @@ const $toast = useToast()
 
 // 数据源
 const sourceItems = getMediaSourceItems()
-
-// 只有本地存储保持单实例，其他提供方可重复添加。
-const storageOptions = computed(() => {
-  return storageCatalog.value
-    .filter(item => item.type !== 'local' || !storages.value.some(storage => storage.type === 'local'))
-    .map(item => ({
-      title: item.name_i18n || item.name,
-      value: item.type,
-    }))
-})
 
 // 系统设置
 interface DirectorySystemSettings {
@@ -164,47 +149,39 @@ function orderDirectoryCards() {
   })
 }
 
-/** 首次加载完整配置，后续刷新只合并凭据，保留名称、排序和删除草稿。 */
+/** 只在首次加载时读取，后续静默刷新保留名称与删除草稿。 */
 async function loadStorages() {
+  if (storagesLoaded.value) return
   const generation = ++storageReadGeneration
   try {
     const result = await api.get<{ value?: StorageConf[] }>('system/setting/Storages')
     if (generation !== storageReadGeneration) return
-    const latest = result.value ?? []
-    if (!storagesLoaded.value) {
-      storages.value = latest
-      storagesLoaded.value = true
-    } else {
-      storages.value = storages.value.map(storage => {
-        const saved = findStorage(latest, storageReference(storage))
-        return saved ? { ...storage, config: saved.config } : storage
-      })
-    }
+    const saved = result.value ?? []
+    storages.value = saved.filter(isSupportedStorage)
+    hiddenStorages = saved.filter(storage => !isSupportedStorage(storage))
+    storagesLoaded.value = true
   } catch (error) {
     console.log(error)
   }
 }
 
-/** 保存元数据并使用服务端身份回读；不提交可能已过期的连接凭据。 */
-async function persistStorages(candidate: StorageConf[]): Promise<boolean> {
-  if (storageSaving.value || !storagesLoaded.value) return false
+/** 只提交身份与名称，连接配置由服务端保留。 */
+async function persistStorages(candidate: StorageConf[]): Promise<void> {
+  if (storageSaving.value || !storagesLoaded.value) return
   storageSaving.value = true
   try {
-    const saved = await saveStorageInstances(
-      candidate.map(storage => ({
+    await saveStorageInstances(
+      [...candidate, ...hiddenStorages].map(storage => ({
         id: storageReference(storage),
         type: storage.type,
         name: storage.name,
       })),
     )
-    storages.value = saved.map(storage => ({ ...findStorage(candidate, storageReference(storage)), ...storage }))
-    await loadStorages()
+    storages.value = candidate
     $toast.success(t('setting.directory.storageSaveSuccess'))
-    return true
   } catch (error) {
     console.log(error)
     $toast.error(t('setting.directory.storageSaveFailed'))
-    return false
   } finally {
     storageSaving.value = false
   }
@@ -328,44 +305,9 @@ async function loadMediaCategories() {
   }
 }
 
-/** 新实例先保存身份再显示；自定义类型在首次持久化前确认。 */
-async function addStorage(storageType = 'custom'): Promise<void> {
-  if (
-    !storagesLoaded.value ||
-    storageSaving.value ||
-    (storageType === 'local' && storages.value.some(item => item.type === 'local'))
-  )
-    return
-  const baseName =
-    storageCatalog.value.find(item => item.type === storageType)?.name_i18n || t(`storage.${storageType}`)
-  let name = baseName
-  let ordinal = 1
-  while (storages.value.some(item => item.name === name)) name = `${baseName} ${++ordinal}`
-  let id = storageType === 'local' ? 'local' : createStorageId()
-  while (storages.value.some(item => storageReference(item) === id)) id = createStorageId()
-  const storage: StorageConf = { id, name, type: storageType, config: {} }
-  if (storageType === 'custom') {
-    storage.type = `custom${storages.value.length + 1}`
-    const controller = openSharedDialog(
-      StorageCustomConfigDialog,
-      { storage, allowTypeEdit: true },
-      {
-        done: async (confirmed: StorageConf) => {
-          if (storageSaving.value) return
-          controller.updateProps({ saving: true })
-          const saved = await persistStorages([
-            ...storages.value,
-            { ...storage, name: confirmed.name, type: confirmed.type },
-          ])
-          if (saved) controller.close()
-          else controller.updateProps({ saving: false })
-        },
-      },
-      { closeOn: ['close'] },
-    )
-    return
-  }
-  await persistStorages([...storages.value, storage])
+/** 重新添加删掉的本地存储。 */
+async function addLocalStorage(): Promise<void> {
+  await persistStorages([{ id: 'local', name: t('storage.local'), type: 'local', config: {} }])
 }
 
 /** 删除当前草稿项，提交成功之前保留服务端配置。 */
@@ -400,7 +342,6 @@ async function loadPageData() {
     loadDirectories(),
     loadStorages(),
     loadMediaSources(),
-    loadStorageCatalog(),
     loadMediaCategories(),
     loadSystemSettings(),
     loadMountedLocalDiskDeleteEmptyDirs(),
@@ -426,24 +367,16 @@ useSilentSettingRefresh(loadPageData, {
           <VCardSubtitle>{{ t('setting.directory.storageDesc') }}</VCardSubtitle>
         </VCardItem>
         <VCardText>
-          <Draggable
-            v-model="storages"
-            handle=".cursor-move"
-            :item-key="storageReference"
-            :disabled="storageSaving"
-            tag="div"
-            :component-data="{ 'class': 'grid gap-3 grid-app-card' }"
-          >
-            <template #item="{ element }">
-              <StorageCard
-                :storage="element"
-                :disabled="storageSaving"
-                @close="removeStorage(element)"
-                @rename="renameStorage(element, $event)"
-                @done="loadStorages"
-              />
-            </template>
-          </Draggable>
+          <div class="grid gap-3 grid-app-card">
+            <StorageCard
+              v-for="storage in storages"
+              :key="storageReference(storage)"
+              :storage="storage"
+              :disabled="storageSaving"
+              @close="removeStorage(storage)"
+              @rename="renameStorage(storage, $event)"
+            />
+          </div>
         </VCardText>
         <VCardText>
           <VForm @submit.prevent="() => {}">
@@ -457,18 +390,15 @@ useSilentSettingRefresh(loadPageData, {
               >
                 {{ t('common.save') }}
               </VBtn>
-              <VBtn color="success" variant="tonal" :disabled="storageSaving || !storagesLoaded">
-                <VIcon icon="mdi-plus" />
-                <VMenu activator="parent" close-on-content-click>
-                  <VList>
-                    <VListItem v-for="item in storageOptions" :key="item.value" @click="addStorage(item.value)">
-                      <VListItemTitle>{{ item.title }}</VListItemTitle>
-                    </VListItem>
-                    <VListItem @click="addStorage('custom')">
-                      <VListItemTitle>{{ t('storage.custom') }}</VListItemTitle>
-                    </VListItem>
-                  </VList>
-                </VMenu>
+              <VBtn
+                v-if="storagesLoaded && !storages.length"
+                color="success"
+                variant="tonal"
+                :disabled="storageSaving"
+                prepend-icon="mdi-plus"
+                @click="addLocalStorage"
+              >
+                {{ t('setting.directory.addLocalStorage') }}
               </VBtn>
             </div>
           </VForm>

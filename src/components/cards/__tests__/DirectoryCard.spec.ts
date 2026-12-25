@@ -116,7 +116,7 @@ describe('DirectoryCard download storage', () => {
       categories,
       availableStorages,
     )
-    expect(manageStorage).toHaveBeenCalledWith('storage-first', 'support_transtype')
+    expect(manageStorage).toHaveBeenCalledWith('storage-first', 'support_transtype', {}, { feedback: 'silent' })
     await user.click(screen.getByRole('textbox', { name: '媒体库存储' }))
     await user.click(await screen.findByRole('option', { name: '家庭' }))
     await waitFor(() => expect(directory.transfer_type).toBe('copy'))
@@ -190,7 +190,7 @@ describe('DirectoryCard download storage', () => {
     await user.click(screen.getByRole('textbox', { name: '资源存储' }))
     await user.click(await screen.findByRole('option', { name: 'NAS' }))
     await waitFor(() => expect(directory.storage).toBe('nas'))
-    expect(manageStorage).toHaveBeenCalledWith('nas', 'support_transtype')
+    expect(manageStorage).toHaveBeenCalledWith('nas', 'support_transtype', {}, { feedback: 'silent' })
 
     await user.click(screen.getByRole('textbox', { name: '资源目录' }))
     await user.click(await screen.findByText('远端下载'))
