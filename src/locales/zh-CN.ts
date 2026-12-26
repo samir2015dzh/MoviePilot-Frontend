@@ -2677,6 +2677,8 @@ export default {
       people: '人物',
       searchPlaceholder: '搜索电影、剧集以及更多...',
       recentSearches: '最近搜索',
+      clearRecentSearches: '清空历史',
+      removeRecentSearch: '删除搜索「{keyword}」',
       functions: '功能',
       plugins: '插件',
       subscriptions: '订阅',
@@ -3057,7 +3059,7 @@ export default {
     },
   },
   file: {
-    partialListing: '筛选和排序仅作用于已加载内容',
+    partialListing: '排序仅作用于已加载内容',
     details: '文件详情',
     folderDetails: '文件夹详情',
     fileActions: '文件操作',

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getSharedConfiguration } from '@/api/configuration'
-import { getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
+import { getMediaSubscribeStatusKey, getMediaStatus, getMediaSubscribedSeasons } from '@/api/mediaStatus'
 import { getSharedData, invalidateSharedData, invalidateSharedDataKey } from '@/utils/sharedDataCache'
 import PersonCardSlideView from './PersonCardSlideView.vue'
 import MediaCardSlideView from './MediaCardSlideView.vue'
@@ -27,7 +27,7 @@ import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { useGlobalSettingsStore } from '@/stores'
 import { openDoubanApp } from '@/utils/appDeepLink'
 import { openSharedDialog } from '@/composables/useSharedDialog'
-import { getDisplayImageUrl } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getTmdbImageUrl } from '@/utils/imageUtils'
 import {
   getMediaSubscribeId,
   getMediaSubscribeIdentity,
@@ -352,8 +352,8 @@ function hasMediaIdentity() {
 }
 
 // 生成当前媒体指定季的订阅状态缓存键
-function getSubscribeStatusKey(season: number | null = mediaDetail.value?.season ?? null) {
-  return `${getMediaId()}::${season ?? 'all'}`
+function getSubscribeStatusKey(season?: number | null) {
+  return getMediaSubscribeStatusKey(mediaDetail.value, season)
 }
 
 // 调用API查询详情
@@ -398,7 +398,7 @@ async function getMediaDetail() {
     if (mediaDetail.value.type === '电影') checkMovieSubscribed()
     else checkSeasonsSubscribed()
   } catch (error) {
-    console.error(error)
+    if (!isApiRequestCancellation(error)) console.error(error)
     detailLoadFailed.value = true
   } finally {
     isRefreshed.value = true
@@ -420,7 +420,7 @@ async function loadSeasonEpisodes(season: number) {
     )
     if (requestGeneration === seasonEpisodesRequestGeneration) seasonEpisodesInfo.value[season] = result || []
   } catch (error) {
-    console.error(error)
+    if (!isApiRequestCancellation(error)) console.error(error)
   }
 }
 
@@ -448,7 +448,7 @@ async function checkExists() {
     if (result.legacyFailures?.exists) throw new Error(result.legacyFailures.exists)
     existsItemId.value = result.item_id || ''
   } catch (error) {
-    console.error(error)
+    if (!isApiRequestCancellation(error)) console.error(error)
   }
 }
 
@@ -496,7 +496,7 @@ async function checkMovieSubscribed() {
     if (result.legacyFailures?.subscribe) throw new Error(result.legacyFailures.subscribe)
     isSubscribed.value = result.subscribed
   } catch (error) {
-    console.error(error)
+    if (!isApiRequestCancellation(error)) console.error(error)
   }
 }
 
@@ -711,7 +711,7 @@ function getTvdbLink() {
 // 拼装集图片地址
 function getEpisodeImage(stillPath: string) {
   if (!stillPath) return ''
-  return `https://${globalSettings.TMDB_IMAGE_DOMAIN}/t/p/w500${stillPath}`
+  return getTmdbImageUrl(stillPath, 'w500', globalSettings.TMDB_IMAGE_DOMAIN)
 }
 
 // TMDB图片转换为w500大小

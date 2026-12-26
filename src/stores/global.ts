@@ -4,6 +4,19 @@ import { fetchGlobalSettings } from '@/utils/globalSetting'
 import { useVersionChecker } from '@/composables/useVersionChecker'
 import api from '@/api'
 
+/**
+ * 原地替换全局设置对象的键值，保持 `state.data` 引用不变，
+ * 避免组件在 setup 阶段缓存 `globalSettingsStore.globalSettings` 后因异步初始化而读到旧空对象。
+ */
+function replaceSettingsData(target: Record<string, unknown>, next: Record<string, unknown>) {
+  for (const key of Object.keys(target)) {
+    if (!(key in next)) {
+      delete target[key]
+    }
+  }
+  Object.assign(target, next)
+}
+
 export const useGlobalSettingsStore = defineStore('globalSettings', {
   state: (): globalSettingsState => ({
     data: {},
@@ -18,7 +31,7 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
       this.loading = true
       try {
         const result = await fetchGlobalSettings()
-        this.data = result || {}
+        replaceSettingsData(this.data, result || {})
         this.initialized = true
 
         // 检查版本更新
@@ -44,15 +57,17 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
     // 登录后加载用户相关设置
     async loadUserSettings() {
       try {
-        const result: { [key: string]: any } = await api.get('system/global/user')
-        this.data = { ...this.data, ...result }
+        const result = await api.get<Record<string, unknown>>('system/global/user')
+        if (result) {
+          Object.assign(this.data, result)
+        }
       } catch (error) {
         console.error('Failed to load user settings', error)
       }
     },
 
-    setData(data: { [key: string]: any }) {
-      this.data = data
+    setData(data: Record<string, unknown>) {
+      replaceSettingsData(this.data, data || {})
       this.initialized = true
     },
 
@@ -61,7 +76,7 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
     },
 
     reset() {
-      this.data = {}
+      replaceSettingsData(this.data, {})
       this.initialized = false
       this.loading = false
     },

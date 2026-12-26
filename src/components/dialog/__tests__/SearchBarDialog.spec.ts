@@ -106,6 +106,31 @@ describe('SearchBarDialog media source selection', () => {
     })
   })
 
+  it('Web 最近搜索支持单项删除与清空历史，单项删除不回填关键词', async () => {
+    localStorage.setItem('MP_RecentSearches', JSON.stringify(['星际穿越', '盗梦空间']))
+    const user = userEvent.setup()
+    await renderSearchBar({ searchPermission: true })
+
+    const clearBtn = await screen.findByRole('button', { name: '清空历史' })
+    // 避免 x-small 与 density="compact" 叠加将按钮高度压到 0.5rem，导致悬停背景只覆盖文字上方。
+    expect(clearBtn).not.toHaveClass('v-btn--density-compact')
+    expect(clearBtn).toHaveClass('v-btn--size-small')
+    expect(screen.getByText('星际穿越')).toBeInTheDocument()
+    expect(screen.getByText('盗梦空间')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '删除搜索「星际穿越」' }))
+
+    expect(screen.queryByText('星际穿越')).not.toBeInTheDocument()
+    expect(screen.getByText('盗梦空间')).toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('MP_RecentSearches') || '[]')).toEqual(['盗梦空间'])
+    const input = screen.getByPlaceholderText('搜索电影、剧集以及更多...') as HTMLInputElement
+    expect(input.value).toBe('')
+
+    await user.click(screen.getByRole('button', { name: '清空历史' }))
+    expect(localStorage.getItem('MP_RecentSearches')).toBeNull()
+    expect(screen.queryByText('盗梦空间')).not.toBeInTheDocument()
+  })
+
   it.each([false, true])('keeps search entries visible with untitled subscriptions (superUser=%s)', async superUser => {
     const subscriptions = [
       ...[null, undefined, ''].map(name => ({ ...createSubscribe(), name })),

@@ -2,7 +2,7 @@ import DialogCloseBtn from '@/@core/components/DialogCloseBtn.vue'
 import StorageCard from '@/components/cards/StorageCard.vue'
 import { manageStorage } from '@/api/manage'
 import { renderWithProviders } from '@tests/support/render'
-import { fireEvent, screen, waitFor } from '@testing-library/vue'
+import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
 import { ref } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,7 +26,7 @@ async function openCard() {
       },
       stubs: {
         VImg: true,
-        VDialog: { props: ['modelValue'], template: '<div v-if="modelValue"><slot /></div>' },
+        VDialog: { props: ['modelValue'], template: '<div v-if="modelValue" role="dialog"><slot /></div>' },
       },
     },
   })
@@ -54,6 +54,19 @@ describe('StorageCard', () => {
     expect(emitted().rename).toEqual([['新名称']])
     expect(storage).toMatchObject({ id: 'local', name: '工作', type: 'local' })
     expect(mocks.toastInfo).not.toHaveBeenCalled()
+  })
+
+  it('discards the draft when closing the rename dialog', async () => {
+    const { emitted } = await openCard()
+    const renameButton = screen.getByRole('button', { name: '重命名 工作' })
+    await fireEvent.click(renameButton)
+    await fireEvent.update(screen.getByRole('textbox', { name: '名称' }), '未保存')
+    await fireEvent.click(within(screen.getByRole('dialog', { name: '重命名' })).getByRole('button', { name: '关闭' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(emitted().rename).toBeUndefined()
+    expect(emitted().close).toBeUndefined()
+    await fireEvent.click(renameButton)
+    expect(screen.getByRole('textbox', { name: '名称' })).toHaveValue('工作')
   })
 
   it('ignores a late usage result after switching identity', async () => {

@@ -143,7 +143,7 @@ export interface Subscribe {
   // 数据源原生ID
   media_id?: string
   // 季号
-  season?: number
+  season?: number | null
   // 海报
   poster?: string
   // 背景图
@@ -361,8 +361,8 @@ export interface MediaInfo {
   year?: string | number
   // 标题（年）
   title_year?: string
-  // 季号
-  season?: number
+  // 季号，未指定时后端可能返回 null
+  season?: number | null
   // TMDB ID
   tmdb_id?: number
   // IMDB ID
