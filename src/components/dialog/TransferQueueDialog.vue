@@ -18,7 +18,7 @@ import type {
 import { useBackground } from '@/composables/useBackground'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useGlobalSettingsStore } from '@/stores'
-import { getDisplayImageUrl } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getTmdbImageUrl } from '@/utils/imageUtils'
 import TransferManualReviewDialog from './TransferManualReviewDialog.vue'
 
 type TransferTask = TransferQueue['tasks'][number]
@@ -200,7 +200,7 @@ function getPosterUrl(media?: MediaInfo) {
   if (!posterPath) return noImage
 
   const posterUrl = posterPath.startsWith('/')
-    ? `https://${globalSettings.TMDB_IMAGE_DOMAIN}/t/p/w500${posterPath}`
+    ? getTmdbImageUrl(posterPath, 'w500', globalSettings.TMDB_IMAGE_DOMAIN)
     : posterPath.replace('original', 'w500')
 
   return getDisplayImageUrl(posterUrl, globalSettings.GLOBAL_IMAGE_CACHE)

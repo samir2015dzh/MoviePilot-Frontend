@@ -16,7 +16,12 @@ import { useI18n } from 'vue-i18n'
 import { getDisplayImageUrl, getLogoUrl } from '@/utils/imageUtils'
 import { isApiRequestCancellation } from '@/api'
 import { getSharedConfiguration } from '@/api/configuration'
-import { getMediaStatus, getMediaSubscribedSeasons, type MediaStatusResult } from '@/api/mediaStatus'
+import {
+  getMediaSubscribeStatusKey,
+  getMediaStatus,
+  getMediaSubscribedSeasons,
+  type MediaStatusResult,
+} from '@/api/mediaStatus'
 import { formatRating } from '@/@core/utils/formatters'
 import type { MediaInfo, Site } from '@/api/types'
 import router from '@/router'
@@ -25,7 +30,6 @@ import { mediaTypeDict } from '@/api/constants'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import {
-  getMediaSubscribeId,
   getMediaSubscribeIdentity,
   useMediaSubscribe,
   type SeasonSubscribeModes,
@@ -114,11 +118,15 @@ function completePosterReveal(revision: number, src: string) {
 // 当前订阅状态
 const isSubscribed = ref(false)
 const subscribeStatusLoaded = ref(false)
+const subscribeStatusLoading = ref(false)
+const subscribeStatusError = ref(false)
 const subscribeIcon = computed(() => {
+  if (subscribeStatusError.value) return 'mdi-refresh'
   if (!subscribeStatusLoaded.value) return 'mdi-help-circle-outline'
   return isSubscribed.value ? 'mdi-heart' : 'mdi-heart-outline'
 })
 const subscribeLabel = computed(() => {
+  if (subscribeStatusError.value) return `${t('common.subscribe')} · ${t('common.retry')}`
   if (!subscribeStatusLoaded.value) return `${t('common.subscribe')} · ${t('common.unknown')}`
   return t(isSubscribed.value && props.media?.type !== '电视剧' ? 'common.unsubscribe' : 'common.subscribe')
 })
@@ -208,14 +216,9 @@ async function querySelectedSites() {
   }
 }
 
-// 获取当前卡片的统一媒体身份缓存键
-function getMediaId() {
-  return getMediaSubscribeId(props.media)
-}
-
 /** 订阅缓存按来源及季号隔离。 */
-function getSubscribeStatusKey(season: number | null = props.media?.season ?? null) {
-  return `${getMediaId()}::${season ?? 'all'}`
+function getSubscribeStatusKey(season?: number | null) {
+  return getMediaSubscribeStatusKey(props.media, season)
 }
 
 /** 入库状态使用同一媒体身份与当前季号，避免卡片复用串用缓存。 */
@@ -241,6 +244,8 @@ function getChipColor(type: string) {
 // 查询当前媒体是否已订阅
 async function handleCheckSubscribe() {
   const revision = statusRevision
+  subscribeStatusLoading.value = true
+  subscribeStatusError.value = false
   try {
     const subscribed = await getCachedMediaSubscribeStatus(getSubscribeStatusKey(props.media?.season ?? null), () =>
       checkSubscribe(props.media?.season ?? null),
@@ -249,7 +254,11 @@ async function handleCheckSubscribe() {
     isSubscribed.value = subscribed
     subscribeStatusLoaded.value = true
   } catch (error) {
+    if (revision !== statusRevision) return
+    subscribeStatusError.value = true
     if (!isApiRequestCancellation(error)) console.error(error)
+  } finally {
+    if (revision === statusRevision) subscribeStatusLoading.value = false
   }
 }
 
@@ -305,6 +314,7 @@ async function handleCheckExists() {
     setCachedMediaExistsStatus(key, exists)
     existsStatusLoaded.value = true
   } catch (error) {
+    if (revision !== statusRevision) return
     if (!isApiRequestCancellation(error)) console.error(error)
   }
 }
@@ -317,10 +327,24 @@ async function checkSubscribe(season: number | null) {
   return status.subscribed
 }
 
+/** 视口加载和手动重试共享一次批量读取，只补齐仍缺失的状态。 */
+async function loadMissingStatuses() {
+  const check = Promise.all([
+    subscribeStatusLoaded.value ? undefined : handleCheckSubscribe(),
+    existsStatusLoaded.value ? undefined : handleCheckExists(),
+  ])
+  pendingStatusCheck = check
+  await check
+  if (pendingStatusCheck === check) pendingStatusCheck = undefined
+}
+
 // 爱心订阅按钮响应
 async function handleSubscribe() {
-  if (!subscribeStatusLoaded.value) return
+  if (subscribeStatusError.value) return loadMissingStatuses()
+  if (!subscribeStatusLoaded.value || subscribeStatusLoading.value) return
+  const revision = statusRevision
   await querySubscribedSeasons()
+  if (revision !== statusRevision) return
   subscribeActions.handleSubscribe()
 }
 
@@ -446,13 +470,7 @@ function observeMediaStatus() {
       if (statusObserver !== observer) return
       stopStatusObserver()
 
-      const check = Promise.all([
-        subscribeStatusLoaded.value ? undefined : handleCheckSubscribe(),
-        existsStatusLoaded.value ? undefined : handleCheckExists(),
-      ])
-      pendingStatusCheck = check
-      await check
-      if (pendingStatusCheck === check) pendingStatusCheck = undefined
+      await loadMissingStatuses()
     },
     { threshold: 0.1 },
   )
@@ -564,6 +582,8 @@ watch(
     statusRevision += 1
     pendingStatusCheck = undefined
     subscribeStatusLoaded.value = false
+    subscribeStatusLoading.value = false
+    subscribeStatusError.value = false
     existsStatusLoaded.value = false
     isSubscribed.value = false
     isExists.value = false
@@ -682,7 +702,7 @@ onBeforeUnmount(() => {
                 :color="isSubscribed ? 'error' : 'white'"
                 :aria-label="subscribeLabel"
                 :title="subscribeLabel"
-                :disabled="!subscribeStatusLoaded"
+                :disabled="subscribeStatusLoading || (!subscribeStatusLoaded && !subscribeStatusError)"
                 size="small"
                 @click.stop="handleSubscribe"
               />

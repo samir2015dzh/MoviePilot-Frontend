@@ -1,9 +1,8 @@
-import AnalyticsCpu from '@/views/dashboard/AnalyticsCpu.vue'
 import QuickAccess from '@/layouts/default/components/QuickAccess.vue'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { nextTick, ref } from 'vue'
+import { ref } from 'vue'
 
 const mocks = vi.hoisted(() => ({
   get: vi.fn(),
@@ -31,36 +30,6 @@ describe('runtime integrity regressions', () => {
     mocks.get.mockReset()
     mocks.delete.mockReset()
     mocks.refresh = undefined
-  })
-
-  it('ROOT-005 averages actual 1/5/15 minute windows including irregular samples', async () => {
-    let now = 0
-    vi.spyOn(Date, 'now').mockImplementation(() => now)
-    mocks.get.mockResolvedValue(0)
-    const { container } = await renderWithProviders(AnalyticsCpu, { global: { stubs: { VApexChart: true } } })
-    const sample = async (at: number, usage: number) => {
-      now = at
-      mocks.get.mockResolvedValueOnce(usage)
-      await mocks.refresh!()
-      await nextTick()
-    }
-    await sample(0, 100)
-    await sample(5 * 60_000, 40)
-    await sample(11 * 60_000, 20)
-    await sample(16 * 60_000, 80)
-    const averages = Array.from(container.querySelectorAll('.dashboard-chart-footer strong')).map(
-      item => item.textContent,
-    )
-    expect(averages).toEqual(['80.0', '50.0', '46.7'])
-    // 请求失败仍推进时间窗，不能把很久以前的样本永远显示成最近一分钟。
-    vi.spyOn(console, 'log').mockImplementation(() => {})
-    now = 40 * 60_000
-    mocks.get.mockRejectedValueOnce(new Error('offline'))
-    await mocks.refresh!()
-    await nextTick()
-    expect(
-      Array.from(container.querySelectorAll('.dashboard-chart-footer strong')).map(item => item.textContent),
-    ).toEqual(['0.0', '0.0', '0.0'])
   })
 
   it('ROOT-010 survives a real Vuetify clear action and restores unfiltered plugins', async () => {

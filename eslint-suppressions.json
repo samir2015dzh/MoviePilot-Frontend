@@ -201,11 +201,6 @@
       "count": 1
     }
   },
-  "src/stores/global.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 2
-    }
-  },
   "src/stores/types.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -227,29 +222,6 @@
     }
   },
   "src/utils/loadingStateManager.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/utils/requestOptimizer.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 5
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/views/dashboard/AnalyticsCpu.vue": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/views/dashboard/AnalyticsMemory.vue": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/views/dashboard/AnalyticsSpeed.vue": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
     }

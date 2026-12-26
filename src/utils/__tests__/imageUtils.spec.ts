@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGlobalSettingsStore } from '@/stores'
-import { getDisplayImageUrl, getProxyImageUrl, hasLogo } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getProxyImageUrl, getTmdbImageUrl, hasLogo } from '@/utils/imageUtils'
 
 describe('image URL helpers', () => {
   beforeEach(() => {
@@ -64,5 +64,16 @@ describe('image URL helpers', () => {
     expect(hasLogo('emby')).toBe(true)
     for (const server of ['jellyfin', 'plex', 'trimemedia', 'ugreen', 'mediavault', 'zspace'])
       expect(hasLogo(server)).toBe(false)
+  })
+
+  it('falls back to image.tmdb.org when TMDB_IMAGE_DOMAIN is unset or blank', () => {
+    expect(getTmdbImageUrl('/abc.jpg', 'w500', undefined)).toBe('https://image.tmdb.org/t/p/w500/abc.jpg')
+    expect(getTmdbImageUrl('abc.jpg', 'w600_and_h900_bestv2', '   ')).toBe(
+      'https://image.tmdb.org/t/p/w600_and_h900_bestv2/abc.jpg',
+    )
+    expect(getTmdbImageUrl('/abc.jpg', 'w500', 'image.tmdb.example.com')).toBe(
+      'https://image.tmdb.example.com/t/p/w500/abc.jpg',
+    )
+    expect(getTmdbImageUrl('', 'w500', 'image.tmdb.org')).toBe('')
   })
 })

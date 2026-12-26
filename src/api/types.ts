@@ -143,7 +143,7 @@ export interface Subscribe {
   // 数据源原生ID
   media_id?: string
   // 季号
-  season?: number
+  season?: number | null
   // 海报
   poster?: string
   // 背景图
@@ -361,8 +361,8 @@ export interface MediaInfo {
   year?: string | number
   // 标题（年）
   title_year?: string
-  // 季号
-  season?: number
+  // 季号，未指定时后端可能返回 null
+  season?: number | null
   // TMDB ID
   tmdb_id?: number
   // IMDB ID
@@ -1219,20 +1219,6 @@ export interface DownloaderInfo {
   upload_size: number
   // 剩余空间
   free_space: number
-}
-
-// 仪表板系统内存信息
-export interface DashboardMemoryInfo {
-  // 总内存字节数
-  total: number
-  // 已使用内存字节数，不包含缓存
-  used: number
-  // 缓存与缓冲区占用字节数
-  cached: number
-  // 可用内存字节数
-  available: number
-  // 已使用内存占总内存百分比，不包含缓存
-  usage: number
 }
 
 // 定时服务进度信息

@@ -207,31 +207,25 @@ vi.mock('@/components/misc/DashboardElement.vue', async () => {
 })
 
 const enabledOnlySystemInfo = {
-  cpu: false,
   latest: false,
-  library: false,
   mediaStatistic: false,
-  memory: false,
-  network: false,
-  playing: false,
   quickActions: false,
   recentImports: false,
   scheduler: false,
-  speed: false,
   storage: false,
   systemInfo: true,
   weeklyOverview: false,
 }
 
-const enabledOnlyLibrary = {
+const enabledOnlyLatest = {
   ...enabledOnlySystemInfo,
-  library: true,
+  latest: true,
   systemInfo: false,
 }
 
-const enabledLibraryAndSystemInfo = {
+const enabledLatestAndSystemInfo = {
   ...enabledOnlySystemInfo,
-  library: true,
+  latest: true,
 }
 
 function deferred<T>() {
@@ -707,7 +701,7 @@ describe('dashboard page initial layout', () => {
 
     await renderDashboard()
 
-    expect(screen.getAllByTestId('dashboard-item')).toHaveLength(9)
+    expect(screen.getAllByTestId('dashboard-item')).toHaveLength(6)
     expect(mocks.gridInit).toHaveBeenCalledWith(expect.objectContaining({ animate: false }), expect.any(HTMLElement))
 
     remoteOrder.resolve({ data: { value: [{ id: 'systemInfo', key: '' }] } })
@@ -787,12 +781,12 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
       JSON.stringify({
-        enabled: enabledOnlyLibrary,
-        items: { library: { x: 0, y: 0, w: 12 } },
+        enabled: enabledOnlyLatest,
+        items: { latest: { x: 0, y: 0, w: 12 } },
         updatedAt: 10,
       }),
     )
-    localStorage.setItem('MP_DASHBOARD_GRID_AUTO_HEIGHTS', JSON.stringify({ library: 27 }))
+    localStorage.setItem('MP_DASHBOARD_GRID_AUTO_HEIGHTS', JSON.stringify({ latest: 27 }))
     mocks.apiGet.mockImplementation((url: string) => {
       if (url === '/user/config/DashboardOrder') return remoteOrder.promise
       if (url === '/user/config/DashboardGridLayout') return remoteProfile.promise
@@ -801,17 +795,17 @@ describe('dashboard page initial layout', () => {
     })
 
     const { container } = await renderDashboard()
-    const libraryItem = container.querySelector('.dashboard-grid-item[gs-id="library"]')
+    const latestItem = container.querySelector('.dashboard-grid-item[gs-id="latest"]')
 
-    expect(libraryItem).toHaveAttribute('gs-h', '27')
-    expect(libraryItem).not.toHaveClass('is-manual-height')
+    expect(latestItem).toHaveAttribute('gs-h', '27')
+    expect(latestItem).not.toHaveClass('is-manual-height')
 
-    remoteOrder.resolve({ data: { value: [{ id: 'library', key: '' }] } })
+    remoteOrder.resolve({ data: { value: [{ id: 'latest', key: '' }] } })
     remoteProfile.resolve({
       data: {
         value: {
-          enabled: enabledOnlyLibrary,
-          items: { library: { x: 0, y: 0, w: 12 } },
+          enabled: enabledOnlyLatest,
+          items: { latest: { x: 0, y: 0, w: 12 } },
           updatedAt: 10,
         },
       },
@@ -824,8 +818,8 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
       JSON.stringify({
-        enabled: enabledLibraryAndSystemInfo,
-        items: { library: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
+        enabled: enabledLatestAndSystemInfo,
+        items: { latest: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
         updatedAt: 10,
       }),
     )
@@ -834,7 +828,7 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: [
-              { id: 'library', key: '' },
+              { id: 'latest', key: '' },
               { id: 'systemInfo', key: '' },
             ],
           },
@@ -844,8 +838,8 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: {
-              enabled: enabledLibraryAndSystemInfo,
-              items: { library: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
+              enabled: enabledLatestAndSystemInfo,
+              items: { latest: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
             },
           },
         }
@@ -860,17 +854,17 @@ describe('dashboard page initial layout', () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined))))
     mocks.grid.resizeToContent.mockClear()
 
-    const libraryDashboard = screen
+    const latestDashboard = screen
       .getAllByTestId('dashboard-item')
-      .find(element => element.getAttribute('data-dashboard-id') === 'library')!
-    await fireEvent.click(libraryDashboard)
-    const sizeSource = libraryDashboard.querySelector('[data-layout-size-source]')!
+      .find(element => element.getAttribute('data-dashboard-id') === 'latest')!
+    await fireEvent.click(latestDashboard)
+    const sizeSource = latestDashboard.querySelector('[data-layout-size-source]')!
     const observer = await findLayoutSourceObserver(sizeSource)
-    const libraryItem = container.querySelector('.dashboard-grid-item[gs-id="library"]')
+    const latestItem = container.querySelector('.dashboard-grid-item[gs-id="latest"]')
     const systemInfoItem = container.querySelector('.dashboard-grid-item[gs-id="systemInfo"]')
     observer.resize(sizeSource, 480)
 
-    await waitFor(() => expect(mocks.grid.resizeToContent).toHaveBeenCalledWith(libraryItem))
+    await waitFor(() => expect(mocks.grid.resizeToContent).toHaveBeenCalledWith(latestItem))
     expect(mocks.grid.resizeToContent).toHaveBeenCalledTimes(1)
     expect(mocks.grid.resizeToContent).not.toHaveBeenCalledWith(systemInfoItem)
 
@@ -879,7 +873,7 @@ describe('dashboard page initial layout', () => {
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(mocks.grid.resizeToContent).not.toHaveBeenCalled()
 
-    await fireEvent.click(libraryDashboard)
+    await fireEvent.click(latestDashboard)
     await waitFor(() => expect(observer.unobserved.has(sizeSource)).toBe(true))
   })
 
@@ -888,8 +882,8 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
       JSON.stringify({
-        enabled: enabledLibraryAndSystemInfo,
-        items: { library: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
+        enabled: enabledLatestAndSystemInfo,
+        items: { latest: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
         updatedAt: 10,
       }),
     )
@@ -898,7 +892,7 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: [
-              { id: 'library', key: '' },
+              { id: 'latest', key: '' },
               { id: 'systemInfo', key: '' },
             ],
           },
@@ -908,8 +902,8 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: {
-              enabled: enabledLibraryAndSystemInfo,
-              items: { library: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
+              enabled: enabledLatestAndSystemInfo,
+              items: { latest: { x: 0, y: 0, w: 6 }, systemInfo: { x: 6, y: 0, w: 6 } },
             },
           },
         }
@@ -941,12 +935,12 @@ describe('dashboard page initial layout', () => {
     vi.stubGlobal('ResizeObserver', LayoutSourceResizeObserverMock)
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
-      JSON.stringify({ enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
+      JSON.stringify({ enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
-        return { data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } } } } }
+        return { data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } } } } }
       }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
@@ -970,16 +964,16 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
       JSON.stringify({
-        enabled: enabledOnlyLibrary,
-        items: { library: { x: 0, y: 0, w: 12, h: 20 } },
+        enabled: enabledOnlyLatest,
+        items: { latest: { x: 0, y: 0, w: 12, h: 20 } },
         updatedAt: 10,
       }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
         return {
-          data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12, h: 20 } } } },
+          data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12, h: 20 } } } },
         }
       }
       if (url === '/plugin/dashboard/meta') return []
@@ -1007,12 +1001,12 @@ describe('dashboard page initial layout', () => {
     vi.stubGlobal('ResizeObserver', LayoutSourceResizeObserverMock)
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
-      JSON.stringify({ enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
+      JSON.stringify({ enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
-        return { data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } } } } }
+        return { data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } } } } }
       }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
@@ -1043,12 +1037,12 @@ describe('dashboard page initial layout', () => {
     vi.stubGlobal('ResizeObserver', LayoutSourceResizeObserverMock)
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
-      JSON.stringify({ enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
+      JSON.stringify({ enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
-        return { data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } } } } }
+        return { data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } } } } }
       }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
@@ -1070,12 +1064,12 @@ describe('dashboard page initial layout', () => {
     vi.stubGlobal('ResizeObserver', LayoutSourceResizeObserverMock)
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
-      JSON.stringify({ enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
+      JSON.stringify({ enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
-        return { data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } } } } }
+        return { data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } } } } }
       }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
@@ -1102,12 +1096,12 @@ describe('dashboard page initial layout', () => {
   it('disables dashboard refreshers before the router detaches the cached page', async () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT',
-      JSON.stringify({ enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
+      JSON.stringify({ enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } }, updatedAt: 10 }),
     )
     mocks.apiGet.mockImplementation((url: string) => {
-      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'library', key: '' }] } }
+      if (url === '/user/config/DashboardOrder') return { data: { value: [{ id: 'latest', key: '' }] } }
       if (url === '/user/config/DashboardGridLayout') {
-        return { data: { value: { enabled: enabledOnlyLibrary, items: { library: { x: 0, y: 0, w: 12 } } } } }
+        return { data: { value: { enabled: enabledOnlyLatest, items: { latest: { x: 0, y: 0, w: 12 } } } } }
       }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
@@ -1203,7 +1197,7 @@ describe('dashboard page initial layout', () => {
 
     let loadedWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
     expect(loadedWidgets.find(widget => widget.id === 'systemInfo')).toEqual(
-      expect.objectContaining({ x: 8, y: 27, w: 4 }),
+      expect.objectContaining({ x: 8, y: 12, w: 4 }),
     )
 
     mocks.grid.load.mockClear()
@@ -1212,7 +1206,7 @@ describe('dashboard page initial layout', () => {
 
     loadedWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
     expect(loadedWidgets.find(widget => widget.id === 'systemInfo')).toEqual(
-      expect.objectContaining({ x: 8, y: 27, w: 4 }),
+      expect.objectContaining({ x: 8, y: 12, w: 4 }),
     )
   })
 
@@ -1228,7 +1222,7 @@ describe('dashboard page initial layout', () => {
 
     await renderDashboard()
 
-    await waitFor(() => expect(screen.getAllByTestId('dashboard-item')).toHaveLength(9))
+    await waitFor(() => expect(screen.getAllByTestId('dashboard-item')).toHaveLength(6))
   })
 
   it('registers the default desktop widgets in target position order', async () => {
@@ -1242,34 +1236,28 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(6))
 
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'speed',
       'recentImports',
       'scheduler',
-      'memory',
-      'cpu',
       'quickActions',
       'systemInfo',
     ])
     const desktopReturnWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
-    expect(desktopReturnWidgets).toHaveLength(9)
+    expect(desktopReturnWidgets).toHaveLength(6)
   })
 
   it('registers cached automatic heights without forcing independent columns to share a baseline', async () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_AUTO_HEIGHTS',
       JSON.stringify({
-        cpu: 18,
         mediaStatistic: 11,
-        memory: 18,
         quickActions: 9,
         recentImports: 27,
         scheduler: 23,
-        speed: 19,
         storage: 11,
         systemInfo: 10,
       }),
@@ -1284,7 +1272,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(6))
     await waitFor(() => expect(mocks.grid.load).toHaveBeenCalled())
 
     const loadedWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>>
@@ -1294,18 +1282,13 @@ describe('dashboard page initial layout', () => {
     >
     expect(widgets.storage).toEqual(expect.objectContaining({ x: 0, y: 0, w: 4, h: 11 }))
     expect(widgets.mediaStatistic).toEqual(expect.objectContaining({ x: 4, y: 0, w: 8, h: 11 }))
-    expect(widgets.speed).toEqual(expect.objectContaining({ x: 0, y: 7, w: 4, h: 19 }))
-    expect(widgets.recentImports).toEqual(expect.objectContaining({ x: 4, y: 7, w: 4, h: 27 }))
-    expect(widgets.scheduler).toEqual(expect.objectContaining({ x: 8, y: 7, w: 4, h: 23 }))
-    expect(widgets.memory).toEqual(expect.objectContaining({ x: 0, y: 22, w: 4, h: 18 }))
-    expect(widgets.cpu).toEqual(expect.objectContaining({ x: 4, y: 22, w: 4, h: 18 }))
-    expect(widgets.quickActions).toEqual(expect.objectContaining({ x: 8, y: 22, w: 4, h: 9 }))
-    expect(widgets.systemInfo).toEqual(expect.objectContaining({ x: 8, y: 27, w: 4, h: 10 }))
+    expect(widgets.recentImports).toEqual(expect.objectContaining({ x: 0, y: 7, w: 4, h: 27 }))
+    expect(widgets.scheduler).toEqual(expect.objectContaining({ x: 4, y: 7, w: 4, h: 23 }))
+    expect(widgets.quickActions).toEqual(expect.objectContaining({ x: 8, y: 7, w: 4, h: 9 }))
+    expect(widgets.systemInfo).toEqual(expect.objectContaining({ x: 8, y: 12, w: 4, h: 10 }))
     await waitFor(() => {
       const autoHeights = JSON.parse(localStorage.getItem('MP_DASHBOARD_GRID_AUTO_HEIGHTS') || '{}')
-      expect(autoHeights.speed).toBe(19)
       expect(autoHeights.scheduler).toBe(23)
-      expect(widgets.speed.h).toBe(19)
       expect(widgets.scheduler.h).toBe(23)
     })
   })
@@ -1435,8 +1418,8 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT_MOBILE',
       JSON.stringify({
-        enabled: enabledOnlyLibrary,
-        items: { library: { x: 0, y: 0, w: 1, h: 20 } },
+        enabled: enabledOnlyLatest,
+        items: { latest: { x: 0, y: 0, w: 1, h: 20 } },
         updatedAt: 20,
       }),
     )
@@ -1447,8 +1430,8 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: {
-              enabled: enabledOnlyLibrary,
-              items: { library: { x: 0, y: 0, w: 1, h: 20 } },
+              enabled: enabledOnlyLatest,
+              items: { latest: { x: 0, y: 0, w: 1, h: 20 } },
               updatedAt: 20,
             },
           },
@@ -1460,7 +1443,7 @@ describe('dashboard page initial layout', () => {
 
     await renderDashboard()
     mocks.displayWidth.value = 390
-    expect(await screen.findByTestId('dashboard-item')).toHaveAttribute('data-dashboard-id', 'library')
+    expect(await screen.findByTestId('dashboard-item')).toHaveAttribute('data-dashboard-id', 'latest')
 
     initialOrder.resolve({ data: { value: [{ id: 'systemInfo', key: '' }] } })
     initialDesktopProfile.resolve({
@@ -1474,7 +1457,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('/plugin/dashboard/meta'))
-    expect(screen.getByTestId('dashboard-item')).toHaveAttribute('data-dashboard-id', 'library')
+    expect(screen.getByTestId('dashboard-item')).toHaveAttribute('data-dashboard-id', 'latest')
     expect(mocks.apiPost).not.toHaveBeenCalledWith(
       '/user/config/DashboardGridLayoutMobile',
       expect.objectContaining({ items: { systemInfo: expect.anything() } }),
@@ -1500,7 +1483,7 @@ describe('dashboard page initial layout', () => {
     })
 
     await renderDashboard()
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(6))
     mocks.grid.column.mockClear()
     mocks.grid.makeWidget.mockClear()
     mocks.grid.removeAll.mockClear()
@@ -1510,15 +1493,12 @@ describe('dashboard page initial layout', () => {
     await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledWith('/user/config/DashboardGridLayoutMobile'))
     await waitFor(() => expect(mocks.grid.column).toHaveBeenCalledWith(1, 'list'))
     await waitFor(() => expect(mocks.grid.removeAll).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(6))
     await waitFor(() => expect(mocks.grid.setAnimation).toHaveBeenCalledWith(true))
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'speed',
       'scheduler',
-      'cpu',
-      'memory',
       'recentImports',
       'quickActions',
       'systemInfo',
@@ -1530,10 +1510,7 @@ describe('dashboard page initial layout', () => {
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'speed',
       'scheduler',
-      'cpu',
-      'memory',
       'recentImports',
       'quickActions',
       'systemInfo',
@@ -1548,15 +1525,12 @@ describe('dashboard page initial layout', () => {
     await waitFor(() => expect(desktopProfileReads).toBe(2))
     await waitFor(() => expect(mocks.grid.column).toHaveBeenCalledWith(12, 'moveScale'))
     await waitFor(() => expect(mocks.grid.removeAll).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(9))
+    await waitFor(() => expect(mocks.grid.makeWidget).toHaveBeenCalledTimes(6))
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'speed',
       'recentImports',
       'scheduler',
-      'memory',
-      'cpu',
       'quickActions',
       'systemInfo',
     ])
@@ -1567,11 +1541,8 @@ describe('dashboard page initial layout', () => {
     expect(mocks.grid.makeWidget.mock.calls.map(([, widget]) => widget.id)).toEqual([
       'storage',
       'mediaStatistic',
-      'speed',
       'recentImports',
       'scheduler',
-      'memory',
-      'cpu',
       'quickActions',
       'systemInfo',
     ])
@@ -1605,7 +1576,7 @@ describe('dashboard page initial layout', () => {
         }
       }
       if (url === '/user/config/DashboardGridLayoutMobile') return mobileProfile.promise
-      if (url === '/user/config/Dashboard') return { data: { value: enabledOnlyLibrary } }
+      if (url === '/user/config/Dashboard') return { data: { value: enabledOnlyLatest } }
       if (url === '/plugin/dashboard/meta') return []
       throw new Error('Unexpected GET ' + url)
     })
@@ -1626,7 +1597,7 @@ describe('dashboard page initial layout', () => {
     mobileProfile.resolve({
       data: {
         value: {
-          items: { library: { x: 0, y: 0, w: 1, h: 20 } },
+          items: { latest: { x: 0, y: 0, w: 1, h: 20 } },
           updatedAt: 30,
         },
       },
@@ -1635,12 +1606,12 @@ describe('dashboard page initial layout', () => {
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
         '/user/config/DashboardGridLayoutMobile',
-        expect.objectContaining({ enabled: enabledOnlyLibrary }),
+        expect.objectContaining({ enabled: enabledOnlyLatest }),
       ),
     )
     await waitFor(() => expect(mocks.grid.removeAll).toHaveBeenCalledTimes(1))
     expect(mocks.grid.load.mock.calls.at(-1)?.[0]).toEqual([
-      expect.objectContaining({ id: 'library', x: 0, y: 0, w: 1, h: 20 }),
+      expect.objectContaining({ id: 'latest', x: 0, y: 0, w: 1, h: 20 }),
     ])
 
     migrationSave.resolve({ data: {} })
@@ -1659,8 +1630,8 @@ describe('dashboard page initial layout', () => {
     localStorage.setItem(
       'MP_DASHBOARD_GRID_LAYOUT_MOBILE',
       JSON.stringify({
-        enabled: enabledOnlyLibrary,
-        items: { library: { x: 0, y: 0, w: 1, h: 10 } },
+        enabled: enabledOnlyLatest,
+        items: { latest: { x: 0, y: 0, w: 1, h: 10 } },
         updatedAt: 10,
       }),
     )
@@ -1684,7 +1655,7 @@ describe('dashboard page initial layout', () => {
         return {
           data: {
             value: {
-              items: { library: { x: 0, y: 5, w: 1, h: 20 } },
+              items: { latest: { x: 0, y: 5, w: 1, h: 20 } },
               updatedAt: 30,
             },
           },
@@ -1707,13 +1678,13 @@ describe('dashboard page initial layout', () => {
     await waitFor(() =>
       expect(mocks.apiPost).toHaveBeenCalledWith(
         '/user/config/DashboardGridLayoutMobile',
-        expect.objectContaining({ enabled: enabledOnlyLibrary, updatedAt: 30 }),
+        expect.objectContaining({ enabled: enabledOnlyLatest, updatedAt: 30 }),
       ),
     )
     await waitFor(() => {
       const loadedWidgets = mocks.grid.load.mock.calls.at(-1)?.[0] as Array<Record<string, unknown>> | undefined
 
-      expect(loadedWidgets?.find(widget => widget.id === 'library')).toEqual(
+      expect(loadedWidgets?.find(widget => widget.id === 'latest')).toEqual(
         expect.objectContaining({ x: 0, y: 5, w: 1, h: 20 }),
       )
     })
