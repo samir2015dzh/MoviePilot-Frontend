@@ -30,13 +30,7 @@ const builtInDashboardComponentLoaders: Record<string, DashboardComponentLoader>
   storage: () => import('@/views/dashboard/AnalyticsStorage.vue'),
   mediaStatistic: () => import('@/views/dashboard/AnalyticsMediaStatistic.vue'),
   weeklyOverview: () => import('@/views/dashboard/AnalyticsWeeklyOverview.vue'),
-  speed: () => import('@/views/dashboard/AnalyticsSpeed.vue'),
   scheduler: () => import('@/views/dashboard/AnalyticsScheduler.vue'),
-  cpu: () => import('@/views/dashboard/AnalyticsCpu.vue'),
-  memory: () => import('@/views/dashboard/AnalyticsMemory.vue'),
-  network: () => import('@/views/dashboard/AnalyticsNetwork.vue'),
-  library: () => import('@/views/dashboard/MediaServerLibrary.vue'),
-  playing: () => import('@/views/dashboard/MediaServerPlaying.vue'),
   latest: () => import('@/views/dashboard/MediaServerLatest.vue'),
   recentImports: () => import('@/views/dashboard/DashboardRecentImports.vue'),
   quickActions: () => import('@/views/dashboard/DashboardQuickActions.vue'),
@@ -78,13 +72,7 @@ function createAsyncDashboardComponent(id: string) {
 const AnalyticsStorage = createAsyncDashboardComponent('storage')
 const AnalyticsMediaStatistic = createAsyncDashboardComponent('mediaStatistic')
 const AnalyticsWeeklyOverview = createAsyncDashboardComponent('weeklyOverview')
-const AnalyticsSpeed = createAsyncDashboardComponent('speed')
 const AnalyticsScheduler = createAsyncDashboardComponent('scheduler')
-const AnalyticsCpu = createAsyncDashboardComponent('cpu')
-const AnalyticsMemory = createAsyncDashboardComponent('memory')
-const AnalyticsNetwork = createAsyncDashboardComponent('network')
-const MediaServerLibrary = createAsyncDashboardComponent('library')
-const MediaServerPlaying = createAsyncDashboardComponent('playing')
 const MediaServerLatest = createAsyncDashboardComponent('latest')
 const DashboardRecentImports = createAsyncDashboardComponent('recentImports')
 const DashboardQuickActions = createAsyncDashboardComponent('quickActions')
@@ -235,13 +223,7 @@ onUnmounted(() => {
   <AnalyticsStorage v-if="config?.id === 'storage'" />
   <AnalyticsMediaStatistic v-else-if="config?.id === 'mediaStatistic'" />
   <AnalyticsWeeklyOverview v-else-if="config?.id === 'weeklyOverview'" :allow-refresh="props.allowRefresh" />
-  <AnalyticsSpeed v-else-if="config?.id === 'speed'" :allowRefresh="props.allowRefresh" />
   <AnalyticsScheduler v-else-if="config?.id === 'scheduler'" :allowRefresh="props.allowRefresh" />
-  <AnalyticsCpu v-else-if="config?.id === 'cpu'" :allowRefresh="props.allowRefresh" />
-  <AnalyticsMemory v-else-if="config?.id === 'memory'" :allowRefresh="props.allowRefresh" />
-  <AnalyticsNetwork v-else-if="config?.id === 'network'" :allowRefresh="props.allowRefresh" />
-  <MediaServerLibrary v-else-if="config?.id === 'library'" />
-  <MediaServerPlaying v-else-if="config?.id === 'playing'" />
   <MediaServerLatest v-else-if="config?.id === 'latest'" />
   <DashboardRecentImports v-else-if="config?.id === 'recentImports'" />
   <DashboardQuickActions v-else-if="config?.id === 'quickActions'" />

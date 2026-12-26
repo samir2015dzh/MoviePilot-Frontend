@@ -301,7 +301,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/pages/site.vue',
         'src/pages/subscribe/index.vue',
         'src/pages/plugin/app.vue',
-        'src/views/dashboard/AnalyticsNetwork.vue',
         'src/views/dashboard/AnalyticsScheduler.vue',
         'src/views/dashboard/AnalyticsStorage.vue',
         'src/views/dashboard/DashboardRecentImports.vue',
@@ -435,12 +434,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           functions: 80,
           lines: 80,
           statements: 80,
-        },
-        'src/views/dashboard/AnalyticsNetwork.vue': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
         },
         'src/views/dashboard/AnalyticsScheduler.vue': {
           branches: 85,

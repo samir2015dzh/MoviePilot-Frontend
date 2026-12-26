@@ -63,9 +63,6 @@ type DashboardConfigNormalizer<T> = (value: unknown) => T | undefined
 type DashboardConfigRemoteValueBuilder<T> = (value: T) => unknown
 type DashboardLayoutProfile = 'desktop' | 'tablet' | 'mobile'
 
-// CPU 与内存组件共用默认行高，确保两张资源趋势卡片始终等高。
-const DASHBOARD_RESOURCE_CHART_ROWS = 11
-
 interface DashboardGridLayoutItem {
   x?: number
   y?: number
@@ -77,13 +74,10 @@ interface DashboardGridLayoutItem {
 const DASHBOARD_DESKTOP_DEFAULT_LAYOUT: DashboardGridLayoutConfig = {
   storage: { x: 0, y: 0, w: 4, h: 7 },
   mediaStatistic: { x: 4, y: 0, w: 8, h: 7 },
-  speed: { x: 0, y: 7, w: 4, h: 12 },
-  recentImports: { x: 4, y: 7, w: 4, h: 15 },
-  scheduler: { x: 8, y: 7, w: 4, h: 15 },
-  memory: { x: 0, y: 22, w: 4, h: DASHBOARD_RESOURCE_CHART_ROWS },
-  cpu: { x: 4, y: 22, w: 4, h: DASHBOARD_RESOURCE_CHART_ROWS },
-  quickActions: { x: 8, y: 22, w: 4, h: 5 },
-  systemInfo: { x: 8, y: 27, w: 4, h: 6 },
+  recentImports: { x: 0, y: 7, w: 4, h: 15 },
+  scheduler: { x: 4, y: 7, w: 4, h: 15 },
+  quickActions: { x: 8, y: 7, w: 4, h: 5 },
+  systemInfo: { x: 8, y: 12, w: 4, h: 6 },
 }
 
 // 单个设备档位的仪表盘配置，将布局与显示项绑定到同一份持久化数据。
@@ -220,64 +214,12 @@ const dashboardConfigs = ref<DashboardItem[]>([
     elements: [],
   },
   {
-    id: 'speed',
-    name: t('dashboard.realTimeSpeed'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12, md: 4 },
-    rows: 12,
-    elements: [],
-  },
-  {
     id: 'scheduler',
     name: t('dashboard.scheduler'),
     key: '',
     attrs: {},
     cols: { cols: 12, md: 4 },
     rows: 15,
-    elements: [],
-  },
-  {
-    id: 'cpu',
-    name: t('dashboard.cpu'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12, sm: 3, md: 4 },
-    rows: DASHBOARD_RESOURCE_CHART_ROWS,
-    elements: [],
-  },
-  {
-    id: 'memory',
-    name: t('dashboard.memory'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12, sm: 3, md: 4 },
-    rows: DASHBOARD_RESOURCE_CHART_ROWS,
-    elements: [],
-  },
-  {
-    id: 'network',
-    name: t('dashboard.network'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12, sm: 3, md: 4 },
-    rows: DASHBOARD_RESOURCE_CHART_ROWS,
-    elements: [],
-  },
-  {
-    id: 'library',
-    name: t('dashboard.library'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12 },
-    elements: [],
-  },
-  {
-    id: 'playing',
-    name: t('dashboard.playing'),
-    key: '',
-    attrs: {},
-    cols: { cols: 12 },
     elements: [],
   },
   {
@@ -530,14 +472,8 @@ function getDefaultDashboardEnableConfig(): DashboardEnableConfig {
   return {
     mediaStatistic: true,
     scheduler: true,
-    speed: true,
     storage: true,
     weeklyOverview: false,
-    cpu: true,
-    memory: true,
-    network: false,
-    library: false,
-    playing: false,
     latest: false,
     recentImports: true,
     quickActions: true,

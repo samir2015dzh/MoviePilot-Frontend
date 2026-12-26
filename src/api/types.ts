@@ -1221,20 +1221,6 @@ export interface DownloaderInfo {
   free_space: number
 }
 
-// 仪表板系统内存信息
-export interface DashboardMemoryInfo {
-  // 总内存字节数
-  total: number
-  // 已使用内存字节数，不包含缓存
-  used: number
-  // 缓存与缓冲区占用字节数
-  cached: number
-  // 可用内存字节数
-  available: number
-  // 已使用内存占总内存百分比，不包含缓存
-  usage: number
-}
-
 // 定时服务进度信息
 export interface ScheduleProgress {
   // ID
