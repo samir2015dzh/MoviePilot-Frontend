@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
     stop: ReturnType<typeof vi.fn>
   }>,
   toastError: vi.fn(),
+  toastSuccess: vi.fn(),
   useProgressSSE: vi.fn(),
 }))
 
@@ -44,7 +45,7 @@ vi.mock('@/composables/useBackground', () => ({
 }))
 
 vi.mock('vue-toastification', () => ({
-  useToast: () => ({ error: mocks.toastError }),
+  useToast: () => ({ error: mocks.toastError, success: mocks.toastSuccess }),
 }))
 
 /** 构造整理任务所需的最小识别信息。 */
@@ -747,4 +748,102 @@ describe('TransferQueueDialog', () => {
     expect(await screen.findByText('没有正在整理的任务')).toBeInTheDocument()
     expect(mocks.apiGet).toHaveBeenCalledTimes(2)
   })
+
+  it('displays total and pending counts for truncated queues and stops all tasks after confirmation', async () => {
+    const user = userEvent.setup()
+    const queue = createQueue('超大音乐库', '/downloads/music/song-1.flac', 'waiting')
+    const page: TransferQueuePage = {
+      items: queue,
+      total: 120,
+      pending_total: 880,
+      page: 1,
+      count: 100,
+    }
+    mocks.apiGet.mockResolvedValueOnce(page).mockResolvedValueOnce({
+      items: [],
+      total: 0,
+      pending_total: 0,
+      page: 1,
+      count: 100,
+    })
+    mocks.apiDelete.mockResolvedValue({ cancelled: 1000, stopping: 0 })
+
+    await renderDialog()
+
+    expect(await screen.findByText('仅展示前 1 个，共 1000 个任务')).toBeInTheDocument()
+    expect(screen.getByText('1 部媒体 · 1000 个文件')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '全部停止' }))
+    expect(await screen.findByText('确认停止全部整理任务？')).toBeInTheDocument()
+    expect(screen.getByText(/1000 个整理任务/)).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '确认停止全部' }))
+
+    await waitFor(() => expect(mocks.apiDelete).toHaveBeenCalledWith('transfer/queue/all'))
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('已停止并清空 1000 个待整理任务')
+    expect(await screen.findByText('没有正在整理的任务')).toBeInTheDocument()
+  })
+
+  it('renders pending-only durable tasks after restart and allows stopping them directly', async () => {
+    const user = userEvent.setup()
+    mocks.apiGet
+      .mockResolvedValueOnce({
+        items: [],
+        total: 0,
+        pending_total: 250,
+        page: 1,
+        count: 100,
+      })
+      .mockResolvedValueOnce({
+        items: [],
+        total: 0,
+        pending_total: 0,
+        page: 1,
+        count: 100,
+      })
+    mocks.apiDelete.mockResolvedValue({ cancelled: 249, stopping: 1 })
+
+    await renderDialog()
+
+    expect(await screen.findAllByText('有 250 个整理任务正在等待后台恢复')).toHaveLength(2)
+    expect(screen.queryByText('没有正在整理的任务')).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '全部停止' }))
+    await user.click(await screen.findByRole('button', { name: '确认停止全部' }))
+
+    await waitFor(() => expect(mocks.apiDelete).toHaveBeenCalledWith('transfer/queue/all'))
+    expect(mocks.toastSuccess).toHaveBeenCalledWith('已取消 249 个待整理任务，并向 1 个运行中任务发送停止信号')
+    expect(await screen.findByText('没有正在整理的任务')).toBeInTheDocument()
+  })
+
+  it('shows an error toast when stopping all tasks fails', async () => {
+    const user = userEvent.setup()
+    mocks.apiGet.mockResolvedValue(createQueue('停止失败', '/downloads/fail-stop.mkv', 'waiting'))
+    mocks.apiDelete.mockRejectedValue(new Error('network error'))
+
+    await renderDialog()
+    await user.click(await screen.findByRole('button', { name: '全部停止' }))
+    await user.click(await screen.findByRole('button', { name: '确认停止全部' }))
+
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledWith('停止整理队列失败，请稍后重试'))
+    expect(screen.getByText('停止失败.mkv')).toBeInTheDocument()
+  })
+
+  it('ignores a poll that started before all tasks were stopped', async () => {
+    const user = userEvent.setup()
+    const stalePoll = createDeferred<TransferQueue[]>()
+    const queue = createQueue('旧快照', '/downloads/stale.mkv', 'waiting')
+    mocks.apiGet.mockResolvedValueOnce(queue).mockReturnValueOnce(stalePoll.promise).mockResolvedValue([])
+    mocks.apiDelete.mockResolvedValue({ cancelled: 1, stopping: 0 })
+
+    await renderDialog()
+    await user.click(await screen.findByRole('button', { name: '全部停止' }))
+    await waitFor(() => expect(mocks.apiGet).toHaveBeenCalledTimes(2), { timeout: 5000 })
+    await user.click(await screen.findByRole('button', { name: '确认停止全部' }))
+
+    expect(await screen.findByText('没有正在整理的任务')).toBeInTheDocument()
+    stalePoll.resolve(queue)
+    await flushPromises()
+    expect(screen.getByText('没有正在整理的任务')).toBeInTheDocument()
+  }, 10_000)
 })

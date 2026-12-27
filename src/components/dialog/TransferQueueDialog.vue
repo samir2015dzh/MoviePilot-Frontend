@@ -13,6 +13,7 @@ import type {
   TransferManualReviewPage,
   TransferManualReviewTask,
   TransferQueue,
+  TransferQueueClearData,
   TransferQueuePage,
 } from '@/api/types'
 import { useBackground } from '@/composables/useBackground'
@@ -53,8 +54,11 @@ const emit = defineEmits(['close'])
 
 // 数据列表
 const dataList = ref<TransferQueue[]>([])
-
+const queueTotal = ref(0)
+const pendingTotal = ref(0)
 const queueLoadFailed = ref(false)
+const stopAllDialogOpen = ref(false)
+const stoppingAll = ref(false)
 
 // durable 整理执行异常后等待管理员判定的任务。
 const manualReviews = ref<TransferManualReviewTask[]>([])
@@ -96,6 +100,8 @@ const stateDict = computed<Record<string, string>>(() => ({
   failed: t('dialog.transferQueue.failedState'),
   cancelled: t('dialog.transferQueue.cancelledState'),
 }))
+
+const hasQueueTasks = computed(() => dataList.value.length > 0 || pendingTotal.value > 0)
 
 // 队列作业由来源原生媒体 ID 与季号共同标识；缺少媒体 ID 时才退回展示标题。
 function getMediaIdentity(item: TransferQueue) {
@@ -144,10 +150,18 @@ const activeMediaGroup = computed(() => {
 // 当前媒体的文件任务
 const activeTasks = computed(() => activeMediaGroup.value?.tasks ?? [])
 
-// 队列任务总数
+// 当前页队列任务总数
 const totalTaskCount = computed(() => {
   return mediaTaskGroups.value.reduce((total, group) => total + group.total, 0)
 })
+
+// 含未展示分页与数据库待恢复任务在内的队列总任务数
+const allQueueTaskCount = computed(() => {
+  return Math.max(totalTaskCount.value, queueTotal.value) + pendingTotal.value
+})
+
+// 当队列超出首页窗口或存在待恢复持久任务时提示真实总数
+const hasTruncatedQueue = computed(() => allQueueTaskCount.value > totalTaskCount.value)
 
 // 已完成任务总数
 const completedTaskCount = computed(() => {
@@ -249,11 +263,14 @@ async function get_transfer_queue() {
       },
     })
     const queue = Array.isArray(response) ? response : response.items
+    const loadedTotal = queue.reduce((sum, item) => sum + item.tasks.length, 0)
     if (!isMounted || requestId < latestCommittedQueueRequestId) return
 
     latestCommittedQueueRequestId = requestId
     queueLoadFailed.value = false
     dataList.value = queue
+    queueTotal.value = Array.isArray(response) ? loadedTotal : (response.total ?? loadedTotal)
+    pendingTotal.value = Array.isArray(response) ? 0 : (response.pending_total ?? 0)
     if (dataList.value.length > 0) {
       if (!activeTab.value || activeTasks.value.length === 0) activeTab.value = mediaTaskGroups.value[0].key
 
@@ -340,6 +357,46 @@ async function remove_queue_task(fileitem: FileItem) {
 
     console.error(error)
     toast.error(t('common.serverConnectionFailed'))
+  }
+}
+
+// 打开批量停止全部整理任务确认弹窗。
+function openStopAllDialog() {
+  if (stoppingAll.value) return
+  stopAllDialogOpen.value = true
+}
+
+// 根据批量停止接口返回的摘要生成多语言提示文案。
+function formatStopAllMessage({ cancelled, stopping }: TransferQueueClearData): string {
+  if (cancelled > 0 && stopping > 0) {
+    return t('dialog.transferQueue.stopAllSuccessWithStopping', { cancelled, stopping })
+  }
+  if (cancelled > 0) {
+    return t('dialog.transferQueue.stopAllSuccessCount', { cancelled })
+  }
+  if (stopping > 0) {
+    return t('dialog.transferQueue.stopAllSuccessStoppingOnly', { stopping })
+  }
+  return t('dialog.transferQueue.stopAllNothingToStop')
+}
+
+// 批量停止所有排队与待恢复整理任务，并向运行中任务发出停止信号。
+async function confirmStopAllQueue() {
+  if (stoppingAll.value) return
+  stoppingAll.value = true
+  try {
+    const result = await api.delete<TransferQueueClearData>('transfer/queue/all')
+    if (!isMounted) return
+    stopAllDialogOpen.value = false
+    toast.success(formatStopAllMessage(result))
+    // 直接取新快照，不受正在进行的轮询影响；更早的轮询结果按请求序号作废。
+    await get_transfer_queue()
+  } catch (error) {
+    if (!isMounted) return
+    console.error('批量停止整理队列失败:', error)
+    toast.error(t('dialog.transferQueue.stopAllFailed'))
+  } finally {
+    if (isMounted) stoppingAll.value = false
   }
 }
 
@@ -475,7 +532,7 @@ onUnmounted(() => {
 <template>
   <VDialog scrollable max-width="60rem" :fullscreen="!display.mdAndUp.value">
     <VCard class="mx-auto" width="100%">
-      <VCardItem :class="{ 'py-2': dataList.length > 0 || manualReviews.length > 0 }">
+      <VCardItem :class="{ 'py-2': hasQueueTasks || manualReviews.length > 0 }">
         <VDialogCloseBtn @click="emit('close')" />
         <template #prepend>
           <VIcon icon="mdi-menu" color="primary" size="28" class="me-2" />
@@ -490,16 +547,19 @@ onUnmounted(() => {
           {{
             t('dialog.transferQueue.queueSummary', {
               media: mediaTaskGroups.length,
-              tasks: totalTaskCount,
+              tasks: allQueueTaskCount,
             })
           }}
+        </VCardSubtitle>
+        <VCardSubtitle v-else-if="pendingTotal > 0">
+          {{ t('dialog.transferQueue.pendingTasksHeadline', { count: pendingTotal }) }}
         </VCardSubtitle>
       </VCardItem>
 
       <VDivider />
 
       <VCardText
-        v-if="queueLoadFailed && dataList.length === 0 && manualReviews.length === 0 && !manualReviewLoadFailed"
+        v-if="queueLoadFailed && !hasQueueTasks && manualReviews.length === 0 && !manualReviewLoadFailed"
         class="transfer-queue-empty"
       >
         <VIcon class="transfer-queue-empty__icon" icon="mdi-alert-outline" size="30" />
@@ -512,7 +572,7 @@ onUnmounted(() => {
       </VCardText>
 
       <VCardText
-        v-else-if="dataList.length === 0 && manualReviews.length === 0 && !manualReviewLoadFailed"
+        v-else-if="!hasQueueTasks && manualReviews.length === 0 && !manualReviewLoadFailed"
         class="transfer-queue-empty"
       >
         <VIcon class="transfer-queue-empty__icon" icon="mdi-sync" size="30" />
@@ -633,6 +693,26 @@ onUnmounted(() => {
               :height="6"
               rounded
             />
+            <VBtn
+              class="queue-overall__stop-btn"
+              color="error"
+              variant="tonal"
+              size="small"
+              prepend-icon="mdi-stop-circle-outline"
+              :loading="stoppingAll"
+              :disabled="stoppingAll"
+              @click="openStopAllDialog"
+            >
+              {{ t('dialog.transferQueue.stopAll') }}
+            </VBtn>
+            <div v-if="hasTruncatedQueue" class="queue-overall__truncated">
+              {{
+                t('dialog.transferQueue.queueSummaryMore', {
+                  shown: totalTaskCount,
+                  total: allQueueTaskCount,
+                })
+              }}
+            </div>
           </section>
 
           <div class="queue-main">
@@ -749,8 +829,57 @@ onUnmounted(() => {
             </section>
           </div>
         </template>
+
+        <section v-else-if="pendingTotal > 0" class="transfer-queue-empty">
+          <VIcon class="transfer-queue-empty__icon" icon="mdi-clock-outline" size="32" />
+          <div class="transfer-queue-empty__headline">
+            {{ t('dialog.transferQueue.pendingTasksHeadline', { count: pendingTotal }) }}
+          </div>
+          <div class="transfer-queue-empty__description">
+            {{ t('dialog.transferQueue.pendingTasksHint') }}
+          </div>
+          <VBtn
+            color="error"
+            variant="tonal"
+            prepend-icon="mdi-stop-circle-outline"
+            :loading="stoppingAll"
+            :disabled="stoppingAll"
+            @click="openStopAllDialog"
+          >
+            {{ t('dialog.transferQueue.stopAll') }}
+          </VBtn>
+        </section>
       </VCardText>
     </VCard>
+
+    <VDialog v-model="stopAllDialogOpen" max-width="30rem">
+      <VCard>
+        <VCardTitle class="d-flex align-center ga-2 pt-4 px-5">
+          <VIcon icon="mdi-stop-circle-outline" color="error" size="22" />
+          <span>{{ t('dialog.transferQueue.stopAllConfirmTitle') }}</span>
+        </VCardTitle>
+        <VCardText class="px-5 py-3 text-body-2">
+          <p class="mb-2">{{ t('dialog.transferQueue.stopAllConfirmText', { count: allQueueTaskCount }) }}</p>
+          <p class="mb-0">{{ t('dialog.transferQueue.stopAllConfirmRescan') }}</p>
+        </VCardText>
+        <VDivider />
+        <VCardActions class="px-5 py-3">
+          <VSpacer />
+          <VBtn variant="text" :disabled="stoppingAll" @click="stopAllDialogOpen = false">
+            {{ t('common.cancel') }}
+          </VBtn>
+          <VBtn
+            color="error"
+            variant="flat"
+            :loading="stoppingAll"
+            :disabled="stoppingAll"
+            @click="confirmStopAllQueue"
+          >
+            {{ t('dialog.transferQueue.stopAllConfirmAction') }}
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </VDialog>
 </template>
 
@@ -916,9 +1045,9 @@ onUnmounted(() => {
   display: grid;
   align-items: center;
   border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  gap: 1.25rem;
-  grid-template-columns: auto auto auto minmax(8rem, 1fr);
-  padding-block: 1.15rem;
+  gap: 0.65rem 1.25rem;
+  grid-template-columns: auto auto auto minmax(8rem, 1fr) auto;
+  padding-block: 1.05rem;
   padding-inline: 1.25rem;
 }
 
@@ -941,6 +1070,17 @@ onUnmounted(() => {
 
 .queue-overall__progress {
   min-inline-size: 0;
+}
+
+.queue-overall__stop-btn {
+  flex: 0 0 auto;
+  justify-self: end;
+}
+
+.queue-overall__truncated {
+  grid-column: 1 / -1;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  font-size: 0.8rem;
 }
 
 .queue-main {
@@ -1201,7 +1341,12 @@ onUnmounted(() => {
 
   .queue-overall__progress {
     grid-column: 1 / -1;
-    margin-block-start: 0.35rem;
+    margin-block-start: 0.25rem;
+  }
+
+  .queue-overall__stop-btn {
+    grid-column: 1 / -1;
+    justify-self: stretch;
   }
 
   .queue-main {
