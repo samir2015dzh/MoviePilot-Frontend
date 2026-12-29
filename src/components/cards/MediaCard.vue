@@ -301,14 +301,12 @@ async function handleCheckExists() {
     const exists = await getCachedMediaExistsStatus(key, async () => {
       if (!media) return false
       status = await getMediaStatus(media)
-      if (status.legacyFailures?.exists) throw new Error(status.legacyFailures.exists)
       return Boolean(status.item_id)
     })
     if (revision !== statusRevision) return
     isExists.value = exists
     if (exists && !status && media) {
       status = await getMediaStatus(media)
-      if (status.legacyFailures?.exists) throw new Error(status.legacyFailures.exists)
     }
     if (revision !== statusRevision) return
     setCachedMediaExistsStatus(key, exists)
@@ -323,7 +321,6 @@ async function handleCheckExists() {
 async function checkSubscribe(season: number | null) {
   if (!props.media) return false
   const status = await getMediaStatus({ ...props.media, season: season ?? undefined })
-  if (status.legacyFailures?.subscribe) throw new Error(status.legacyFailures.subscribe)
   return status.subscribed
 }
 

@@ -445,7 +445,6 @@ async function loadEpisodeExists() {
 async function checkExists() {
   try {
     const result = await getMediaStatus(mediaDetail.value)
-    if (result.legacyFailures?.exists) throw new Error(result.legacyFailures.exists)
     existsItemId.value = result.item_id || ''
   } catch (error) {
     if (!isApiRequestCancellation(error)) console.error(error)
@@ -493,7 +492,6 @@ async function checkMovieSubscribed() {
   if (mediaDetail.value.type !== '电影') return
   try {
     const result = await getMediaStatus(mediaDetail.value)
-    if (result.legacyFailures?.subscribe) throw new Error(result.legacyFailures.subscribe)
     isSubscribed.value = result.subscribed
   } catch (error) {
     if (!isApiRequestCancellation(error)) console.error(error)

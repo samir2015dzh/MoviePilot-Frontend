@@ -1,7 +1,7 @@
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useGlobalSettingsStore } from '@/stores'
-import { getDisplayImageUrl, getProxyImageUrl, getTmdbImageUrl, hasLogo } from '@/utils/imageUtils'
+import { getDisplayImageUrl, getProxyImageUrl, getLogoUrl, getTmdbImageUrl } from '@/utils/imageUtils'
 
 describe('image URL helpers', () => {
   beforeEach(() => {
@@ -55,15 +55,16 @@ describe('image URL helpers', () => {
   })
 
   it('only maps logos for the retained notification channels', () => {
-    for (const channel of ['wechat', 'wechatclawbot', 'telegram']) expect(hasLogo(channel)).toBe(true)
+    for (const channel of ['wechat', 'wechatclawbot', 'telegram'])
+      expect(getLogoUrl(channel)).not.toBe(getLogoUrl('custom'))
     for (const channel of ['feishu', 'dingtalk', 'slack', 'discord', 'qq', 'apppush', 'chrome'])
-      expect(hasLogo(channel)).toBe(false)
+      expect(getLogoUrl(channel)).toBe(getLogoUrl('custom'))
   })
 
   it('only maps the Emby media server logo', () => {
-    expect(hasLogo('emby')).toBe(true)
+    expect(getLogoUrl('emby')).not.toBe(getLogoUrl('custom'))
     for (const server of ['jellyfin', 'plex', 'trimemedia', 'ugreen', 'mediavault', 'zspace'])
-      expect(hasLogo(server)).toBe(false)
+      expect(getLogoUrl(server)).toBe(getLogoUrl('custom'))
   })
 
   it('falls back to image.tmdb.org when TMDB_IMAGE_DOMAIN is unset or blank', () => {

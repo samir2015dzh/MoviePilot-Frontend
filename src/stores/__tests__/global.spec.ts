@@ -49,9 +49,5 @@ describe('useGlobalSettingsStore', () => {
     expect(store.globalSettings).toBe(cachedRef)
     expect(cachedRef.TMDB_IMAGE_DOMAIN).toBe('tmdb.example.com')
     expect(cachedRef.GLOBAL_IMAGE_CACHE).toBeUndefined()
-
-    store.reset()
-    expect(store.globalSettings).toBe(cachedRef)
-    expect(Object.keys(cachedRef)).toHaveLength(0)
   })
 })

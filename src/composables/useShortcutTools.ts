@@ -16,7 +16,7 @@ const ModuleTestView = defineAsyncComponent(() => import('@/views/system/ModuleT
 const WordsView = defineAsyncComponent(() => import('@/views/system/WordsView.vue'))
 const CacheView = defineAsyncComponent(() => import('@/views/system/CacheView.vue'))
 const AccountSettingService = defineAsyncComponent(() => import('@/views/system/ServiceView.vue'))
-const ShortcutLogDialog = defineAsyncComponent(() => import('@/components/dialog/ShortcutLogDialog.vue'))
+const LoggingDialog = defineAsyncComponent(() => import('@/components/dialog/LoggingDialog.vue'))
 const ShortcutToolDialog = defineAsyncComponent(() => import('@/components/dialog/ShortcutToolDialog.vue'))
 
 // 定时服务在捷径与仪表板中共用的图标，避免两个入口的视觉语义漂移。
@@ -69,7 +69,7 @@ export function useShortcutTools() {
       subtitle: t('shortcut.log.subtitle'),
       icon: 'mdi-file-document',
       dialog: 'logging',
-      customDialog: ShortcutLogDialog,
+      customDialog: LoggingDialog,
     },
     {
       title: t('shortcut.network.title'),

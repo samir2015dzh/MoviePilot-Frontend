@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import CryptoJS from 'crypto-js'
+import MD5 from 'crypto-js/md5'
 import { useToast } from 'vue-toastification'
 import { numberValidator } from '@/@validators'
 import api from '@/api'
@@ -1655,7 +1655,7 @@ async function transfer(background: boolean = false) {
         for (const item of normalizedItems.value) {
           if (!background) {
             // 如果是文件，计算MD5
-            const key = item.type === 'dir' ? 'filetransfer' : CryptoJS.MD5(item.path).toString()
+            const key = item.type === 'dir' ? 'filetransfer' : MD5(item.path).toString()
 
             // 开始监听进度
             startLoadingProgress(key)

@@ -43,12 +43,6 @@ html.v-overlay-scroll-blocked body {
   inset-block-start: var(--v-body-scroll-y);
 }
 
-html.quick-access-scroll-locked,
-html.quick-access-scroll-locked body {
-  overflow: hidden !important;
-  overscroll-behavior: none;
-}
-
 @mixin hide-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -166,11 +160,7 @@ html[data-color-scheme='dark'] {
 // 卡片内部嵌套子卡片与面板保持无外框扁平态，避免叠加双层细描边；设置项子卡自行维护精致内框。
 html
   :where(.v-card, .v-sheet)
-  :where(.v-card, .v-sheet, .v-list, .v-expansion-panel):not(
-    [class*='border'],
-    .collapsible-setting-card,
-    .app-card-shell
-  ) {
+  :where(.v-card, .v-sheet, .v-list, .v-expansion-panel):not([class*='border'], .app-card-shell) {
   --app-surface-border: 0 solid transparent;
   --app-card-light-border: 0 solid transparent;
 }
@@ -349,7 +339,7 @@ html body .layout-wrapper.layout-nav-type-vertical.layout-navbar-fixed .navbar-c
 
 @include mp-responsive-input.responsive-input;
 
-.v-btn:not(.v-btn--variant-plain, .v-btn--variant-text, .v-btn--flat, .theme-horizontal-nav__item) {
+.v-btn:not(.v-btn--variant-plain, .v-btn--variant-text, .v-btn--flat) {
   box-shadow: var(--app-surface-shadow) !important;
   transition: box-shadow 0.2s ease;
 }
@@ -597,21 +587,6 @@ html:where([data-color-scheme='dark']) .app-card-colorful {
   outline-offset: 2px;
 }
 
-.app-card-color-probe {
-  position: absolute;
-  block-size: 3rem;
-  inline-size: 3rem;
-  inset-block-start: 0;
-  inset-inline-start: 0;
-  opacity: 0;
-  pointer-events: none;
-}
-
-// 保证卡片右上角的浮动操作区始终高于可点击的卡片内容层，避免误触发详情打开。
-.app-card-top-action {
-  z-index: 2;
-}
-
 // 设置项卡片通用结构：顶部图标 + 标题状态 + 操作按钮，底部等宽信息坞。
 .mp-setting-card {
   display: flex;
@@ -813,12 +788,6 @@ html:where([data-color-scheme='dark']) .app-card-colorful {
   padding-block: 0.125rem;
   padding-inline: 0.4375rem;
   white-space: nowrap;
-}
-
-.mp-setting-card__badge--success {
-  border-color: var(--mp-success-border, rgba(var(--v-theme-success), 0.28));
-  background: var(--mp-success-soft, rgba(var(--v-theme-success), 0.12));
-  color: var(--mp-success-fg);
 }
 
 .mp-setting-card__badge--primary {
@@ -1191,14 +1160,6 @@ html:where([data-color-scheme='dark']) :is(.mp-setting-card__icon--tinted, .mp-s
   padding-block-end: 1rem;
 }
 
-.grid-media-card {
-  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
-}
-
-.grid-backdrop-card {
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-}
-
 .grid-torrent-card {
   grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
 }
@@ -1233,10 +1194,6 @@ html[data-color-scheme='light'] .plugin-card__banner {
   );
 }
 
-.grid-downloading-card {
-  grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr));
-}
-
 .grid-directory-card {
   align-items: start;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
@@ -1265,10 +1222,6 @@ html[data-color-scheme='light'] .plugin-card__banner {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.75rem;
   }
-}
-
-.grid-user-card {
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
 }
 
 .grid-app-card {
@@ -1617,13 +1570,6 @@ html .app-table-flush-top > .v-card > .v-table {
   padding-block-end: env(safe-area-inset-bottom);
 }
 
-.card-cover-blurred::before {
-  position: absolute;
-  background: rgba(29, 39, 59, 48%);
-  content: '';
-  inset: 0;
-}
-
 // 弹出层样式
 .v-overlay__content .v-list {
   border: var(--app-overlay-border);
@@ -1795,34 +1741,6 @@ html .app-table-flush-top > .v-card > .v-table {
   padding: 0;
 }
 
-// 标准筛选栏采用无外框流式轨道；紧凑页签栏（--compact）保留整块阅读衬底。
-.app-filter-bar {
-  margin-block-end: 0.5rem;
-  margin-inline: 0.5rem;
-  padding-block: 0.25rem;
-  padding-inline: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-}
-
-.app-filter-bar--compact {
-  padding-block: 0.625rem;
-  padding-inline: 0.875rem;
-  border: 1px solid var(--mp-reading-border);
-  border-radius: var(--app-theme-surface-radius);
-  background: var(--mp-reading-surface);
-}
-
-.app-filter-bar--compact {
-  display: inline-flex;
-  align-items: center;
-  max-inline-size: 100%;
-  margin-inline: 0;
-  padding-block: 0.25rem;
-  padding-inline: 0.5rem;
-}
-
 // 直接放置于页面画布上的紧凑读数与状态胶囊，自带实色衬底保证清晰可读。
 .mp-canvas-pill {
   display: inline-flex;
@@ -1838,17 +1756,6 @@ html .app-table-flush-top > .v-card > .v-table {
   font-weight: 500;
   line-height: 1.3;
   white-space: nowrap;
-}
-
-@media (width <= 600px) {
-  .app-filter-bar {
-    margin-block-end: 0.375rem;
-  }
-
-  .app-filter-bar--compact {
-    padding-block: 0.2rem;
-    padding-inline: 0.375rem;
-  }
 }
 
 .v-menu .v-overlay__content {

@@ -21,7 +21,7 @@ const PluginConfigDialog = defineAsyncComponent(() => import('../dialog/PluginCo
 const PluginCapabilitiesDialog = defineAsyncComponent(() => import('../dialog/PluginCapabilitiesDialog.vue'))
 const PluginDataSummaryDialog = defineAsyncComponent(() => import('../dialog/PluginDataSummaryDialog.vue'))
 const PluginDataDialog = defineAsyncComponent(() => import('../dialog/PluginDataDialog.vue'))
-const PluginLogDialog = defineAsyncComponent(() => import('../dialog/PluginLogDialog.vue'))
+const LoggingDialog = defineAsyncComponent(() => import('../dialog/LoggingDialog.vue'))
 const PluginLogLevelDialog = defineAsyncComponent(() => import('../dialog/PluginLogLevelDialog.vue'))
 
 // 输入参数
@@ -200,7 +200,7 @@ function showPluginLogLevel() {
 
 /** 查看当前插件的运行日志。 */
 function showPluginLogs() {
-  openSharedDialog(PluginLogDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
+  openSharedDialog(LoggingDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
 }
 
 /** 重新加载当前插件并刷新插件页相关运行事实。 */

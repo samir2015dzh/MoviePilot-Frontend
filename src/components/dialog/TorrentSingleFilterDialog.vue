@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { getFilterIcon } from '@/composables/useTorrentFilter'
 import { useI18n } from 'vue-i18n'
 
 const { t } = useI18n()
@@ -34,22 +35,6 @@ const visible = computed({
 
 const filterValues = computed(() => props.filterForm[props.filterKey] ?? [])
 const options = computed(() => props.filterOptions[props.filterKey] ?? [])
-
-/** 为移动端单项筛选显示对应分类图标。 */
-function getFilterIcon(key: string) {
-  const icons: Record<string, string> = {
-    site: 'mdi-server-network',
-    season: 'mdi-television-classic',
-    freeState: 'mdi-gift-outline',
-    resolution: 'mdi-monitor-screenshot',
-    videoCode: 'mdi-video-vintage',
-    edition: 'mdi-quality-high',
-    releaseGroup: 'mdi-account-group-outline',
-    webSource: 'mdi-television-play',
-    subtitle: 'mdi-subtitles-outline',
-  }
-  return icons[key] || 'mdi-filter-variant'
-}
 
 /** 将当前筛选值变化回传给过滤条，复用页面的筛选结果。 */
 function updateFilter(values: string[]) {

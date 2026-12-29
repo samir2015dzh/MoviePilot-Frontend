@@ -142,15 +142,6 @@ export const DEFAULT_PERMISSIONS: UserPermissions = {
   features: {},
 }
 
-// 管理员权限配置
-export const ADMIN_PERMISSIONS: UserPermissions = {
-  search: true,
-  subscribe: true,
-  manage: true,
-  admin: true,
-  features: buildDefaultFeaturePermissions(),
-}
-
 /** 读取权限上下文字段；调用方可能传入用户 store 状态、权限快照或尚未加载的空值。 */
 function readPermissionField(userPermissions: unknown, key: string): unknown {
   return isRecord(userPermissions) ? userPermissions[key] : undefined
@@ -192,16 +183,6 @@ export function hasFeaturePermission(
 
   const features = readPermissionField(userPermissions, 'features')
   return !isRecord(features) || features[feature] !== false
-}
-
-/** 批量检查是否拥有任一权限分类。 */
-export function hasAnyPermission(userPermissions: unknown, permissionList: UserPermissionKey[]): boolean {
-  return permissionList.some(permission => hasPermission(userPermissions, permission))
-}
-
-/** 批量检查是否拥有全部权限分类。 */
-export function hasAllPermissions(userPermissions: unknown, permissionList: UserPermissionKey[]): boolean {
-  return permissionList.every(permission => hasPermission(userPermissions, permission))
 }
 
 /** 统一检查带 permission / feature 字段的入口，避免菜单、按钮、快捷入口各自实现判断。 */

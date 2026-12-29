@@ -1,4 +1,4 @@
-import type { MediaDataSource, MediaInfo, NotExistMediaInfo, Site, Subscribe, TmdbEpisode } from '@/api/types'
+import type { MediaDataSource, MediaInfo, NotExistMediaInfo, Site, TmdbEpisode } from '@/api/types'
 import MediaDetailView from '@/views/discover/MediaDetailView.vue'
 import { fireEvent, screen, waitFor, within } from '@testing-library/vue'
 import { flushPromises } from '@vue/test-utils'
@@ -10,29 +10,25 @@ import {
   createNotExistMediaInfo,
   createTmdbEpisode,
 } from '@tests/support/factories/media'
-import { createSubscribe, createSubscribeSite, createSubscribeTv } from '@tests/support/factories/subscribe'
+import { createSubscribeSite, createSubscribeTv } from '@tests/support/factories/subscribe'
 import {
   mediaDetailsHandler,
   mediaApiUrls,
   mediaEpisodeGroupsHandler,
-  mediaExistsHandler,
+  mediaStatusHandler,
   mediaGroupSeasonsHandler,
   mediaNotExistsHandler,
   mediaRemoteExistsHandler,
   tmdbSeasonEpisodesHandler,
 } from '@tests/support/msw/handlers/media'
-import {
-  createSubscribeHandler,
-  defaultSubscribeConfigHandler,
-  querySubscribeByMediaHandler,
-  subscribeListHandler,
-} from '@tests/support/msw/handlers/subscribe'
+import { createSubscribeHandler, defaultSubscribeConfigHandler } from '@tests/support/msw/handlers/subscribe'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { HttpResponse, http } from 'msw'
 import { apiFailureJson, apiJson } from '@tests/support/msw/response'
 import api from '@/api'
 import { ApiRequestError } from '@/api/client'
+import type { MediaStatusResult } from '@/api/mediaStatus'
 import { useGlobalOfflineStatus } from '@/composables/useOfflineStatus'
 import { getSharedData, invalidateSharedData } from '@/utils/sharedDataCache'
 import { defineComponent, h, type PropType } from 'vue'
@@ -40,7 +36,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 beforeEach(() => {
   invalidateSharedData()
-  server.use(http.post('http://localhost/api/v1/media/status', () => new HttpResponse(null, { status: 404 })))
+  server.use(mediaStatusHandler())
   server.use(http.get('http://localhost/api/v1/media/mapping', () => apiJson(null)))
 })
 
@@ -125,20 +121,17 @@ interface RenderDetailOptions {
   episodeGroups?: Record<string, unknown>[]
   episodeGroupsRequest?: (url: URL) => void | Promise<void>
   episodeGroupsStatus?: number
-  existsResponse?: { data?: Record<string, unknown>; message?: string; success: boolean }
-  existsStatus?: number
   media?: MediaInfo
   mediaId?: string
   mediaSource?: MediaDataSource | null
-  movieSubscribe?: Partial<Subscribe>
   notExists?: NotExistMediaInfo[]
   notExistsStatus?: number
   permissions?: Record<string, boolean>
   selectedSites?: number[]
   setupHandlers?: () => void
   sites?: Site[]
-  subscribes?: Subscribe[]
-  subscribesStatus?: number
+  status?: Partial<MediaStatusResult>
+  statusCode?: number
   type?: string
 }
 
@@ -150,7 +143,7 @@ function installSiteHandlers(sites: Site[] = [], selected: number[] = [], type =
   )
 }
 
-/** 在独立应用状态下加载媒体详情，等待当前媒体的旧后端兼容查询完成。 */
+/** 在独立应用状态下加载媒体详情，等待当前媒体的状态查询完成。 */
 async function renderDetail(options: RenderDetailOptions = {}) {
   invalidateSharedData()
   const media = options.media ?? createMediaInfo({ title: '详情测试电影', tmdb_id: 8101, type: '电影' })
@@ -158,18 +151,11 @@ async function renderDetail(options: RenderDetailOptions = {}) {
   const mediaSource =
     options.mediaSource === null ? undefined : (options.mediaSource ?? media.media_source ?? 'themoviedb')
   const type = options.type ?? media.type ?? '电影'
-  const existsRequest = vi.fn()
-  const subscribeRequest = vi.fn()
+  const statusRequest = vi.fn()
   server.use(
     mediaDetailsHandler(mediaId, media, options.detailStatus, options.detailRequest),
-    mediaExistsHandler(
-      options.existsResponse ?? { data: { item: {} }, success: true },
-      options.existsStatus,
-      existsRequest,
-    ),
+    mediaStatusHandler(options.status, options.statusCode, statusRequest),
     mediaNotExistsHandler(options.notExists ?? [], options.notExistsStatus),
-    subscribeListHandler(options.subscribes ?? [], options.subscribesStatus, subscribeRequest),
-    querySubscribeByMediaHandler(String(media.media_id), options.movieSubscribe ?? {}, 200, subscribeRequest),
   )
   if (media.tmdb_id) {
     server.use(
@@ -220,11 +206,8 @@ async function renderDetail(options: RenderDetailOptions = {}) {
 
   const recognized = Boolean(media.media_source && media.media_id)
   if (recognized && (options.detailStatus ?? 200) < 400) {
-    await waitFor(() => {
-      expect(existsRequest).toHaveBeenCalledOnce()
-      expect(subscribeRequest).toHaveBeenCalledTimes(type === '电视剧' ? 2 : 1)
-    })
-    if (type === '电视剧') await flushPromises()
+    await waitFor(() => expect(statusRequest).toHaveBeenCalled())
+    await flushPromises()
   }
 
   return result
@@ -323,20 +306,15 @@ describe('MediaDetailView detail and actions', () => {
     expect(screen.queryByText('未识别到媒体信息。')).not.toBeInTheDocument()
     expect(requested).toHaveBeenCalledOnce()
 
-    const existsRequested = vi.fn()
-    const subscribeRequested = vi.fn()
+    const statusRequested = vi.fn()
     server.use(
       mediaDetailsHandler('8302', createMediaInfo({ title: '重试成功', tmdb_id: 8302 })),
-      mediaExistsHandler({ data: { item: {} }, success: true }, 200, existsRequested),
-      querySubscribeByMediaHandler('8302', {}, 200, subscribeRequested),
+      mediaStatusHandler({}, 200, statusRequested),
     )
     await fireEvent.click(screen.getByRole('button', { name: '重试' }))
 
     expect(await screen.findByRole('heading', { name: /重试成功/ })).toBeInTheDocument()
-    await waitFor(() => {
-      expect(existsRequested).toHaveBeenCalledOnce()
-      expect(subscribeRequested).toHaveBeenCalledOnce()
-    })
+    await waitFor(() => expect(statusRequested).toHaveBeenCalledOnce())
     expect(requested).toHaveBeenCalledOnce()
   })
 
@@ -476,7 +454,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('places subscription first above the resource search action for library items', async () => {
     const { container } = await renderDetail({
-      existsResponse: { data: { item: { id: 'library-actions' } }, success: true },
+      status: { item_id: 'library-actions' },
     })
     const actions = container.querySelector('.media-actions')
     const secondary = actions?.querySelector('.media-action-secondary')
@@ -506,7 +484,7 @@ describe('MediaDetailView detail and actions', () => {
 
   it('shows library status without a play action when search and subscription are unavailable', async () => {
     const { container } = await renderDetail({
-      existsResponse: { data: { item: { id: 'library-item' } }, success: true },
+      status: { item_id: 'library-item' },
       permissions: { manage: false, search: false, subscribe: false },
     })
 
@@ -657,9 +635,8 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
 
   it('shows the current movie subscription state returned by the media endpoint', async () => {
     const media = createMediaInfo({ title: '已订阅电影', tmdb_id: 8701, type: '电影' })
-    const subscribe = createSubscribe({ id: 18701, media_id: '8701', name: media.title, type: '电影' })
 
-    await renderDetail({ media, movieSubscribe: subscribe })
+    await renderDetail({ media, status: { subscribed: true } })
 
     expect(await screen.findByRole('button', { name: /已订阅/ })).toBeInTheDocument()
   })
@@ -670,12 +647,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
       title: '集合判断剧',
       tmdb_id: 8702,
     })
-    const subscribes = [
-      createSubscribe({ media_id: '8702', season: 1, type: '电视剧' }),
-      createSubscribe({ media_id: '8702', season: 99, type: '电视剧' }),
-    ]
-
-    await renderDetail({ media, subscribes, type: '电视剧' })
+    await renderDetail({ media, status: { subscribed: true, seasons: { 1: 'normal', 99: 'normal' } }, type: '电视剧' })
 
     expect(await screen.findByRole('button', { name: /已订阅 2 季/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /已全部订阅/ })).not.toBeInTheDocument()
@@ -691,9 +663,9 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
       title: '全季订阅剧',
       tmdb_id: 8703,
     })
-    const subscribes = [0, 1, 2].map(season => createSubscribe({ media_id: '8703', season, type: '电视剧' }))
+    const seasons = { 0: 'normal', 1: 'normal', 2: 'normal' } as const
 
-    await renderDetail({ media, subscribes, type: '电视剧' })
+    await renderDetail({ media, status: { subscribed: true, seasons }, type: '电视剧' })
 
     expect(await screen.findByRole('button', { name: /已全部订阅/ })).toBeInTheDocument()
   })
@@ -708,9 +680,9 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
       title: '缺少特别篇订阅剧',
       tmdb_id: 8709,
     })
-    const subscribes = [1, 2, 99].map(season => createSubscribe({ media_id: '8709', season, type: '电视剧' }))
+    const seasons = { 1: 'normal', 2: 'normal', 99: 'normal' } as const
 
-    await renderDetail({ media, subscribes, type: '电视剧' })
+    await renderDetail({ media, status: { subscribed: true, seasons }, type: '电视剧' })
 
     expect(await screen.findByRole('button', { name: /已订阅 3 季/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /已全部订阅/ })).not.toBeInTheDocument()
@@ -936,7 +908,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     const refreshed = vi.fn()
     await renderDetail({ media })
     server.use(
-      querySubscribeByMediaHandler('8713', {}, 200, refreshed),
+      mediaStatusHandler({}, 200, refreshed),
       createSubscribeHandler({ data: { id: 18713 }, success: true }),
       defaultSubscribeConfigHandler('电影', { show_edit_dialog: true }),
     )
@@ -981,7 +953,7 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledTimes(2))
 
     const refreshed = vi.fn()
-    server.use(subscribeListHandler([], 200, refreshed))
+    server.use(mediaStatusHandler({}, 200, refreshed))
     const [, , editEvents] = mocks.openSharedDialog.mock.calls[1] as [unknown, unknown, { remove: () => void }]
     editEvents.remove()
 
@@ -997,10 +969,9 @@ describe('MediaDetailView subscriptions, seasons, and episode groups', () => {
 
     const { container } = await renderDetail({
       episodeGroupsStatus: 500,
-      existsStatus: 500,
       media,
       notExistsStatus: 500,
-      subscribesStatus: 500,
+      statusCode: 500,
       type: '电视剧',
     })
 

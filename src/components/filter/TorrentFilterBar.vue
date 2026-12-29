@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { getFilterIcon } from '@/composables/useTorrentFilter'
 import { useI18n } from 'vue-i18n'
 import { useEventListener } from '@vueuse/core'
 import { openSharedDialog } from '@/composables/useSharedDialog'
@@ -68,22 +69,6 @@ const getSelectedFilters = computed(() => {
   }
   return filters
 })
-
-/** 给定过滤类型返回原筛选图标。 */
-function getFilterIcon(key: string) {
-  const icons: Record<string, string> = {
-    site: 'mdi-server-network',
-    season: 'mdi-television-classic',
-    freeState: 'mdi-gift-outline',
-    resolution: 'mdi-monitor-screenshot',
-    videoCode: 'mdi-video-vintage',
-    edition: 'mdi-quality-high',
-    releaseGroup: 'mdi-account-group-outline',
-    webSource: 'mdi-television-play',
-    subtitle: 'mdi-subtitles-outline',
-  }
-  return icons[key] || 'mdi-filter-variant'
-}
 
 /** 生成全部筛选共享弹窗的最新参数。 */
 function getAllFiltersDialogProps() {

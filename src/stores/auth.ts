@@ -56,10 +56,4 @@ export const useAuthStore = defineStore('auth', {
       this.resetSession()
     },
   },
-
-  getters: {
-    getToken: state => state.token,
-    getRemember: state => state.remember,
-    getOriginalPath: state => state.originalPath,
-  },
 })

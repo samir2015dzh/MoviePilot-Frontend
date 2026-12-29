@@ -7,7 +7,7 @@ describe('plugin card accent styles', () => {
   it('uses a nullable icon accent before the theme primary fallback', () => {
     const commonStyles = readFileSync(resolve(cwd(), 'src/styles/common.scss'), 'utf8')
     const ruleStart = commonStyles.indexOf('.plugin-card__banner')
-    const ruleEnd = commonStyles.indexOf('.grid-downloading-card', ruleStart)
+    const ruleEnd = commonStyles.indexOf('.grid-directory-card', ruleStart)
     const bannerRule = commonStyles.slice(ruleStart, ruleEnd)
 
     expect(ruleStart).toBeGreaterThanOrEqual(0)

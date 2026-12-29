@@ -28,7 +28,6 @@ import PageContentTitle from './@core/components/PageContentTitle.vue'
 import '@/styles/main.scss'
 
 // 7. 状态恢复插件
-import stateRestorePlugin from '@/plugins/stateRestore'
 
 function runWhenBrowserIdle(callback: () => void, timeout = 1500) {
   const requestIdle = globalThis.requestIdleCallback
@@ -76,7 +75,6 @@ app.use(vuetify)
 app.use(router)
 
 // 4. 注册状态恢复插件
-app.use(stateRestorePlugin)
 
 // 5. 注册全局组件
 app

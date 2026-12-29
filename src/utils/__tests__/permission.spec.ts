@@ -1,12 +1,9 @@
 import {
-  ADMIN_PERMISSIONS,
   buildDefaultFeaturePermissions,
   buildUserPermissionContext,
   DEFAULT_PERMISSIONS,
   filterItemsByPermission,
   filterMenusByPermission,
-  hasAllPermissions,
-  hasAnyPermission,
   hasFeaturePermission,
   hasItemPermission,
   hasPermission,
@@ -51,7 +48,6 @@ describe('permission utilities', () => {
 
     expect(Object.keys(disabledFeatures)).toHaveLength(USER_PERMISSION_FEATURES.length)
     expect(Object.values(disabledFeatures).every(enabled => enabled === false)).toBe(true)
-    expect(ADMIN_PERMISSIONS.features?.[PERMISSION_FEATURE.MANAGE_SITE]).toBe(true)
   })
 
   it('grants every category and admin entry only to superusers', () => {
@@ -70,8 +66,6 @@ describe('permission utilities', () => {
     expect(hasPermission(permissions, 'manage')).toBe(false)
     expect(hasPermission(permissions, 'subscribe')).toBe(false)
     expect(hasPermission(null, 'manage')).toBe(false)
-    expect(hasAnyPermission(permissions, ['manage', 'search'])).toBe(true)
-    expect(hasAllPermissions(permissions, ['search', 'manage'])).toBe(false)
   })
 
   it('inherits missing feature flags but honors explicit denial and parent categories', () => {

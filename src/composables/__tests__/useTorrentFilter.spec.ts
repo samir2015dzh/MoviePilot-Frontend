@@ -71,11 +71,11 @@ describe('useTorrentFilter', () => {
     expect(filter.filterOptions.subtitle).toEqual(['中字', '特效'])
     filter.filterForm.subtitle = ['中字']
     expect(filter.filterRowData(torrents)).toEqual(torrents.slice(0, 2))
-    expect(filter.getFilteredIndices()).toEqual([0, 1])
+    expect(filter.filteredIndices.value).toEqual([0, 1])
 
     filter.filterForm.subtitle = ['特效']
     expect(filter.filterRowData(torrents)).toEqual([torrents[1], torrents[5]])
-    expect(filter.getFilteredIndices()).toEqual([1, 5])
+    expect(filter.filteredIndices.value).toEqual([1, 5])
 
     filter.clearAllFilters()
     filter.filterRowData(torrents.slice(2, 5))
@@ -98,7 +98,7 @@ describe('useTorrentFilter', () => {
 
       const results = filter[view](torrents)
 
-      expect(filter.getFilteredIndices()).toEqual([0, 1, 2])
+      expect(filter.filteredIndices.value).toEqual([0, 1, 2])
       expect(filter.totalFilteredCount.value).toBe(3)
       expect(filter.filterOptions.subtitle).toEqual(['中字', '特效'])
       if (view === 'filterCardData') {
@@ -129,14 +129,14 @@ describe('useTorrentFilter', () => {
       expect(results.map(item => item.torrent_info.title)).toEqual(['Netflix 中字'])
       expect(results[0]).not.toHaveProperty('more')
       expect(filter.totalFilteredCount.value).toBe(1)
-      expect(filter.getFilteredIndices()).toEqual([1])
+      expect(filter.filteredIndices.value).toEqual([1])
       expect(filter.filterOptions.webSource).toEqual(['Netflix', 'Disney+'])
       expect(filter.filterOptions.subtitle).toEqual(['中字'])
 
       filter.filterForm.webSource = ['Netflix', 'Disney+']
       const multiSource = filter[view](torrents)
       expect(filter.totalFilteredCount.value).toBe(2)
-      expect(filter.getFilteredIndices()).toEqual([1, 2])
+      expect(filter.filteredIndices.value).toEqual([1, 2])
       if (view === 'filterCardData') {
         expect(multiSource).toHaveLength(1)
         expect(multiSource[0]).toHaveProperty('more', [torrents[2]])
@@ -164,40 +164,10 @@ describe('useTorrentFilter', () => {
     expect(filter.filterRowData(torrents)).toEqual([])
     expect(filter.filterOptions.webSource).toEqual(['Netflix', 'Disney+'])
     expect(filter.filterOptions.subtitle).toEqual(['中字'])
-    expect(filter.getSelectedFilters.value).toMatchObject({ webSource: ['Disney+'], subtitle: ['中字'] })
+    expect(filter.filterForm).toMatchObject({ webSource: ['Disney+'], subtitle: ['中字'] })
 
     filter.clearFilter('site')
     expect(filter.filterRowData(torrents)).toEqual([torrents[2]])
-  })
-
-  it('restores, removes and clears the new filters and accepts snapshots from before they existed', () => {
-    const filter = useTorrentFilter()
-    filter.filterRowData([createTorrent({ labels: ['中字', '特效'], webSource: 'Netflix' })])
-    filter.selectAll('webSource')
-    filter.selectAll('subtitle')
-    const snapshot = filter.getFilterState()
-
-    expect(filter.getFilterCount.value).toBe(3)
-    filter.removeFilter('webSource', 'Netflix')
-    expect(filter.filterForm.webSource).toEqual([])
-    filter.clearAllFilters()
-    expect(filter.hasActiveFilters()).toBe(false)
-    filter.setFilterState(snapshot)
-    expect(filter.getSelectedFilters.value).toEqual({ webSource: ['Netflix'], subtitle: ['中字', '特效'] })
-    snapshot.filterForm.webSource.push('Disney+')
-    expect(filter.filterForm.webSource).toEqual(['Netflix'])
-
-    filter.setFilterForm({ chineseSubtitle: ['中字'] })
-    expect(filter.filterForm.subtitle).toEqual(['中字'])
-    expect(filter.getSelectedFilters.value).toEqual({ subtitle: ['中字'] })
-
-    filter.setFilterForm({ subtitle: [], chineseSubtitle: ['中字'] })
-    expect(filter.hasActiveFilters()).toBe(false)
-
-    filter.setFilterForm({ site: ['Site A'] })
-    expect(filter.filterForm.webSource).toEqual([])
-    expect(filter.filterForm.subtitle).toEqual([])
-    expect(filter.filterForm.site).toEqual(['Site A'])
   })
 
   it('keeps unconfirmed sources individually visible', () => {
@@ -272,7 +242,7 @@ describe('useTorrentFilter', () => {
     const selectedSites = filter.filterForm.site
 
     expect(filter.filterRowData(torrents).map(item => item.torrent_info.title)).toEqual(['免费资源 B'])
-    expect(filter.getFilteredIndices()).toEqual([1])
+    expect(filter.filteredIndices.value).toEqual([1])
     expect(filter.filterOptions.site).toEqual(['Site B', 'Site C', 'Site A'])
     expect(filter.filterForm.site).toBe(selectedSites)
     expect(filter.filterForm.site).toEqual(['Site A', 'Site B'])
@@ -297,7 +267,7 @@ describe('useTorrentFilter', () => {
     expect(result).toHaveLength(1)
     expect(result[0].more?.map(item => item.torrent_info.title)).toEqual(['同组二'])
     expect(filter.totalFilteredCount.value).toBe(2)
-    expect(filter.getFilteredIndices()).toEqual([0, 1])
+    expect(filter.filteredIndices.value).toEqual([0, 1])
   })
 
   it('clears options but keeps selections when there is nothing to filter', () => {
@@ -325,7 +295,7 @@ describe('useTorrentFilter', () => {
     const result = filter.filterRowData(torrents)
 
     expect(result.map(item => item.torrent_info.title)).toEqual(['匹配一', '匹配二'])
-    expect(filter.getFilteredIndices()).toEqual([0, 4])
+    expect(filter.filteredIndices.value).toEqual([0, 4])
     expect(filter.totalFilteredCount.value).toBe(2)
   })
 
@@ -342,11 +312,11 @@ describe('useTorrentFilter', () => {
     const contexts = [malformedWithoutTorrent, malformedWithoutMeta, valid]
 
     expect(filter.filterRowData(contexts).map(item => item.torrent_info.title)).toEqual(['可恢复资源'])
-    expect(filter.getFilteredIndices()).toEqual([2])
+    expect(filter.filteredIndices.value).toEqual([2])
     expect(filter.totalFilteredCount.value).toBe(1)
 
     expect(filter.filterCardData(contexts).map(item => item.torrent_info.title)).toEqual(['可恢复资源'])
-    expect(filter.getFilteredIndices()).toEqual([2])
+    expect(filter.filteredIndices.value).toEqual([2])
     expect(filter.totalFilteredCount.value).toBe(1)
   })
 
@@ -407,7 +377,7 @@ describe('useTorrentFilter', () => {
     expect(result[0].torrent_info.title).toBe('同组一')
     expect(result[0].more?.map(item => item.torrent_info.title)).toEqual(['同组二'])
     expect(filter.totalFilteredCount.value).toBe(2)
-    expect(filter.getFilteredIndices()).toEqual([0, 1])
+    expect(filter.filteredIndices.value).toEqual([0, 1])
   })
 
   it.each([
@@ -447,11 +417,11 @@ describe('useTorrentFilter', () => {
     filter.sortType.value = 'asc'
 
     expect(filter.filterCardData(torrents).map(item => item.torrent_info.title)).toEqual(ascendingTitles)
-    expect(filter.getFilteredIndices()).toEqual([1, 0])
+    expect(filter.filteredIndices.value).toEqual([1, 0])
 
     filter.sortType.value = 'desc'
     expect(filter.filterCardData(torrents).map(item => item.torrent_info.title)).toEqual([...ascendingTitles].reverse())
-    expect(filter.getFilteredIndices()).toEqual([0, 1])
+    expect(filter.filteredIndices.value).toEqual([0, 1])
   })
 
   it('keeps grouped-card sorting stable when comparable torrent metadata is missing', () => {
@@ -475,53 +445,39 @@ describe('useTorrentFilter', () => {
         `${sortField}-一`,
         `${sortField}-二`,
       ])
-      expect(filter.getFilteredIndices()).toEqual([0, 1])
+      expect(filter.filteredIndices.value).toEqual([0, 1])
     }
   })
 
-  it('uses empty controlled defaults and toggles the sort direction in both directions', () => {
+  it('selects, removes and clears conditions without sharing arrays with the options', () => {
     const filter = useTorrentFilter()
-
     expect(filter.hasActiveFilters()).toBe(false)
-    filter.setFilterForm({ site: ['Site A'] })
-    expect(filter.filterForm.site).toEqual(['Site A'])
-    expect(filter.filterForm.resolution).toEqual([])
-
-    expect(filter.sortType.value).toBe('desc')
-    filter.handleSortIconClick()
-    expect(filter.sortType.value).toBe('asc')
-    filter.handleSortIconClick()
-    expect(filter.sortType.value).toBe('desc')
-  })
-
-  it('supports controlled filter actions and restores a detached state snapshot', () => {
-    const filter = useTorrentFilter()
-    filter.filterRowData([createTorrent({ site: 'Site A' }), createTorrent({ site: 'Site B' })])
+    filter.filterRowData([
+      createTorrent({ site: 'Site A', labels: ['中字', '特效'] }),
+      createTorrent({ site: 'Site B' }),
+    ])
 
     filter.selectAll('site')
-    filter.filterForm.resolution = ['1080p']
-    filter.sortField.value = 'size'
-    filter.sortType.value = 'asc'
-    const snapshot = filter.getFilterState()
-
-    expect(filter.getFilterCount.value).toBe(3)
-    expect(filter.getSelectedFilters.value).toEqual({
-      resolution: ['1080p'],
-      site: ['Site A', 'Site B'],
-    })
-    expect(filter.hasActiveFilters()).toBe(true)
+    filter.selectAll('subtitle')
+    expect(filter.filterForm).toMatchObject({ site: ['Site A', 'Site B'], subtitle: ['中字', '特效'] })
 
     filter.removeFilter('site', 'Site A')
-    filter.clearFilter('resolution')
+    expect(filter.filterForm.site).toEqual(['Site B'])
+    expect(filter.filterOptions.site).toEqual(['Site A', 'Site B'])
+    filter.clearFilter('site')
+    expect(filter.hasActiveFilters()).toBe(true)
     filter.clearAllFilters()
-    filter.sortField.value = 'default'
-    filter.sortType.value = 'desc'
-    filter.setFilterState(snapshot)
+    expect(filter.hasActiveFilters()).toBe(false)
+  })
 
-    expect(filter.getFilterForm()).toEqual(snapshot.filterForm)
-    expect(filter.sortField.value).toBe('size')
-    expect(filter.sortType.value).toBe('asc')
-    snapshot.filterForm.site.push('mutated')
-    expect(filter.filterForm.site).toEqual(['Site A', 'Site B'])
+  it('adds alternatives to a copy and leaves the search results untouched', () => {
+    const filter = useTorrentFilter()
+    const torrents = [createTorrent({ title: '同一资源' }), createTorrent({ title: '同一资源' })]
+
+    const [card] = filter.filterCardData(torrents)
+
+    expect(card).not.toBe(torrents[0])
+    expect(card.more).toHaveLength(1)
+    expect(torrents[0]).not.toHaveProperty('more')
   })
 })

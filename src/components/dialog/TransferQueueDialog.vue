@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import CryptoJS from 'crypto-js'
+import MD5 from 'crypto-js/md5'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
@@ -429,7 +429,7 @@ function createFileProgressHandler(filePath: string) {
 function startFileProgress(filePath: string) {
   if (fileProgressSSEMap.value.has(filePath)) return
 
-  const filePathMd5 = CryptoJS.MD5(filePath).toString()
+  const filePathMd5 = MD5(filePath).toString()
   const uniqueListenerId = `transfer-queue-file-progress-${filePathMd5}`
   const fileProgressUrl = `${import.meta.env.VITE_API_BASE_URL}system/progress/${filePathMd5}`
   const fileProgressSSE = useProgressSSE(

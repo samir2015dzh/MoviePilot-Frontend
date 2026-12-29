@@ -24,7 +24,7 @@ const SURFACE_CONTAINER_TAGS = new Set([
   'VNavigationDrawer',
   'VExpansionPanel',
 ])
-const SURFACE_CONTAINER_CLASS_PATTERN = /\b(app-filter-bar|app-surface|app-surface-static)\b/u
+const SURFACE_CONTAINER_CLASS_PATTERN = /\b(app-surface|app-surface-static)\b/u
 
 /** 线性移除模板中的 HTML 注释，避免复杂正则回溯。 */
 function stripHtmlComments(input: string): string {

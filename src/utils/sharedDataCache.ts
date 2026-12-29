@@ -18,7 +18,6 @@ export async function getSharedData<T>(
   key: string,
   // 排队或分段请求在真正发包前可再次检查所属会话和缓存键。
   loader: (isCurrent: () => boolean) => Promise<T>,
-  shouldCache: (value: T) => boolean = () => true,
   refresh = false,
 ): Promise<T> {
   if (refresh) values.delete(key)
@@ -35,11 +34,9 @@ export async function getSharedData<T>(
       pending.get(key) === request
     request = loader(isCurrent).then(value => {
       if (!isCurrent()) throw new CanceledError('共享数据已失效')
-      if (shouldCache(value)) {
-        values.delete(key)
-        values.set(key, { value, expiresAt: Date.now() + SHARED_DATA_TTL })
-        if (values.size > SHARED_DATA_LIMIT) values.delete(values.keys().next().value!)
-      }
+      values.delete(key)
+      values.set(key, { value, expiresAt: Date.now() + SHARED_DATA_TTL })
+      if (values.size > SHARED_DATA_LIMIT) values.delete(values.keys().next().value!)
       return value
     })
     pending.set(key, request)

@@ -1,60 +1,19 @@
-/**
- * PWA状态恢复组合式API
- * 提供标签页状态恢复 hook
- */
-
-import { ref, onMounted, watch, inject } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import type { StateRestore } from '@/plugins/stateRestore'
+import { getTabState, saveTabState } from '@/utils/tabState'
 
-/**
- * 动态标签页状态恢复Hook
- * 自动保存和恢复v-tabs的当前激活标签
- */
-export function useTabStateRestore(defaultTab?: string) {
+/** 记住当前页面选中的标签，页面重新加载后恢复。 */
+export function useTabStateRestore(defaultTab = '') {
   const route = useRoute()
-  const stateRestore = inject<StateRestore>('stateRestore')
+  const activeTab = ref(defaultTab)
 
-  const activeTab = ref<string>(defaultTab || '')
-
-  // 保存标签页状态
-  const saveTabState = (tab: string) => {
-    if (stateRestore && tab) {
-      stateRestore.tab.saveTabState(route.path, tab)
-    }
-  }
-
-  // 恢复标签页状态
-  const restoreTabState = () => {
-    if (stateRestore) {
-      const savedTab = stateRestore.tab.getTabState(route.path)
-      if (savedTab) {
-        activeTab.value = savedTab
-        console.log(`恢复标签页状态: ${route.path} -> ${savedTab}`)
-        return true
-      }
-    }
-    return false
-  }
-
-  // 监听activeTab变化，自动保存
-  watch(activeTab, newTab => {
-    if (newTab) {
-      saveTabState(newTab)
-    }
+  watch(activeTab, tab => {
+    if (tab) saveTabState(route.path, tab)
   })
 
-  // 组件挂载时恢复状态（仅在首次加载时）
   onMounted(() => {
-    // 先尝试恢复，如果没有保存的状态则使用默认值
-    if (!restoreTabState() && defaultTab) {
-      activeTab.value = defaultTab
-    }
+    activeTab.value = getTabState(route.path) || defaultTab || activeTab.value
   })
 
-  return {
-    activeTab,
-    saveTabState,
-    restoreTabState,
-  }
+  return { activeTab }
 }

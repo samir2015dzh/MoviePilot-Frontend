@@ -77,17 +77,9 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
     get(key: string) {
       return this.data[key]
     },
-
-    reset() {
-      replaceSettingsData(this.data, {})
-      this.initialized = false
-      this.loading = false
-    },
   },
 
   getters: {
-    isInitialized: state => state.initialized,
-    isLoading: state => state.loading,
     getData: state => state.data,
     globalSettings: state => state.data,
   },

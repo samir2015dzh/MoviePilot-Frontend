@@ -8,7 +8,7 @@ describe('user store', () => {
     setActivePinia(createPinia())
   })
 
-  it('starts with an anonymous user and matching getters', () => {
+  it('starts with an anonymous user', () => {
     const store = useUserStore()
 
     expect(store.$state).toEqual({
@@ -19,12 +19,6 @@ describe('user store', () => {
       userID: -1,
       userName: '',
     })
-    expect(store.getSuperUser).toBe(false)
-    expect(store.getUserID).toBe(-1)
-    expect(store.getUserName).toBe('')
-    expect(store.getAvatar).toBe('')
-    expect(store.getLevel).toBe(1)
-    expect(store.getPermissions).toEqual(DEFAULT_PERMISSIONS)
   })
 
   it('stores a login response and fills omitted permission categories', () => {

@@ -12,13 +12,10 @@ describe('auth store', () => {
     vi.unstubAllGlobals()
   })
 
-  it('starts with the unauthenticated state and matching getters', () => {
+  it('starts with the unauthenticated state', () => {
     const authStore = useAuthStore()
 
     expect(authStore.$state).toEqual({ token: null, remember: false, originalPath: null })
-    expect(authStore.getToken).toBeNull()
-    expect(authStore.getRemember).toBe(false)
-    expect(authStore.getOriginalPath).toBeNull()
   })
 
   it('logs in and updates independent authentication fields', () => {
@@ -33,8 +30,8 @@ describe('auth store', () => {
 
     authStore.setRemember(false)
     authStore.clearToken()
-    expect(authStore.getRemember).toBe(false)
-    expect(authStore.getToken).toBeNull()
+    expect(authStore.remember).toBe(false)
+    expect(authStore.token).toBeNull()
   })
 
   it.each(['logout', 'resetSession'] as const)('%s 清理全部账号会话状态', action => {

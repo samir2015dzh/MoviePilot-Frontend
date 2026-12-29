@@ -126,12 +126,3 @@ export function getDisplayImageUrl(url: string, useCache = false): string {
   if (url.includes('doubanio.com')) return getProxyImageUrl(url)
   return url
 }
-
-/**
- * 检查图标是否存在
- * @param logoName 图标名称
- * @returns 是否存在
- */
-export function hasLogo(logoName: string): boolean {
-  return logoName in logoMap
-}
