@@ -9,10 +9,9 @@ import ShortcutBar from './ShortcutBar.vue'
 import UserProfile from './UserProfile.vue'
 import QuickAccess from './QuickAccess.vue'
 import HeaderTab from './HeaderTab.vue'
-import { useGlobalSettingsStore, usePluginRuntimeStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
+import { useGlobalSettingsStore, usePluginRuntimeStore, useUserStore } from '@/stores'
 import { getNavMenus } from '@/router/i18n-menu'
 import { getModuleCatalog } from '@/composables/useModuleCatalog'
-import { filterPluginSidebarNavEntries } from '@/utils/pluginSidebarNav'
 import { NavMenu } from '@/@layouts/types'
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
@@ -44,7 +43,6 @@ const route = useRoute()
 // 用户 Store
 const userStore = useUserStore()
 const pluginRuntimeStore = usePluginRuntimeStore()
-const pluginSidebarNavStore = usePluginSidebarNavStore()
 const globalSettingsStore = useGlobalSettingsStore()
 const moduleCatalog = getModuleCatalog()
 
@@ -79,11 +77,6 @@ const mainContentPaddingTop = computed(() => {
 // 插件快速访问相关状态
 const showPluginQuickAccess = ref(false)
 
-/** 兼容模块联邦既有的动态页签注册入口。 */
-type DynamicHeaderTabWindow = Window & {
-  __VUE_INJECT_DYNAMIC_HEADER_TAB__?: (tab: DynamicHeaderTab) => void
-}
-
 // 提供动态标签页注册和获取的方法
 const dynamicHeaderTab = ref<DynamicHeaderTab | null>(null)
 
@@ -115,13 +108,6 @@ const handleTabChange = (newValue: string) => {
       dynamicHeaderTab.value.onUpdateModelValue(newValue)
     }
   }
-}
-
-// 添加全局注册方法，解决注入不可用的问题
-if (typeof window !== 'undefined') {
-  // 确保在浏览器环境中
-  ;(window as DynamicHeaderTabWindow).__VUE_INJECT_DYNAMIC_HEADER_TAB__ = registerDynamicHeaderTab
-  window.__VUE_UNINJECT_DYNAMIC_HEADER_TAB__ = unregisterDynamicHeaderTab
 }
 
 // 提供给其他组件使用
@@ -159,20 +145,6 @@ const visibleDynamicHeaderButtons = computed(() => {
     button => resolveMaybeRefValue(button.show, true) !== false,
   )
   return filterItemsByPermission(visibleButtons, userPermissions.value)
-})
-
-// 在组件销毁时清理
-onUnmounted(() => {
-  // 旧布局迟到卸载时不能清掉新布局的注册和跨模块桥。
-  if (
-    typeof window !== 'undefined' &&
-    (window as DynamicHeaderTabWindow).__VUE_INJECT_DYNAMIC_HEADER_TAB__ === registerDynamicHeaderTab
-  ) {
-    dynamicHeaderTab.value = null
-    delete (window as DynamicHeaderTabWindow).__VUE_INJECT_DYNAMIC_HEADER_TAB__
-    if (window.__VUE_UNINJECT_DYNAMIC_HEADER_TAB__ === unregisterDynamicHeaderTab)
-      delete window.__VUE_UNINJECT_DYNAMIC_HEADER_TAB__
-  }
 })
 
 /** 根据菜单分组标题获取当前用户可见的菜单项。 */
@@ -245,42 +217,16 @@ onBeforeUnmount(() => {
   pluginRuntimeStore.stop()
 })
 
-/** 将插件侧边栏菜单合并到对应的导航分组中。 */
-function appendPluginSidebarMenus() {
-  for (const { navMenu, section } of filterPluginSidebarNavEntries(
-    pluginSidebarNavStore.items,
-    t,
-    userPermissions.value,
-  )) {
-    switch (section) {
-      case 'start':
-        startMenus.value.push(navMenu)
-        break
-      case 'subscribe':
-        subscribeMenus.value.push(navMenu)
-        break
-      case 'organize':
-        organizeMenus.value.push(navMenu)
-        break
-      case 'system':
-      default:
-        systemMenus.value.push(navMenu)
-        break
-    }
-  }
-}
-
-/** 从当前内置菜单、权限上下文与插件快照重建所有侧栏分组。 */
+/** 从当前内置菜单与权限上下文重建所有侧栏分组。 */
 function rebuildSidebarMenus() {
   startMenus.value = getMenuList(t('menu.start'))
   subscribeMenus.value = getMenuList(t('menu.subscribe'))
   organizeMenus.value = getMenuList(t('menu.organize'))
   systemMenus.value = getMenuList(t('menu.system'))
-  appendPluginSidebarMenus()
 }
 
 let sidebarMenusMounted = false
-watch([() => pluginSidebarNavStore.items, userPermissions], () => {
+watch(userPermissions, () => {
   if (sidebarMenusMounted) rebuildSidebarMenus()
 })
 
@@ -297,7 +243,6 @@ watch(
   reconciliation => {
     if (reconciliation <= 0) return
 
-    void pluginSidebarNavStore.ensureSidebarNav(true)
     void globalSettingsStore.loadUserSettings()
   },
 )
@@ -311,10 +256,9 @@ watch(
   { immediate: true },
 )
 
-onMounted(async () => {
+onMounted(() => {
   rebuildSidebarMenus()
   sidebarMenusMounted = true
-  await pluginSidebarNavStore.ensureSidebarNav()
 })
 </script>
 

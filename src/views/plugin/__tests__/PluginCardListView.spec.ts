@@ -1,6 +1,5 @@
 import type { Plugin } from '@/api/types'
 import PluginCardListView from '@/views/plugin/PluginCardListView.vue'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { usePluginRuntimeStore } from '@/stores/pluginRuntime'
 import { getActiveRequestsCount } from '@/utils/requestOptimizer'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
@@ -387,7 +386,7 @@ describe('PluginCardListView 加载', () => {
 describe('PluginCardListView 启用与停用', () => {
   beforeEach(resetHostMocks)
 
-  it('启用没启用过的插件后刷新列表和导航，开关没打开时直接打开设置', async () => {
+  it('启用没启用过的插件后刷新列表，开关没打开时直接打开设置', async () => {
     let enabled = false
     const response = createDeferred<void>()
     const bodies: unknown[] = []
@@ -415,7 +414,6 @@ describe('PluginCardListView 启用与停用', () => {
     await waitFor(() => expect(screen.getByLabelText('action-DemoPlugin')).toHaveTextContent('settings'))
     expect(screen.getByLabelText('switching-DemoPlugin')).toHaveTextContent('false')
     expect(usePluginRuntimeStore(pinia).refreshNow).toHaveBeenCalled()
-    expect(usePluginSidebarNavStore(pinia).ensureSidebarNav).toHaveBeenCalledWith(true)
     await waitForRequestsToFinish()
   })
 

@@ -2,7 +2,6 @@
 /* stylelint-disable no-duplicate-selectors */
 
 // 小屏录入控件统一为左侧说明、右侧操作的紧凑行；桌面端由适配器直接渲染 Vuetify 原组件。
-// 主站与本地联邦插件壳共用同一份样式契约，避免两端表单行为漂移。
 @mixin responsive-input {
   .app-responsive-input {
     display: grid;

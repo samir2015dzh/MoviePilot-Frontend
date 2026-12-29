@@ -1,14 +1,4 @@
 {
-  "examples/plugin-component/src/components/AppPage.vue": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "examples/plugin-component/src/components/AppPageSettings.vue": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/@validators/index.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 3

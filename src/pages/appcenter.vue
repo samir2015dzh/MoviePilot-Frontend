@@ -1,19 +1,16 @@
 <script setup lang="ts">
 import { NavMenu } from '@/@layouts/types'
 import { getNavMenus } from '@/router/i18n-menu'
-import { usePluginSidebarNavStore, useUserStore } from '@/stores'
+import { useUserStore } from '@/stores'
 import { useI18n } from 'vue-i18n'
-import { filterPluginSidebarNavEntries } from '@/utils/pluginSidebarNav'
 import { buildUserPermissionContext, filterMenusByPermission } from '@/utils/permission'
 import { useDynamicButton } from '@/composables/useDynamicButton'
 import { usePWA } from '@/composables/usePWA'
-import { groupAppMenus } from '@/utils/appNavigation'
 
 // 国际化
 const { t } = useI18n()
 
 const userStore = useUserStore()
-const pluginSidebarNavStore = usePluginSidebarNavStore()
 const { appMode } = usePWA()
 
 // 获取用户权限信息
@@ -28,20 +25,22 @@ const appSearchOpen = ref(false)
 const appSearchKeyword = ref<string | null>('')
 const appSearchInput = ref<{ focus: () => void } | null>(null)
 
-/** 按菜单 header 聚合当前内置与插件入口，并保持与桌面侧栏一致的权限过滤结果。 */
+/** 按菜单 header 聚合当前入口，并保持与桌面侧栏一致的权限过滤结果。 */
 function categorizeApps() {
   const allMenus = getNavMenus(t)
   const filteredMenus = filterMenusByPermission(allMenus, userPermissions.value)
-  const pluginMenus = filterPluginSidebarNavEntries(pluginSidebarNavStore.items, t, userPermissions.value).map(
-    entry => entry.navMenu,
-  )
-  appGroups.value = groupAppMenus(filteredMenus, pluginMenus, t('appcenter.others'))
+  const grouped: Record<string, NavMenu[]> = {}
+  for (const menu of filteredMenus) {
+    // 底部栏已有的入口不重复列出。
+    if (!menu.footer) (grouped[menu.header || t('appcenter.others')] ??= []).push(menu)
+  }
+  appGroups.value = grouped
   appGroupsReady.value = true
 }
 
 const normalizedAppSearchKeyword = computed(() => (appSearchKeyword.value ?? '').trim().toLocaleLowerCase())
 
-/** 按当前展示文案匹配入口，确保内置和插件入口使用同一套搜索规则。 */
+/** 按当前展示文案匹配入口。 */
 function matchesAppSearch(menu: NavMenu, keyword: string) {
   return [menu.full_title, menu.title, menu.description].some(value => value?.toLocaleLowerCase().includes(keyword))
 }
@@ -84,12 +83,11 @@ useDynamicButton({
 })
 
 let appGroupsMounted = false
-watch([() => pluginSidebarNavStore.items, userPermissions], () => {
+watch(userPermissions, () => {
   if (appGroupsMounted) categorizeApps()
 })
 
-onMounted(async () => {
-  await pluginSidebarNavStore.ensureSidebarNav()
+onMounted(() => {
   categorizeApps()
   appGroupsMounted = true
 })

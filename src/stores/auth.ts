@@ -1,7 +1,6 @@
 import { clearSharedDialogs } from '@/composables/useSharedDialog'
 import { defineStore } from 'pinia'
 import type { authState } from '@/stores/types'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { useUserStore } from '@/stores/user'
 import { clearCachedMediaSubscribeStatuses } from '@/utils/mediaStatusCache'
 import { invalidateSharedData } from '@/utils/sharedDataCache'
@@ -51,7 +50,6 @@ export const useAuthStore = defineStore('auth', {
       // 身份和权限属于登录会话；退出后不得被同一浏览器中的下一个账号继承。
       useUserStore().reset()
       clearCachedMediaSubscribeStatuses()
-      usePluginSidebarNavStore().reset()
     },
     /** 用户主动退出时清理当前登录会话。 */
     logout() {

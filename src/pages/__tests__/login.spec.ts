@@ -2,7 +2,7 @@ import LoginPage from '@/pages/login.vue'
 import { useAuthStore, useUserStore } from '@/stores'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, nextTick } from 'vue'
+import { nextTick } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
     get: vi.fn(),
     post: vi.fn(),
   },
-  loadRemoteComponentFromModule: vi.fn(),
   navMenus: [{ title: 'Home', to: '/home' }],
   router: {
     currentRoute: { value: { query: {} } },
@@ -24,7 +23,6 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api', () => ({
-  createPluginInstanceApi: () => mocks.pluginApi,
   default: mocks.api,
   pluginApi: mocks.pluginApi,
 }))
@@ -37,10 +35,6 @@ vi.mock('@/router/i18n-menu', () => ({
   getNavMenus: () => mocks.navMenus,
 }))
 
-vi.mock('@/utils/federationLoader', () => ({
-  loadRemoteComponentFromModule: (...args: unknown[]) => mocks.loadRemoteComponentFromModule(...args),
-}))
-
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason?: unknown) => void
@@ -49,33 +43,6 @@ function deferred<T>() {
     reject = rejectPromise
   })
   return { promise, reject, resolve }
-}
-
-function remoteAuthPage(label: string) {
-  return defineComponent({
-    name: `${label}AuthPage`,
-    setup: () => () => h('div', label),
-  })
-}
-
-function ticketAuthPage(ticket?: string) {
-  return defineComponent({
-    name: 'TicketAuthPage',
-    emits: ['authenticated'],
-    setup(_, { emit }) {
-      return () => h('button', { onClick: () => emit('authenticated', { ticket }) }, 'Complete Plugin Login')
-    },
-  })
-}
-
-function failingAuthPage(error: unknown) {
-  return defineComponent({
-    name: 'FailingAuthPage',
-    emits: ['error'],
-    setup(_, { emit }) {
-      return () => h('button', { onClick: () => emit('error', error) }, 'Fail Plugin Login')
-    },
-  })
 }
 
 function loginResponse(overrides: Record<string, unknown> = {}) {
@@ -131,7 +98,6 @@ describe('login page orchestration', () => {
     mocks.api.post.mockReset()
     mocks.pluginApi.get.mockReset()
     mocks.pluginApi.post.mockReset()
-    mocks.loadRemoteComponentFromModule.mockReset()
     mocks.router.push.mockReset()
     mocks.router.resolve.mockClear()
     mocks.router.currentRoute.value.query = {}
@@ -175,46 +141,6 @@ describe('login page orchestration', () => {
 
     expect(password).toHaveAttribute('type', 'password')
     expect(mocks.pluginApi.post).not.toHaveBeenCalled()
-  })
-
-  it('keeps the latest plugin AuthPage when an earlier provider resolves late', async () => {
-    const alpha = deferred<ReturnType<typeof remoteAuthPage>>()
-    const beta = deferred<ReturnType<typeof remoteAuthPage>>()
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:alpha',
-        type: 'plugin',
-        name: 'Alpha Login',
-        enabled: true,
-        remote: { id: 'alpha', url: '/alpha/remoteEntry.js' },
-      },
-      {
-        id: 'plugin:beta',
-        type: 'plugin',
-        name: 'Beta Login',
-        enabled: true,
-        remote: { id: 'beta', url: '/beta/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockImplementation((remote: { id: string }) =>
-      remote.id === 'alpha' ? alpha.promise : beta.promise,
-    )
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Alpha Login' }))
-    await fireEvent.click(screen.getByRole('button', { name: 'Beta Login' }))
-    expect(mocks.loadRemoteComponentFromModule).toHaveBeenCalledTimes(2)
-
-    beta.resolve(remoteAuthPage('Beta Auth Page'))
-    expect(await screen.findByText('Beta Auth Page')).toBeInTheDocument()
-
-    alpha.resolve(remoteAuthPage('Alpha Auth Page'))
-    await alpha.promise
-    await nextTick()
-    await waitFor(() => {
-      expect(screen.queryByText('Alpha Auth Page')).not.toBeInTheDocument()
-      expect(screen.getByText('Beta Auth Page')).toBeInTheDocument()
-    })
   })
 
   it('keeps password login available when provider discovery fails', async () => {
@@ -439,209 +365,6 @@ describe('login page orchestration', () => {
 
     expect(await screen.findByRole('textbox', { name: '用户名' })).toHaveValue('alice')
     expect(screen.queryByTestId('mfa-otp-form')).not.toBeInTheDocument()
-  })
-
-  it('ignores an obsolete provider failure after the latest AuthPage loads', async () => {
-    const alpha = deferred<ReturnType<typeof remoteAuthPage>>()
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:alpha',
-        type: 'plugin',
-        name: 'Alpha Login',
-        enabled: true,
-        remote: { id: 'alpha', url: '/alpha/remoteEntry.js' },
-      },
-      {
-        id: 'plugin:beta',
-        type: 'plugin',
-        name: 'Beta Login',
-        enabled: true,
-        remote: { id: 'beta', url: '/beta/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockImplementation((remote: { id: string }) =>
-      remote.id === 'alpha' ? alpha.promise : Promise.resolve(remoteAuthPage('Beta Auth Page')),
-    )
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Alpha Login' }))
-    await fireEvent.click(screen.getByRole('button', { name: 'Beta Login' }))
-    expect(await screen.findByText('Beta Auth Page')).toBeInTheDocument()
-    alpha.reject(new Error('obsolete failure'))
-    await alpha.promise.catch(() => undefined)
-    await nextTick()
-
-    expect(screen.queryByText('obsolete failure')).not.toBeInTheDocument()
-    expect(screen.getByText('Beta Auth Page')).toBeInTheDocument()
-    expect(console.error).not.toHaveBeenCalled()
-  })
-
-  it('exchanges a plugin ticket through the shared login completion path', async () => {
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:ticket',
-        type: 'plugin',
-        name: 'Ticket Login',
-        enabled: true,
-        remote: { id: 'ticket', url: '/ticket/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(ticketAuthPage('plugin-ticket'))
-    mocks.pluginApi.post.mockResolvedValue(loginResponse({ user_name: 'plugin-user' }))
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Ticket Login' }))
-    await fireEvent.click(await screen.findByRole('button', { name: 'Complete Plugin Login' }))
-
-    await waitFor(() => expect(useAuthStore().token).toBe('synthetic-token'))
-    expect(mocks.pluginApi.post).toHaveBeenCalledWith(
-      'auth/exchange',
-      { ticket: 'plugin-ticket' },
-      { feedback: 'silent' },
-    )
-    expect(useUserStore().userName).toBe('plugin-user')
-    expect(mocks.router.push).toHaveBeenCalledWith('/home')
-  })
-
-  it('exchanges only once when the current AuthPage emits the same completion twice', async () => {
-    const exchange = deferred<ReturnType<typeof loginResponse>>()
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:ticket',
-        type: 'plugin',
-        name: 'Ticket Login',
-        enabled: true,
-        remote: { id: 'ticket', url: '/ticket/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(ticketAuthPage('plugin-ticket'))
-    mocks.pluginApi.post.mockReturnValue(exchange.promise)
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Ticket Login' }))
-    const complete = await screen.findByRole('button', { name: 'Complete Plugin Login' })
-    await fireEvent.click(complete)
-    await fireEvent.click(complete)
-
-    expect(mocks.pluginApi.post).toHaveBeenCalledTimes(1)
-  })
-
-  it('ignores an earlier password response after plugin login completes', async () => {
-    const passwordLogin = deferred<ReturnType<typeof loginResponse>>()
-    let passwordSignal: AbortSignal | undefined
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:ticket',
-        type: 'plugin',
-        name: 'Ticket Login',
-        enabled: true,
-        remote: { id: 'ticket', url: '/ticket/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(ticketAuthPage('plugin-ticket'))
-    mocks.pluginApi.post.mockImplementation((url: string, _data: unknown, config?: { signal?: AbortSignal }) => {
-      if (url === '/login/access-token') {
-        passwordSignal = config?.signal
-        return passwordLogin.promise
-      }
-      return Promise.resolve(loginResponse({ access_token: 'plugin-token', user_name: 'plugin-user' }))
-    })
-    const { container } = await renderLogin()
-
-    await submitPassword(container)
-    await fireEvent.click(await screen.findByRole('button', { name: 'Ticket Login' }))
-    await fireEvent.click(await screen.findByRole('button', { name: 'Complete Plugin Login' }))
-    await waitFor(() => expect(useUserStore().userName).toBe('plugin-user'))
-    expect(passwordSignal?.aborted).toBe(true)
-
-    passwordLogin.resolve(loginResponse({ access_token: 'password-token', user_name: 'password-user' }))
-    await passwordLogin.promise
-    await nextTick()
-
-    expect(useAuthStore().token).toBe('plugin-token')
-    expect(useUserStore().userName).toBe('plugin-user')
-  })
-
-  it('shows the current plugin ticket exchange failure without closing the dialog', async () => {
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:ticket',
-        type: 'plugin',
-        name: 'Ticket Login',
-        enabled: true,
-        remote: { id: 'ticket', url: '/ticket/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(ticketAuthPage('expired-ticket'))
-    mocks.pluginApi.post.mockRejectedValue({
-      response: { data: { detail: '认证票据无效或已过期' }, status: 401 },
-    })
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Ticket Login' }))
-    await fireEvent.click(await screen.findByRole('button', { name: 'Complete Plugin Login' }))
-
-    expect(await screen.findByText('认证票据无效或已过期')).toBeInTheDocument()
-    expect(useAuthStore().token).toBeNull()
-  })
-
-  it('shows an error emitted by the current plugin AuthPage', async () => {
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:error',
-        type: 'plugin',
-        name: 'Error Login',
-        enabled: true,
-        remote: { id: 'error', url: '/error/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(failingAuthPage(new Error('remote authorization failed')))
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Error Login' }))
-    await fireEvent.click(await screen.findByRole('button', { name: 'Fail Plugin Login' }))
-
-    expect(await screen.findByText('remote authorization failed')).toBeInTheDocument()
-    expect(mocks.pluginApi.post).not.toHaveBeenCalled()
-  })
-
-  it('shows the current plugin AuthPage load failure', async () => {
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:broken',
-        type: 'plugin',
-        name: 'Broken Login',
-        enabled: true,
-        remote: { id: 'broken', url: '/broken/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockRejectedValue(new Error('remote entry unavailable'))
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Broken Login' }))
-
-    expect(await screen.findByText('remote entry unavailable')).toBeInTheDocument()
-    expect(console.error).toHaveBeenCalledOnce()
-  })
-
-  it('rejects a plugin authenticated event without a ticket', async () => {
-    mocks.api.get.mockResolvedValue([
-      {
-        id: 'plugin:ticket',
-        type: 'plugin',
-        name: 'Ticket Login',
-        enabled: true,
-        remote: { id: 'ticket', url: '/ticket/remoteEntry.js' },
-      },
-    ])
-    mocks.loadRemoteComponentFromModule.mockResolvedValue(ticketAuthPage())
-    await renderLogin()
-
-    await fireEvent.click(await screen.findByRole('button', { name: 'Ticket Login' }))
-    await fireEvent.click(await screen.findByRole('button', { name: 'Complete Plugin Login' }))
-
-    expect(await screen.findByText('登录失败，请检查用户名、密码或验证码')).toBeInTheDocument()
-    expect(mocks.pluginApi.post).not.toHaveBeenCalled()
   })
 
   it('completes administrator login', async () => {

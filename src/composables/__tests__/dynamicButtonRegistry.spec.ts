@@ -37,13 +37,4 @@ describe('dynamicButtonRegistry', () => {
       ownerId: 'page',
     })
   })
-
-  it('preserves the unowned global bridge cleanup semantics', () => {
-    const registry = createDynamicButtonRegistry()
-
-    registry.register(createButton('mdi-legacy'))
-    registry.unregister()
-
-    expect(registry.registration.value).toBeNull()
-  })
 })

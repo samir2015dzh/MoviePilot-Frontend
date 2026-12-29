@@ -1,12 +1,7 @@
 import AppCenter from '@/pages/appcenter.vue'
-import type { PluginSidebarNavItem } from '@/api/types'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { useUserStore } from '@/stores/user'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
 import { renderWithProviders } from '@tests/support/render'
-import { server } from '@tests/support/msw/server'
-import { http } from 'msw'
-import { apiJson } from '@tests/support/msw/response'
 import { defineComponent, h } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -34,8 +29,6 @@ vi.mock('@/composables/usePWA', async () => {
   }
 })
 
-const SIDEBAR_NAV_URL = 'http://localhost/api/v1/plugin/sidebar_nav'
-
 const ListItemStub = defineComponent({
   name: 'VListItem',
   setup(_, { slots }) {
@@ -43,29 +36,12 @@ const ListItemStub = defineComponent({
   },
 })
 
-function createNavItem(overrides: Partial<PluginSidebarNavItem> = {}): PluginSidebarNavItem {
-  return {
-    icon: 'mdi-puzzle-outline',
-    nav_key: 'main',
-    order: 1,
-    plugin_id: 'demo',
-    section: 'system',
-    title: 'Demo',
-    ...overrides,
-  }
-}
-
-function sidebarNavHandler(items: PluginSidebarNavItem[]) {
-  return http.get(SIDEBAR_NAV_URL, () => apiJson(items))
-}
-
 function getDynamicButtonOptions() {
   if (!mocks.dynamicButtonOptions) throw new Error('动态搜索按钮尚未注册')
   return mocks.dynamicButtonOptions
 }
 
-async function renderAppCenter(items: PluginSidebarNavItem[], permissions: Record<string, unknown> = {}) {
-  server.use(sidebarNavHandler(items))
+async function renderAppCenter(permissions: Record<string, unknown> = {}) {
   return renderWithProviders(AppCenter, {
     global: {
       stubs: {
@@ -94,9 +70,9 @@ beforeEach(() => {
   mocks.dynamicButtonOptions = null
 })
 
-describe('app center plugin navigation', () => {
-  it('registers the app search button and filters both built-in and plugin entries', async () => {
-    await renderAppCenter([createNavItem({ title: '插件入口' })])
+describe('app center', () => {
+  it('registers the app search button and filters entries', async () => {
+    await renderAppCenter()
     expect(await screen.findByText('搜索结果')).toBeInTheDocument()
 
     const dynamicButton = getDynamicButtonOptions()
@@ -110,109 +86,59 @@ describe('app center plugin navigation', () => {
 
     await fireEvent.update(searchInput, '搜索结果')
     expect(screen.getByText('搜索结果')).toBeInTheDocument()
-    expect(screen.queryByText('插件入口')).not.toBeInTheDocument()
+    expect(screen.queryByText('电影订阅')).not.toBeInTheDocument()
 
-    await fireEvent.update(searchInput, '插件入口')
-    expect(screen.getByText('插件入口')).toBeInTheDocument()
+    await fireEvent.update(searchInput, '电影订阅')
+    expect(screen.getByText('电影订阅')).toBeInTheDocument()
     expect(screen.queryByText('搜索结果')).not.toBeInTheDocument()
   })
 
   it('keeps permission filtering in search results and shows a localized empty state', async () => {
-    await renderAppCenter([
-      createNavItem({ permission: 'manage', plugin_id: 'hidden', title: '隐藏插件入口' }),
-      createNavItem({ permission: null, plugin_id: 'visible', title: '可见插件入口' }),
-    ])
+    await renderAppCenter()
     expect(await screen.findByText('搜索结果')).toBeInTheDocument()
 
     getDynamicButtonOptions().onClick()
     const searchInput = await screen.findByRole('textbox', { name: '搜索应用入口' })
 
-    await fireEvent.update(searchInput, '插件入口')
-    expect(screen.getByText('可见插件入口')).toBeInTheDocument()
-    expect(screen.queryByText('隐藏插件入口')).not.toBeInTheDocument()
-
-    await fireEvent.update(searchInput, '不存在的入口')
+    await fireEvent.update(searchInput, '文件管理')
     expect(await screen.findByTestId('appcenter-no-results')).toHaveTextContent('没有找到匹配的应用入口')
-    expect(screen.queryByText('可见插件入口')).not.toBeInTheDocument()
+    expect(screen.queryByText('文件管理')).not.toBeInTheDocument()
   })
 
   it('clears the query and exits search without losing the complete entry list', async () => {
-    await renderAppCenter([createNavItem({ title: '插件入口' })])
+    await renderAppCenter()
     expect(await screen.findByText('搜索结果')).toBeInTheDocument()
 
     getDynamicButtonOptions().onClick()
     const searchInput = await screen.findByRole('textbox', { name: '搜索应用入口' })
-    await fireEvent.update(searchInput, '插件入口')
+    await fireEvent.update(searchInput, '电影订阅')
     expect(screen.queryByText('搜索结果')).not.toBeInTheDocument()
 
     await fireEvent.click(screen.getByRole('button', { name: /^Clear/i }))
     await waitFor(() => {
       expect(screen.getByText('搜索结果')).toBeInTheDocument()
-      expect(screen.getByText('插件入口')).toBeInTheDocument()
+      expect(screen.getByText('电影订阅')).toBeInTheDocument()
     })
 
     await fireEvent.click(screen.getByRole('button', { name: '退出应用搜索' }))
     expect(screen.queryByRole('textbox', { name: '搜索应用入口' })).not.toBeInTheDocument()
     expect(screen.getByText('搜索结果')).toBeInTheDocument()
-    expect(screen.getByText('插件入口')).toBeInTheDocument()
+    expect(screen.getByText('电影订阅')).toBeInTheDocument()
   })
 
   it('uses the shared category, admin and feature permission semantics', async () => {
-    await renderAppCenter(
-      [
-        createNavItem({ permission: null, plugin_id: 'open', title: 'Open plugin' }),
-        createNavItem({ permission: 'manage', plugin_id: 'category-denied', title: 'Category denied plugin' }),
-        createNavItem({ permission: 'admin', plugin_id: 'admin-denied', title: 'Admin denied plugin' }),
-        createNavItem({ permission: 'search', plugin_id: 'feature-denied', title: 'Feature denied plugin' }),
-        createNavItem({ permission: 'search', plugin_id: 'allowed', title: 'Allowed plugin' }),
-      ],
-      {
-        admin: true,
-        search: true,
-        features: {
-          'plugin.allowed.main': true,
-          'plugin.feature-denied.main': false,
-        },
-        manage: false,
-      },
-    )
+    await renderAppCenter({ admin: true, manage: true, features: { 'subscribe.movie': false } })
 
-    expect(await screen.findByText('Open plugin')).toBeInTheDocument()
-    expect(screen.getByText('Allowed plugin')).toBeInTheDocument()
-    expect(screen.queryByText('Category denied plugin')).not.toBeInTheDocument()
-    expect(screen.queryByText('Admin denied plugin')).not.toBeInTheDocument()
-    expect(screen.queryByText('Feature denied plugin')).not.toBeInTheDocument()
+    expect(await screen.findByText('文件管理')).toBeInTheDocument()
+    // 只有功能权限被关掉的入口不显示；admin 字段本身不放行管理员入口。
+    expect(screen.queryByText('电影订阅')).not.toBeInTheDocument()
+    expect(screen.queryByText('用户管理')).not.toBeInTheDocument()
 
-    const userStore = useUserStore()
-    userStore.setPermissions({
-      admin: true,
-      features: {
-        'plugin.allowed.main': true,
-        'plugin.feature-denied.main': true,
-      },
-      manage: true,
-      search: true,
-      subscribe: true,
-    })
-    userStore.setSuperUser(true)
+    useUserStore().setSuperUser(true)
 
     await waitFor(() => {
-      expect(screen.getByText('Category denied plugin')).toBeInTheDocument()
-      expect(screen.getByText('Admin denied plugin')).toBeInTheDocument()
-      expect(screen.getByText('Feature denied plugin')).toBeInTheDocument()
-    })
-  })
-
-  it('updates an already mounted consumer after the shared snapshot is force-refreshed', async () => {
-    await renderAppCenter([createNavItem({ plugin_id: 'old', title: 'Old plugin' })])
-    expect(await screen.findByText('Old plugin')).toBeInTheDocument()
-
-    server.use(sidebarNavHandler([createNavItem({ plugin_id: 'new', title: 'New plugin' })]))
-    await usePluginSidebarNavStore().ensureSidebarNav(true)
-
-    await waitFor(() => {
-      expect(screen.getByText('New plugin')).toBeInTheDocument()
-      expect(screen.queryByText('Old plugin')).not.toBeInTheDocument()
+      expect(screen.getByText('电影订阅')).toBeInTheDocument()
+      expect(screen.getByText('用户管理')).toBeInTheDocument()
     })
   })
 })

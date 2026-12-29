@@ -1,7 +1,6 @@
 import {
   ADMIN_PERMISSIONS,
   buildDefaultFeaturePermissions,
-  buildPluginPermissionFeatureKey,
   buildUserPermissionContext,
   DEFAULT_PERMISSIONS,
   filterItemsByPermission,
@@ -47,13 +46,11 @@ describe('permission utilities', () => {
     expect(USER_PERMISSION_FEATURES.some(feature => feature.key.startsWith('discovery.'))).toBe(false)
   })
 
-  it('builds default and plugin feature contracts', () => {
+  it('builds default feature permissions', () => {
     const disabledFeatures = buildDefaultFeaturePermissions(false)
 
     expect(Object.keys(disabledFeatures)).toHaveLength(USER_PERMISSION_FEATURES.length)
     expect(Object.values(disabledFeatures).every(enabled => enabled === false)).toBe(true)
-    expect(buildPluginPermissionFeatureKey('demo')).toBe('plugin.demo.main')
-    expect(buildPluginPermissionFeatureKey('demo', 'settings')).toBe('plugin.demo.settings')
     expect(ADMIN_PERMISSIONS.features?.[PERMISSION_FEATURE.MANAGE_SITE]).toBe(true)
   })
 

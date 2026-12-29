@@ -24,8 +24,6 @@ const wrappers: ReturnType<typeof shallowMount>[] = []
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount()
   dynamicButtonRegistry.unregister()
-  delete window.__VUE_INJECT_DYNAMIC_BUTTON__
-  delete window.__VUE_UNINJECT_DYNAMIC_BUTTON__
   vi.useRealTimers()
 })
 
@@ -55,18 +53,18 @@ describe('Footer shared registration integration', () => {
     const action = vi.fn()
     expect(accessory().classes()).toContain('footer-nav-card--collapsed')
 
-    window.__VUE_INJECT_DYNAMIC_BUTTON__?.({ icon: 'mdi-plus', action, show: true }, 'first')
+    dynamicButtonRegistry.register({ icon: 'mdi-plus', action, show: true }, 'first')
     await nextTick()
     expect(accessory().element).toBe(element)
     expect(accessory().classes()).not.toContain('footer-nav-card--collapsed')
 
-    window.__VUE_INJECT_DYNAMIC_BUTTON__?.({ icon: 'mdi-cog', action, show: true }, 'second')
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__?.('first')
+    dynamicButtonRegistry.register({ icon: 'mdi-cog', action, show: true }, 'second')
+    dynamicButtonRegistry.unregister('first')
     await nextTick()
     expect(dynamicButtonRegistry.registration.value?.ownerId).toBe('second')
     expect(accessory().element).toBe(element)
 
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__?.('second')
+    dynamicButtonRegistry.unregister('second')
     await nextTick()
     expect(accessory().attributes('aria-hidden')).toBe('true')
     expect(accessory().classes()).not.toContain('footer-nav-card--collapsed')
@@ -78,25 +76,15 @@ describe('Footer shared registration integration', () => {
   it('hands off the visual shell without re-entry while stale commands are disabled immediately', async () => {
     vi.useFakeTimers()
     mountFooter()
-    window.__VUE_INJECT_DYNAMIC_BUTTON__?.({ icon: 'mdi-plus', action: vi.fn(), show: true }, 'first')
+    dynamicButtonRegistry.register({ icon: 'mdi-plus', action: vi.fn(), show: true }, 'first')
     await nextTick()
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__?.('first')
+    dynamicButtonRegistry.unregister('first')
     await nextTick()
     expect(accessory().attributes('aria-hidden')).toBe('true')
     await vi.advanceTimersByTimeAsync(60)
-    window.__VUE_INJECT_DYNAMIC_BUTTON__?.({ icon: 'mdi-cog', action: vi.fn(), show: true }, 'second')
+    dynamicButtonRegistry.register({ icon: 'mdi-cog', action: vi.fn(), show: true }, 'second')
     await vi.advanceTimersByTimeAsync(200)
     expect(accessory().classes()).not.toContain('footer-nav-card--collapsed')
     expect(accessory().attributes('aria-hidden')).toBeUndefined()
-  })
-
-  it('does not clear the current bridge or command when an older Footer unmounts', () => {
-    const old = mountFooter()
-    mountFooter()
-    const current = window.__VUE_INJECT_DYNAMIC_BUTTON__
-    current?.({ icon: 'mdi-plus', action: vi.fn(), show: true }, 'current')
-    old.unmount()
-    expect(window.__VUE_INJECT_DYNAMIC_BUTTON__).toBe(current)
-    expect(dynamicButtonRegistry.registration.value?.ownerId).toBe('current')
   })
 })

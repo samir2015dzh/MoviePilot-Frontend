@@ -98,11 +98,6 @@ export function buildDefaultFeaturePermissions(enabled = true): UserPermissionFe
   return Object.fromEntries(USER_PERMISSION_FEATURES.map(feature => [feature.key, enabled]))
 }
 
-/** 构造插件导航的功能权限键，供动态插件入口复用。 */
-export function buildPluginPermissionFeatureKey(pluginId: string, navKey = 'main'): UserPermissionFeatureKey {
-  return `plugin.${pluginId}.${navKey}`
-}
-
 /** 判断传入值是否为可安全读取的普通对象。 */
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)

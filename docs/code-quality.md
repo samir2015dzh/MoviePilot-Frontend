@@ -61,4 +61,4 @@ CI workflow 中，`lint` 与 `typecheck` job 分别执行 ESLint 和类型检查
 2. 运行全仓只读 `yarn lint`（若修复了受控存量则先运行 `yarn lint:suppressions:prune`）。
 3. 运行 `yarn typecheck`。
 4. 按影响面运行聚焦 Vitest 用例或 `yarn test:run`。
-5. 涉及依赖、构建配置、Vue SFC 入口或模块联邦时运行 `yarn build`，涉及界面表现时在真实浏览器桌面与移动宽度下完成渲染交互核验。
+5. 涉及依赖、构建配置或 Vue SFC 入口时运行 `yarn build`，涉及界面表现时在真实浏览器桌面与移动宽度下完成渲染交互核验。

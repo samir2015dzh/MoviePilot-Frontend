@@ -82,7 +82,7 @@ const BUILTIN_PLUGIN_MDI_ICONS: string[] = [
 ]
 
 /**
- * 官方与社区联邦插件高频使用的 MDI 图标兜底清单，确保在本地运行时壳与离线环境下零空白占位。
+ * 插件高频使用的 MDI 图标兜底清单，确保在本地运行时壳与离线环境下零空白占位。
  */
 const PLUGIN_COMPAT_MDI_ICONS: string[] = [
   'mdi:account-group-outline',

@@ -66,7 +66,7 @@ export function openSharedDialog(
   }
 }
 
-/** 可注入到联邦插件中的公共弹窗打开函数类型。 */
+/** 公共弹窗打开函数类型。 */
 export type SharedDialogOpenFn = typeof openSharedDialog
 
 // 使用对象参数打开共享弹窗，适合调用方需要传入更多选项的场景。

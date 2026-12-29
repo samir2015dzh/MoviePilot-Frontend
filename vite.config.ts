@@ -10,8 +10,6 @@ import vuetify from 'vite-plugin-vuetify'
 import { VitePWA } from 'vite-plugin-pwa'
 import VueI18n from '@intlify/unplugin-vue-i18n/vite'
 import { resolve } from 'node:path'
-import { federation } from '@module-federation/vite'
-import topLevelAwait from 'vite-plugin-top-level-await'
 import { readFileSync } from 'node:fs'
 import { responsiveInputCoreComponentNames } from './src/plugins/vuetify/responsiveInputNames'
 import {
@@ -54,14 +52,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     VueI18n({
       include: [resolve(__dirname, 'src/locales/*.ts')],
     }),
-    !isTestMode(mode) &&
-      federation({
-        name: 'MoviePilot',
-        filename: 'remoteEntry.js',
-        // 插件 remote 由 federationRuntime 在运行时通过 registerRemotes() 注册，构建期不声明 remote。
-        remotes: {},
-        shared: ['vue', 'vuetify'],
-      }),
     !isTestMode(mode) &&
       VitePWA({
         injectRegister: false,
@@ -177,13 +167,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           'related_applications': [],
         },
       }),
-    !isTestMode(mode) &&
-      topLevelAwait({
-        // The export name of top-level await promise for each chunk module
-        promiseExportName: '__mp_tla',
-        // The function to generate import names of top-level await promise in each chunk module
-        promiseImportName: i => `__mp_tla_${i}`,
-      }),
   ],
   define: {
     'process.env': {},
@@ -281,26 +264,19 @@ export default defineConfig(({ command, mode, isPreview }) => ({
         'src/api/manage.ts',
         'src/utils/permission.ts',
         'src/utils/storage.ts',
-        'src/utils/pluginSidebarNav.ts',
         'src/utils/requestOptimizer.ts',
         'src/utils/backgroundManager.ts',
         'src/utils/sseManager.ts',
-        'src/utils/federationLoader.ts',
-        'src/utils/federationRuntime.ts',
         'src/stores/auth.ts',
         'src/stores/user.ts',
-        'src/stores/pluginSidebarNav.ts',
-        'src/composables/useSetupWizard.ts',
         'src/components/auth/LoginMfaStep.vue',
         'src/pages/login.vue',
-        'src/pages/setup.vue',
         'src/pages/appcenter.vue',
         'src/pages/discover/browse.vue',
         'src/pages/discover/media.vue',
         'src/pages/resource.vue',
         'src/pages/site.vue',
         'src/pages/subscribe/index.vue',
-        'src/pages/plugin/app.vue',
         'src/views/dashboard/AnalyticsScheduler.vue',
         'src/views/dashboard/AnalyticsStorage.vue',
         'src/views/dashboard/DashboardRecentImports.vue',
@@ -741,24 +717,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           lines: 80,
           statements: 80,
         },
-        'src/composables/useSetupWizard.ts': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
-        },
-        'src/pages/setup.vue': {
-          branches: 75,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
-        'src/stores/pluginSidebarNav.ts': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
-        },
         'src/pages/appcenter.vue': {
           branches: 80,
           functions: 85,
@@ -770,12 +728,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           functions: 80,
           lines: 80,
           statements: 80,
-        },
-        'src/utils/pluginSidebarNav.ts': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
         },
         'src/utils/requestOptimizer.ts': {
           branches: 85,
@@ -794,24 +746,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
           functions: 90,
           lines: 90,
           statements: 90,
-        },
-        'src/utils/federationLoader.ts': {
-          branches: 85,
-          functions: 90,
-          lines: 90,
-          statements: 90,
-        },
-        'src/utils/federationRuntime.ts': {
-          branches: 100,
-          functions: 100,
-          lines: 100,
-          statements: 100,
-        },
-        'src/pages/plugin/app.vue': {
-          branches: 80,
-          functions: 85,
-          lines: 85,
-          statements: 85,
         },
         'src/utils/searchStream.ts': {
           branches: 85,

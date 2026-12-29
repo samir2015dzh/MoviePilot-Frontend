@@ -6,7 +6,7 @@ export function usesHttpResourceCache(url: Pick<URL, 'pathname'>): boolean {
 }
 
 /**
- * 插件联邦静态文件由后端版本参数和 HTTP 缓存策略管理，不能进入应用脚本的 SWR 缓存。
+ * 插件静态文件由后端版本参数和 HTTP 缓存策略管理，不能进入应用脚本的 SWR 缓存。
  */
 export function shouldCacheStaticResource(request: Pick<Request, 'destination'>, url: Pick<URL, 'pathname'>): boolean {
   return ['style', 'script', 'worker'].includes(request.destination) && !url.pathname.includes('/api/v1/plugin/file/')
