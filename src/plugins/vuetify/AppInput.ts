@@ -2,7 +2,7 @@ import type { Component } from 'vue'
 import { defineComponent, getCurrentInstance, h, ref } from 'vue'
 import { useDisplay } from 'vuetify'
 
-type ResponsiveInputKind = 'choice' | 'field' | 'group' | 'multiline' | 'range'
+type ResponsiveInputKind = 'choice' | 'field' | 'group' | 'multiline'
 
 const MOBILE_EMPTY_PLACEHOLDER = '-'
 
@@ -46,12 +46,14 @@ function isBooleanAttributeEnabled(value: unknown) {
  * 合并控件已有的描述引用与移动端提示、校验信息引用。
  */
 function mergeDescribedBy(...values: unknown[]) {
-  return [...new Set(
-    values
-      .filter((value): value is string => typeof value === 'string')
-      .flatMap(value => value.split(/\s+/))
-      .filter(Boolean),
-  )].join(' ')
+  return [
+    ...new Set(
+      values
+        .filter((value): value is string => typeof value === 'string')
+        .flatMap(value => value.split(/\s+/))
+        .filter(Boolean),
+    ),
+  ].join(' ')
 }
 
 /**
@@ -162,37 +164,34 @@ export function createResponsiveInputAdapter(component: Component, options: Resp
         const labelContent = labelSlot?.({ label, props: { for: controlId } }) ?? String(label)
         const disabled = isBooleanAttributeEnabled(attrs.disabled)
         const isField = options.kind === 'field' || options.kind === 'multiline'
-        const isEmptyWithoutPlaceholder = isField
-          && !hasInputValue(attrs.modelValue ?? attrs['model-value'])
-          && !hasDisplayText(attrs.placeholder)
+        const isEmptyWithoutPlaceholder =
+          isField && !hasInputValue(attrs.modelValue ?? attrs['model-value']) && !hasDisplayText(attrs.placeholder)
 
-        return h('div', {
-          class: [
-            'app-responsive-input',
-            `app-responsive-input--${options.kind}`,
-            {
-              'app-responsive-input--disabled': disabled,
-              'app-responsive-input--empty': isEmptyWithoutPlaceholder,
-            },
-            rootClass,
+        return h(
+          'div',
+          {
+            class: [
+              'app-responsive-input',
+              `app-responsive-input--${options.kind}`,
+              {
+                'app-responsive-input--disabled': disabled,
+                'app-responsive-input--empty': isEmptyWithoutPlaceholder,
+              },
+              rootClass,
+            ],
+            style: [
+              rootStyle,
+              mobileControlWidth ? { '--app-responsive-input-control-width': mobileControlWidth } : undefined,
+            ],
+          },
+          [
+            h('div', { class: 'app-responsive-input__meta' }, [
+              h('label', { class: 'app-responsive-input__label', for: controlId }, labelContent),
+              showHint ? h('div', { id: hintId, class: 'app-responsive-input__hint' }, String(hint)) : null,
+            ]),
+            h('div', { class: 'app-responsive-input__control' }, [h(component, controlAttrs, controlSlots)]),
           ],
-          style: [
-            rootStyle,
-            mobileControlWidth
-              ? { '--app-responsive-input-control-width': mobileControlWidth }
-              : undefined,
-          ],
-        }, [
-          h('div', { class: 'app-responsive-input__meta' }, [
-            h('label', { class: 'app-responsive-input__label', for: controlId }, labelContent),
-            showHint
-              ? h('div', { id: hintId, class: 'app-responsive-input__hint' }, String(hint))
-              : null,
-          ]),
-          h('div', { class: 'app-responsive-input__control' }, [
-            h(component, controlAttrs, controlSlots),
-          ]),
-        ])
+        )
       }
     },
   })

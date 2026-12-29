@@ -3,26 +3,6 @@
 @use '@layouts/styles/mixins';
 @use '@configured-variables' as variables;
 
-html {
-  background: rgb(var(--v-theme-background));
-  min-block-size: 100vh;
-  min-block-size: 100dvh;
-}
-
-body {
-  overflow: visible !important;
-  background: rgb(var(--v-theme-background));
-  overscroll-behavior-y: contain;
-
-  -webkit-overflow-scrolling: touch;
-}
-
-body,
-#app,
-.v-application {
-  min-block-size: 100%;
-}
-
 .layout-vertical-nav {
   padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
 }

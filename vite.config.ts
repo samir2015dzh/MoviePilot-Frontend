@@ -11,7 +11,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 import VueI18n from '@intlify/unplugin-vue-i18n/vite'
 import { resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
-import { responsiveInputCoreComponentNames } from './src/plugins/vuetify/responsiveInputNames'
+import { responsiveInputComponentNames } from './src/plugins/vuetify/responsiveInputNames'
 import {
   createDevServiceWorkerCleanupPlugin,
   isPwaDevelopmentEnabled,
@@ -34,7 +34,7 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     vuetify({
       autoImport: {
         // 全局适配器保留原控件行为，避免模板局部导入绕过菜单生命周期及移动布局。
-        ignore: ['VMenu', ...responsiveInputCoreComponentNames],
+        ignore: ['VMenu', ...responsiveInputComponentNames],
       },
       styles: {
         configFile: 'src/styles/variables/_vuetify.scss',
@@ -51,17 +51,23 @@ export default defineConfig(({ command, mode, isPreview }) => ({
     }),
     VueI18n({
       include: [resolve(__dirname, 'src/locales/*.ts')],
+      // 文案在构建时已经编译好，运行时不需要再带一份编译器。
+      dropMessageCompiler: true,
     }),
     !isTestMode(mode) &&
       VitePWA({
         injectRegister: false,
+        includeManifestIcons: false,
         strategies: 'injectManifest',
         srcDir: 'src',
         filename: 'service-worker.ts',
         injectManifest: {
           rollupFormat: 'iife',
           maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,jpg,jpeg,webp,woff,woff2,ttf,otf,eot}'],
+          // 只预缓存页面外壳和各页面的脚本、样式：升级后还开着的旧页面仍能打开没访问过的页面。
+          // 图标、启动图、图片、编辑器和图表体积大又不常用，用到时由运行时缓存接管。
+          globPatterns: ['index.html', 'offline.html', 'favicon.ico', 'assets/*.{js,css}', 'assets/logo-*.png'],
+          globIgnores: ['assets/{ace,mode,theme,vue3-apexcharts}*'],
         },
         devOptions: {
           enabled: isPwaDevelopmentEnabled(mode, process.env.npm_lifecycle_event),
@@ -196,7 +202,6 @@ export default defineConfig(({ command, mode, isPreview }) => ({
       },
     },
     chunkSizeWarningLimit: 5000,
-    cssCodeSplit: false,
   },
   optimizeDeps: {
     exclude: ['vuetify'],

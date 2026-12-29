@@ -27,8 +27,6 @@ import PageContentTitle from './@core/components/PageContentTitle.vue'
 // 6. 样式文件 - 合并为单一导入
 import '@/styles/main.scss'
 
-// 7. 状态恢复插件
-
 function runWhenBrowserIdle(callback: () => void, timeout = 1500) {
   const requestIdle = globalThis.requestIdleCallback
   if (requestIdle) {

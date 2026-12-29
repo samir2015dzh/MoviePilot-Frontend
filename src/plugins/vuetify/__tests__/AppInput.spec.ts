@@ -3,7 +3,7 @@ import { createResponsiveInputAdapter } from '@/plugins/vuetify/AppInput'
 import { defineComponent, h, type VNode } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-type ResponsiveInputKind = 'choice' | 'field' | 'group' | 'multiline' | 'range'
+type ResponsiveInputKind = 'choice' | 'field' | 'group' | 'multiline'
 
 type ExposedInput = {
   blur: () => unknown
@@ -125,7 +125,6 @@ describe('createResponsiveInputAdapter', () => {
     ['field', true],
     ['multiline', true],
     ['choice', false],
-    ['range', false],
     ['group', false],
   ] as const)('applies the %s mobile control contract', (kind, isTextInput) => {
     mocks.isMobile.value = true

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { h, resolveComponent, type Component } from 'vue'
+import { h, type Component } from 'vue'
+import { VSkeletonLoader } from 'vuetify/components/VSkeletonLoader'
 import { DashboardItem } from '@/api/types'
 import DashboardRender from '@/components/render/DashboardRender.vue'
 import { isNullOrEmptyObject } from '@/@core/utils'
@@ -8,15 +9,8 @@ import { isNullOrEmptyObject } from '@/@core/utils'
 type DashboardComponentModule = { default: Component }
 type DashboardComponentLoader = () => Promise<DashboardComponentModule>
 
-const DashboardSkeleton = {
-  // 创建无需模板编译的仪表板加载骨架。
-  setup() {
-    const SkeletonLoader = resolveComponent('VSkeletonLoader')
-
-    // 用 render 函数避免 runtime-only Vue 为异步 loadingComponent 解析模板。
-    return () => h(SkeletonLoader, { type: 'card' })
-  },
-}
+/** 用渲染函数画骨架，异步组件的加载占位不能依赖运行时模板编译。 */
+const DashboardSkeleton = () => h(VSkeletonLoader, { type: 'card' })
 
 const asyncDashboardOptions = {
   loadingComponent: DashboardSkeleton,

@@ -603,8 +603,7 @@ useDynamicButton({
   padding-block-end: var(--mp-bottom-clearance, var(--app-fab-clearance, 5.5rem));
 }
 
-.plugin-card-list-view--app-shell,
-:global(.layout-wrapper.layout-app-shell) .plugin-card-list-view--fab-clearance {
+.plugin-card-list-view--app-shell {
   padding-block-end: 1rem;
 }
 

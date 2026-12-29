@@ -1485,7 +1485,8 @@ button.subscribe-card-mobile-state:active {
     min-block-size: 0 !important;
   }
 
-  :global(html[data-color-scheme='dark']) .subscribe-card {
+  // 整条选择器都要写进 :global()，写在外面的后代部分编译时会被丢掉，变量就漏到整个页面
+  :global(html[data-color-scheme='dark'] .subscribe-card) {
     --subscribe-mobile-media-base: #1b2434;
     --subscribe-mobile-placeholder-bg: linear-gradient(145deg, #273449 0%, #151e2e 100%);
     --subscribe-mobile-divider: rgba(255, 255, 255, 0.075);
