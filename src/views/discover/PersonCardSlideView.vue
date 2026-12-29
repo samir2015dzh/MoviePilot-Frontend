@@ -36,10 +36,11 @@ async function fetchData() {
     if (!props.apipath) return
 
     dataList.value = await api.get(props.apipath)
-    componentLoaded.value = true
   } catch (error) {
     console.error(error)
   } finally {
+    // 失败时收起骨架卡片，不留下一排永远加载不完的占位。
+    componentLoaded.value = true
     hasTriedLoading.value = true
   }
 }

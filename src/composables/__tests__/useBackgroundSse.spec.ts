@@ -94,7 +94,6 @@ vi.mock('@/plugins/i18n', () => ({
 
 type Background = ReturnType<typeof useBackground>
 type UseSSEResult = ReturnType<Background['useSSE']>
-type UseDelayedSSEResult = ReturnType<Background['useDelayedSSE']>
 type UseProgressSSEResult = ReturnType<Background['useProgressSSE']>
 
 const wrappers: VueWrapper[] = []
@@ -109,21 +108,6 @@ function mountSSE(url = '/api/v1/events', listenerId = 'sse-listener', options?:
   const Component = defineComponent({
     setup() {
       result = useBackground().useSSE(url, messageHandler, listenerId, options)
-      return () => h('div')
-    },
-  })
-
-  const wrapper = mount(Component)
-  wrappers.push(wrapper)
-  return { messageHandler, result, wrapper }
-}
-
-function mountDelayedSSE(url = '/api/v1/delayed-events', listenerId = 'delayed-listener', delay = 3_000) {
-  let result!: UseDelayedSSEResult
-  const messageHandler = vi.fn<(event: MessageEvent) => void>()
-  const Component = defineComponent({
-    setup() {
-      result = useBackground().useDelayedSSE(url, messageHandler, listenerId, delay)
       return () => h('div')
     },
   })
@@ -245,37 +229,6 @@ describe('useBackground SSE composables', () => {
       expect(manager.removeStatusListener).toHaveBeenCalledOnce()
       expect(manager.removeMessageListener).toHaveBeenCalledOnce()
       expect(closeIndependentManager).toHaveBeenCalledWith('/api/v1/events', 'early-unmount')
-    })
-  })
-
-  describe('useDelayedSSE', () => {
-    it('使用自定义 delay 注册消息监听器', async () => {
-      const { messageHandler, result, wrapper } = mountDelayedSSE('/api/v1/delayed', 'delayed', 40)
-      const manager = managers.get(managerKey('/api/v1/delayed', 'delayed'))!
-
-      await vi.advanceTimersByTimeAsync(39)
-      expect(manager.addMessageListener).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(manager.addMessageListener).toHaveBeenCalledWith('delayed', messageHandler)
-      expect(result.isConnected.value).toBe(false)
-
-      unmount(wrapper)
-    })
-
-    it('映射状态并在卸载时清理监听器和延迟任务', async () => {
-      const { result, wrapper } = mountDelayedSSE('/api/v1/delayed', 'delayed-state', 100)
-      const manager = managers.get(managerKey('/api/v1/delayed', 'delayed-state'))!
-
-      manager.emitStatus('open')
-      expect(result.isConnected.value).toBe(true)
-      unmount(wrapper)
-      await vi.advanceTimersByTimeAsync(100)
-
-      expect(manager.addMessageListener).not.toHaveBeenCalled()
-      expect(manager.removeStatusListener).toHaveBeenCalledOnce()
-      expect(manager.removeMessageListener).toHaveBeenCalledOnce()
-      expect(closeIndependentManager).toHaveBeenCalledWith('/api/v1/delayed', 'delayed-state')
-      expect(result.isConnected.value).toBe(false)
     })
   })
 

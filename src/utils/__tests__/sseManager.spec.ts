@@ -76,7 +76,6 @@ describe('SSEManager', () => {
 
   afterEach(() => {
     managers.splice(0).forEach(manager => manager.destroy())
-    sseManagerSingleton.closeAllManagers()
     vi.useRealTimers()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
@@ -102,7 +101,6 @@ describe('SSEManager', () => {
     expect(FakeEventSource.instances).toHaveLength(1)
     expect(manager.status).toBe('connecting')
     expect(manager.readyState).toBe(FakeEventSource.CONNECTING)
-    expect(manager.connectionUrl).toBe('/api/events')
 
     const source = FakeEventSource.instances[0]
     source.open()
@@ -121,17 +119,15 @@ describe('SSEManager', () => {
 
     manager.removeMessageListener('second')
     expect(source.close).toHaveBeenCalledOnce()
-    expect(manager.hasActiveListeners).toBe(false)
     expect(manager.status).toBe('idle')
   })
 
-  it('按退避上限重连并在达到最大次数后关闭', () => {
+  it('快速重试用完后显示断开，并按最长间隔继续重连直到恢复', () => {
     const manager = createManager()
     manager.addMessageListener('listener', vi.fn())
 
     FakeEventSource.instances[0].fail()
     expect(manager.status).toBe('error')
-    expect(manager.currentReconnectAttempts).toBe(1)
 
     vi.advanceTimersByTime(99)
     expect(FakeEventSource.instances).toHaveLength(1)
@@ -139,7 +135,6 @@ describe('SSEManager', () => {
     expect(FakeEventSource.instances).toHaveLength(2)
 
     FakeEventSource.instances[1].fail()
-    expect(manager.currentReconnectAttempts).toBe(2)
     vi.advanceTimersByTime(149)
     expect(FakeEventSource.instances).toHaveLength(2)
     vi.advanceTimersByTime(1)
@@ -147,11 +142,17 @@ describe('SSEManager', () => {
 
     FakeEventSource.instances[2].fail()
     expect(manager.status).toBe('closed')
-    expect(manager.currentReconnectAttempts).toBe(2)
-    expect(manager.hasReachedMaxAttempts).toBe(true)
 
-    vi.advanceTimersByTime(1_000)
+    vi.advanceTimersByTime(149)
     expect(FakeEventSource.instances).toHaveLength(3)
+    vi.advanceTimersByTime(1)
+    expect(FakeEventSource.instances).toHaveLength(4)
+
+    FakeEventSource.instances[3].fail()
+    expect(manager.status).toBe('closed')
+    vi.advanceTimersByTime(150)
+    FakeEventSource.instances[4].open()
+    expect(manager.status).toBe('open')
   })
 
   it('成功建连后清零失败次数，并从首档延迟重新退避', () => {
@@ -163,8 +164,6 @@ describe('SSEManager', () => {
     FakeEventSource.instances[1].open()
 
     expect(manager.status).toBe('open')
-    expect(manager.currentReconnectAttempts).toBe(0)
-    expect(manager.hasReachedMaxAttempts).toBe(false)
 
     FakeEventSource.instances[1].fail()
     vi.advanceTimersByTime(99)
@@ -181,7 +180,6 @@ describe('SSEManager', () => {
     manager.addMessageListener('listener', vi.fn())
 
     expect(manager.status).toBe('error')
-    expect(manager.currentReconnectAttempts).toBe(1)
     expect(consoleError).toHaveBeenCalledWith('SSE: 连接创建失败', expect.any(Error))
 
     vi.advanceTimersByTime(100)
@@ -229,7 +227,6 @@ describe('SSEManager', () => {
     expect(firstSource.close).toHaveBeenCalledOnce()
     expect(vi.getTimerCount()).toBe(0)
     expect(manager.status).toBe('closed')
-    expect(manager.hasActiveListeners).toBe(true)
 
     vi.advanceTimersByTime(1_000)
     expect(FakeEventSource.instances).toHaveLength(1)
@@ -276,7 +273,6 @@ describe('SSEManager', () => {
     vi.runAllTimers()
 
     expect(FakeEventSource.instances).toHaveLength(1)
-    expect(manager.hasActiveListeners).toBe(false)
     expect(manager.status).toBe('idle')
     expect(removeDocumentListener).toHaveBeenCalledWith('visibilitychange', visibilityHandler)
     expect(removeWindowListener).toHaveBeenCalledWith('beforeunload', beforeUnloadHandler)
@@ -295,28 +291,10 @@ describe('sseManagerSingleton', () => {
   })
 
   afterEach(() => {
-    sseManagerSingleton.closeAllManagers()
+    sseManagerSingleton.closeIndependentManager('/independent', 'first')
+    sseManagerSingleton.closeIndependentManager('/independent', 'second')
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
-  })
-
-  it('按 URL 复用共享实例，只有注册表关闭操作才替换 identity', () => {
-    const manager = sseManagerSingleton.getManager('/shared', managerOptions)
-    manager.addMessageListener('listener', vi.fn())
-    const source = FakeEventSource.instances[0]
-
-    expect(sseManagerSingleton.getManager('/shared')).toBe(manager)
-    expect(sseManagerSingleton.getManager('/other')).not.toBe(manager)
-
-    sseManagerSingleton.closeManager('/shared')
-    expect(source.close).toHaveBeenCalledOnce()
-    expect(manager.hasActiveListeners).toBe(false)
-
-    manager.forceReconnect()
-    expect(FakeEventSource.instances).toHaveLength(1)
-
-    const replacement = sseManagerSingleton.getManager('/shared', managerOptions)
-    expect(replacement).not.toBe(manager)
   })
 
   it('按 URL 与 listenerId 隔离独立实例，关闭指定注册项后重新创建', () => {
@@ -331,7 +309,6 @@ describe('sseManagerSingleton', () => {
 
     sseManagerSingleton.closeIndependentManager('/independent', 'first')
     expect(firstSource.close).toHaveBeenCalledOnce()
-    expect(first.hasActiveListeners).toBe(false)
 
     first.forceReconnect()
     expect(FakeEventSource.instances).toHaveLength(2)

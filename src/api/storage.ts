@@ -49,7 +49,10 @@ export async function saveStorageInstances(instances: readonly StorageInstanceSe
 
 /** 查询可用存储类型及其展示元数据。 */
 export async function listStorageCatalogOptions(): Promise<StorageCatalogOption[]> {
-  const result = await api.get<StorageCatalogOption[]>('storage/catalog', { feedback: 'silent' })
+  const result = await api.get<StorageCatalogOption[]>('storage/catalog', {
+    feedback: 'silent',
+    skipNavigationCancellation: true,
+  })
   return Array.isArray(result) ? result.filter(isSupportedStorage) : []
 }
 

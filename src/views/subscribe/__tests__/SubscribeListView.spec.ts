@@ -18,7 +18,7 @@ import {
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { flushPromises } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref, watch, type PropType } from 'vue'
+import { defineComponent, h, KeepAlive, nextTick, ref, watch, type PropType } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -772,6 +772,41 @@ describe('SubscribeListView loading and filtering', () => {
     expect(batchRequested).toHaveBeenCalledTimes(2)
     expect(listRequested).toHaveBeenCalledTimes(2)
     expect(await screen.findByText('卡片状态已更新')).toBeInTheDocument()
+  })
+
+  it('stops polling after leaving the kept-alive page and resumes on return', async () => {
+    const batchRequested = vi.fn()
+    server.use(
+      subscribeOrderConfigHandler('电影'),
+      subscribeListHandler([movie(1, '缓存页面订阅')]),
+      subscriptionExecutionBatchesHandler([executionBatch()], 200, batchRequested),
+      ...subscribeSourceDirectoryHandlers(),
+    )
+    const visible = ref(true)
+    await renderWithProviders(
+      defineComponent({
+        setup: () => () =>
+          h(KeepAlive, null, {
+            default: () => (visible.value ? h(SubscribeListView, { active: true, type: '电影' }) : null),
+          }),
+      }),
+      {
+        initialState: { user: { superUser: false, userName: 'tester' } },
+        global: { stubs: { ProgressiveCardGrid: ProgressiveCardGridStub, SubscribeCard: SubscribeCardStub } },
+      },
+    )
+    expect(await screen.findByText('缓存页面订阅')).toBeInTheDocument()
+
+    visible.value = false
+    await flushPromises()
+    batchRequested.mockClear()
+    vi.useFakeTimers()
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(batchRequested).not.toHaveBeenCalled()
+
+    vi.useRealTimers()
+    visible.value = true
+    await waitFor(() => expect(batchRequested).toHaveBeenCalled())
   })
 
   it('stops polling while hidden and resumes with an immediate batch request when visible', async () => {

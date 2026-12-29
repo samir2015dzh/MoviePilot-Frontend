@@ -18,7 +18,7 @@ vi.mock('@/composables/useBackground', () => ({
       mocks.refresh = refresh
       return { loading: ref(false), refresh }
     },
-    useDelayedSSE: () => ({ isConnected: ref(false) }),
+    useSSE: () => ({ isConnected: ref(false) }),
   }),
 }))
 vi.mock('@/composables/useDashboardMotion', () => ({ useAnimatedDashboardNumber: (source: unknown) => source }))

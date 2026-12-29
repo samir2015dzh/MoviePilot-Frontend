@@ -42,6 +42,8 @@ describe('useGlobalSettingsStore', () => {
     await store.loadUserSettings()
     expect(store.globalSettings).toBe(cachedRef)
     expect(cachedRef.USER_SETTING).toBe('enabled')
+    // 启动时点菜单不能中断用户设置。
+    expect(mocks.apiGet).toHaveBeenCalledWith('system/global/user', { skipNavigationCancellation: true })
 
     store.setData({ TMDB_IMAGE_DOMAIN: 'tmdb.example.com' })
     expect(store.globalSettings).toBe(cachedRef)

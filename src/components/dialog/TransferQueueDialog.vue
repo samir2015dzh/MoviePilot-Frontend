@@ -35,7 +35,8 @@ interface MediaTaskGroup {
 }
 
 const TRANSFER_QUEUE_PAGE_SIZE = 100
-const MAX_FILE_PROGRESS_STREAMS = 12
+// 浏览器对同一地址最多开 6 条 HTTP/1.1 连接，通知还占一条；开多了连队列刷新都发不出去。
+const MAX_FILE_PROGRESS_STREAMS = 3
 
 // 多语言支持
 const { t } = useI18n()
@@ -81,6 +82,10 @@ const queueTimer = ref<ReturnType<typeof setTimeout> | null>(null)
 
 // 文件进度SSE连接映射
 const fileProgressSSEMap = ref<Map<string, FileProgressSSE>>(new Map())
+
+// 每个文件最近一次开始监听的次序，轮换时先轮到最久没监听的。
+const fileListenedAt = new Map<string, number>()
+let fileListenCount = 0
 
 // 请求只能覆盖更早提交的快照，较新的未完成请求不阻塞当前可用结果。
 let nextQueueRequestId = 0
@@ -435,6 +440,7 @@ function startFileProgress(filePath: string) {
   )
 
   fileProgressSSE.start()
+  fileListenedAt.set(filePath, ++fileListenCount)
   fileProgressSSEMap.value.set(filePath, fileProgressSSE)
 }
 
@@ -443,6 +449,7 @@ function stopAllFileProgress() {
   fileProgressSSEMap.value.forEach(sse => sse.stop())
   fileProgressSSEMap.value.clear()
   fileProgressMap.value.clear()
+  fileListenedAt.clear()
 }
 
 // 监听队列变化，自动管理文件进度SSE
@@ -459,13 +466,25 @@ watch(dataList, newDataList => {
     if (!currentRunningFiles.has(filePath)) {
       fileProgressSSEMap.value.get(filePath)?.stop()
       fileProgressSSEMap.value.delete(filePath)
-      fileProgressMap.value.delete(filePath)
     }
   })
 
-  currentRunningFiles.forEach(filePath => {
-    if (fileProgressSSEMap.value.size >= MAX_FILE_PROGRESS_STREAMS) return
-    if (!fileProgressSSEMap.value.has(filePath)) startFileProgress(filePath)
+  fileListenedAt.forEach((_, filePath) => {
+    if (currentRunningFiles.has(filePath)) return
+    fileListenedAt.delete(filePath)
+    fileProgressMap.value.delete(filePath)
+  })
+
+  // 正在整理的文件多于连接数时，每次刷新轮换监听，暂时没轮到的保留上次的进度。
+  const waitingFiles = [...currentRunningFiles].filter(filePath => !fileProgressSSEMap.value.has(filePath))
+  waitingFiles.sort((a, b) => (fileListenedAt.get(a) ?? 0) - (fileListenedAt.get(b) ?? 0))
+  waitingFiles.slice(0, MAX_FILE_PROGRESS_STREAMS).forEach(filePath => {
+    if (fileProgressSSEMap.value.size >= MAX_FILE_PROGRESS_STREAMS) {
+      const [oldest] = fileProgressSSEMap.value.keys()
+      fileProgressSSEMap.value.get(oldest)?.stop()
+      fileProgressSSEMap.value.delete(oldest)
+    }
+    startFileProgress(filePath)
   })
 })
 

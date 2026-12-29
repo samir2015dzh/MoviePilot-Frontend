@@ -1,4 +1,5 @@
-import { getCurrentInstance, onMounted, onUnmounted, ref, type Ref } from 'vue'
+import { computed, getCurrentInstance, nextTick, onMounted, onUnmounted, ref, watch, type Ref } from 'vue'
+import { usePageActive } from '@/composables/useKeepAliveRefresh'
 import { sseManagerSingleton, type SSEManagerOptions } from '@/utils/sseManager'
 import { addBackgroundTimer, removeBackgroundTimer } from '@/utils/backgroundManager'
 import { APP_LOCALE } from '@/plugins/i18n'
@@ -87,96 +88,6 @@ export function useBackground() {
       close: cleanup,
       isConnected,
       forceReconnect: () => manager.forceReconnect(),
-    }
-  }
-
-  /**
-   * 使用定时器
-   * @param id 定时器ID
-   * @param callback 回调函数
-   * @param interval 间隔时间（毫秒）
-   * @param options 选项
-   */
-  const useTimer = (
-    id: string,
-    callback: () => void,
-    interval: number,
-    options?: {
-      runInBackground?: boolean
-      skipInitialRun?: boolean
-    },
-  ) => {
-    onMounted(() => {
-      addBackgroundTimer(id, callback, interval, options)
-    })
-
-    onUnmounted(() => {
-      removeBackgroundTimer(id)
-    })
-
-    return {
-      remove: () => removeBackgroundTimer(id),
-    }
-  }
-
-  /**
-   * 使用延迟SSE连接（类似原来的setTimeout延迟）
-   * @param url SSE连接地址
-   * @param messageHandler 消息处理函数
-   * @param listenerId 监听器ID
-   * @param delay 延迟时间（毫秒）
-   * @param options SSE选项
-   */
-  const useDelayedSSE = (
-    url: string,
-    messageHandler: (event: MessageEvent) => void,
-    listenerId: string,
-    delay: number = 3000,
-    options?: UseSSEOptions,
-  ) => {
-    // 使用独立的SSE管理器，确保每个监听器都有独立的连接
-    const manager = sseManagerSingleton.getIndependentManager(url, listenerId, options)
-    const isConnected = ref(false)
-    let connectTimer: ReturnType<typeof setTimeout> | null = null
-    let isClosed = false
-    const statusListenerId = `${listenerId}:status`
-
-    manager.addStatusListener(statusListenerId, status => {
-      isConnected.value = status === 'open'
-    })
-
-    const cleanup = () => {
-      if (isClosed) return
-
-      isClosed = true
-
-      if (connectTimer) {
-        clearTimeout(connectTimer)
-        connectTimer = null
-      }
-
-      manager.removeStatusListener(statusListenerId)
-      manager.removeMessageListener(listenerId)
-      sseManagerSingleton.closeIndependentManager(url, listenerId)
-      isConnected.value = false
-    }
-
-    onMounted(() => {
-      connectTimer = setTimeout(() => {
-        connectTimer = null
-        if (isClosed) return
-
-        manager.addMessageListener(listenerId, messageHandler)
-      }, delay)
-    })
-
-    onUnmounted(cleanup)
-
-    return {
-      manager,
-      readyState: () => manager.readyState,
-      close: cleanup,
-      isConnected,
     }
   }
 
@@ -276,17 +187,35 @@ export function useBackground() {
       }
     }
 
-    onMounted(async () => {
-      if (immediate) {
-        await wrappedLoadData()
-      }
+    const pageActive = usePageActive()
 
-      if (timerStopped) return
+    const startTimer = () => {
+      if (timerStopped || !pageActive.value) return
 
       addBackgroundTimer(id, wrappedLoadData, interval, {
         runInBackground: false, // 后台不刷新数据
         skipInitialRun: true, // 已经手动执行过了
       })
+    }
+
+    onMounted(async () => {
+      if (immediate) {
+        await wrappedLoadData()
+      }
+
+      startTimer()
+    })
+
+    // 离开 keep-alive 页面后不再轮询；回来时先补一次数据再恢复。
+    watch(pageActive, active => {
+      if (!active) {
+        removeBackgroundTimer(id)
+        return
+      }
+
+      startTimer()
+      // 等页面传入的“允许刷新”等属性更新后再取数据。
+      if (immediate && !timerStopped) void nextTick(wrappedLoadData)
     })
 
     const stopTimer = () => {
@@ -320,10 +249,12 @@ export function useBackground() {
     immediate: boolean = true,
   ) => {
     const loading = ref(false)
+    const pageActive = usePageActive()
+    const enabled = computed(() => condition.value && pageActive.value)
     const isTimerActive = ref(false)
 
     const wrappedLoadData = async () => {
-      if (loading.value || !condition.value) return
+      if (loading.value || !enabled.value) return
 
       loading.value = true
       try {
@@ -336,7 +267,7 @@ export function useBackground() {
     }
 
     const startTimer = () => {
-      if (!isTimerActive.value && condition.value) {
+      if (!isTimerActive.value && enabled.value) {
         addBackgroundTimer(id, wrappedLoadData, interval, {
           runInBackground: false,
           skipInitialRun: !immediate,
@@ -353,12 +284,12 @@ export function useBackground() {
     }
 
     onMounted(() => {
-      if (condition.value) {
+      if (enabled.value) {
         startTimer()
       }
 
-      // 监听条件变化
-      watch(condition, (newValue: boolean) => {
+      // 监听条件变化与页面的进入、离开
+      watch(enabled, newValue => {
         if (newValue) {
           startTimer()
         } else {
@@ -382,8 +313,6 @@ export function useBackground() {
 
   return {
     useSSE,
-    useTimer,
-    useDelayedSSE,
     useProgressSSE,
     useDataRefresh,
     useConditionalDataRefresh,

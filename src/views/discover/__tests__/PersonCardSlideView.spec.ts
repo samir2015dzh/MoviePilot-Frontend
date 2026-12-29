@@ -182,6 +182,15 @@ describe('PersonCardSlideView', () => {
     expect(requested).toHaveBeenCalledOnce()
   })
 
+  it('hides the loading placeholders when the request fails', async () => {
+    server.use(personResponse([], 500))
+
+    await renderSlide()
+    triggerIntersection()
+
+    await waitFor(() => expect(screen.getByLabelText('人物横向列表')).toHaveAttribute('data-loading', 'false'))
+  })
+
   it('retries an empty or failed load when the kept-alive view is activated', async () => {
     const requested = vi.fn()
     server.use(personResponse([], 500, requested))

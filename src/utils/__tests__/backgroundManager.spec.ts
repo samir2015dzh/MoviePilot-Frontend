@@ -1,9 +1,4 @@
-import {
-  addBackgroundTimer,
-  BackgroundManager,
-  getBackgroundTimerStatus,
-  removeBackgroundTimer,
-} from '@/utils/backgroundManager'
+import { addBackgroundTimer, BackgroundManager, removeBackgroundTimer } from '@/utils/backgroundManager'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 type ActivityState = 'active' | 'idle' | 'passive' | 'suspended'
@@ -97,27 +92,20 @@ describe('BackgroundManager', () => {
 
     expect(oldCallback).not.toHaveBeenCalled()
     expect(newCallback).toHaveBeenCalledOnce()
-    expect(manager.getTimersInfo()).toEqual([
-      {
-        id: 'refresh',
-        interval: 100,
-        status: 'running',
-        runInBackground: false,
-      },
-    ])
   })
 
   it('keeps lifecycle ownership when the only timer is replaced', () => {
+    const callback = vi.fn()
     manager.addTimer('refresh', vi.fn(), 100, { skipInitialRun: true })
-    manager.addTimer('refresh', vi.fn(), 100, { skipInitialRun: true })
+    manager.addTimer('refresh', callback, 100, { skipInitialRun: true })
 
     lifecycleMocks.triggerState('suspended')
-
-    expect(manager.getTimerStatus('refresh')).toBe('paused')
+    vi.advanceTimersByTime(300)
+    expect(callback).not.toHaveBeenCalled()
 
     lifecycleMocks.triggerState('active')
-
-    expect(manager.getTimerStatus('refresh')).toBe('running')
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledOnce()
   })
 
   it('keeps a replacement foreground timer paused while already suspended', () => {
@@ -128,7 +116,6 @@ describe('BackgroundManager', () => {
 
     manager.addTimer('refresh', newCallback, 100, { skipInitialRun: true })
 
-    expect(manager.getTimerStatus('refresh')).toBe('paused')
     vi.advanceTimersByTime(300)
     expect(oldCallback).not.toHaveBeenCalled()
     expect(newCallback).not.toHaveBeenCalled()
@@ -136,7 +123,6 @@ describe('BackgroundManager', () => {
     lifecycleMocks.triggerState('active')
     vi.advanceTimersByTime(100)
 
-    expect(manager.getTimerStatus('refresh')).toBe('running')
     expect(newCallback).toHaveBeenCalledOnce()
   })
 
@@ -186,9 +172,6 @@ describe('BackgroundManager', () => {
     vi.advanceTimersByTime(100)
     lifecycleMocks.triggerState('suspended')
 
-    expect(manager.getTimerStatus('foreground')).toBe('paused')
-    expect(manager.getTimerStatus('background')).toBe('running')
-
     vi.advanceTimersByTime(300)
 
     expect(foregroundCallback).toHaveBeenCalledOnce()
@@ -197,7 +180,6 @@ describe('BackgroundManager', () => {
     lifecycleMocks.triggerState('active')
     vi.advanceTimersByTime(100)
 
-    expect(manager.getTimerStatus('foreground')).toBe('running')
     expect(foregroundCallback).toHaveBeenCalledTimes(2)
   })
 
@@ -222,25 +204,6 @@ describe('BackgroundManager', () => {
     expect(lifecycleMocks.releaseFns[0]).toHaveBeenCalledOnce()
     expect(lifecycleMocks.stopFns[0]).toHaveBeenCalledOnce()
     expect(removeEventListener).toHaveBeenCalledWith('beforeunload', expect.any(Function))
-    expect(manager.getTimersInfo()).toEqual([])
-  })
-
-  it('reports activity time, timer status and active state', () => {
-    const lastActivityAt = Date.now() - 1_000
-    lifecycleMocks.setLastActivityAt(lastActivityAt)
-    manager.addTimer('refresh', vi.fn(), 100, { skipInitialRun: true })
-
-    expect(manager.getLastActivityTime()).toBe(lastActivityAt)
-    expect(manager.isUserActive(2_000)).toBe(true)
-    expect(manager.isUserActive(500)).toBe(false)
-    expect(manager.getTimerStatus('refresh')).toBe('running')
-    expect(manager.getStatus()).toEqual({
-      isBackground: false,
-      isDestroyed: false,
-      timerCount: 1,
-      lastActivityTime: lastActivityAt,
-      isUserActive: true,
-    })
   })
 
   it('destroys timers and lifecycle resources, then rejects new timers', () => {
@@ -252,12 +215,6 @@ describe('BackgroundManager', () => {
     vi.advanceTimersByTime(300)
 
     expect(callback).not.toHaveBeenCalled()
-    expect(manager.getStatus()).toMatchObject({
-      isBackground: false,
-      isDestroyed: true,
-      timerCount: 0,
-    })
-    expect(manager.getTimerStatus('refresh')).toBe('not-found')
     expect(lifecycleMocks.releaseFns[0]).toHaveBeenCalledOnce()
     expect(lifecycleMocks.stopFns[0]).toHaveBeenCalledOnce()
     expect(removeEventListener).toHaveBeenCalledWith('beforeunload', expect.any(Function))
@@ -267,7 +224,6 @@ describe('BackgroundManager', () => {
     vi.advanceTimersByTime(100)
 
     expect(newCallback).not.toHaveBeenCalled()
-    expect(manager.getTimerStatus('new')).toBe('not-found')
     expect(lifecycleMocks.acquire).toHaveBeenCalledOnce()
   })
 
@@ -275,11 +231,11 @@ describe('BackgroundManager', () => {
     const callback = vi.fn()
 
     addBackgroundTimer('global-refresh', callback, 100, { skipInitialRun: true })
-
-    expect(getBackgroundTimerStatus('global-refresh')).toBe('running')
+    vi.advanceTimersByTime(100)
+    expect(callback).toHaveBeenCalledOnce()
 
     removeBackgroundTimer('global-refresh')
-
-    expect(getBackgroundTimerStatus('global-refresh')).toBe('not-found')
+    vi.advanceTimersByTime(300)
+    expect(callback).toHaveBeenCalledOnce()
   })
 })
