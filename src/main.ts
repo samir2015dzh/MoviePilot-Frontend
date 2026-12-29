@@ -27,9 +27,6 @@ import PageContentTitle from './@core/components/PageContentTitle.vue'
 // 6. 样式文件 - 合并为单一导入
 import '@/styles/main.scss'
 
-// 7. 状态恢复插件
-import stateRestorePlugin from '@/plugins/stateRestore'
-
 function runWhenBrowserIdle(callback: () => void, timeout = 1500) {
   const requestIdle = globalThis.requestIdleCallback
   if (requestIdle) {
@@ -39,16 +36,6 @@ function runWhenBrowserIdle(callback: () => void, timeout = 1500) {
 
   globalThis.setTimeout(callback, 0)
 }
-
-function loadRemoteComponentsAfterLogin() {
-  import('./utils/federationLoader')
-    .then(({ loadRemoteComponents }) => loadRemoteComponents())
-    .catch(error => {
-      console.error('Failed to load remote components', error)
-    })
-}
-
-let remoteComponentsInitialized = false
 
 const AsyncAceEditor = defineAsyncComponent(async () => {
   await import('./ace-config')
@@ -86,7 +73,6 @@ app.use(vuetify)
 app.use(router)
 
 // 4. 注册状态恢复插件
-app.use(stateRestorePlugin)
 
 // 5. 注册全局组件
 app
@@ -116,16 +102,3 @@ app.mount('#app')
 
 // 图标全集很大，延后到首屏挂载后的空闲时间加载，避免阻塞登录页首次渲染。
 runWhenBrowserIdle(loadIconBundle)
-
-// 插件远程入口只在登录后有用，延后初始化可以减少未登录首屏请求和解析成本。
-router.isReady().then(() => {
-  const loadIfAuthenticated = () => {
-    if (!remoteComponentsInitialized && pinia.state.value.auth?.token) {
-      remoteComponentsInitialized = true
-      runWhenBrowserIdle(loadRemoteComponentsAfterLogin)
-    }
-  }
-
-  loadIfAuthenticated()
-  router.afterEach(loadIfAuthenticated)
-})

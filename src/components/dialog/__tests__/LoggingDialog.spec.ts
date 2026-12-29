@@ -1,11 +1,11 @@
 import type { Plugin } from '@/api/types'
-import PluginLogDialog from '@/components/dialog/PluginLogDialog.vue'
+import LoggingDialog from '@/components/dialog/LoggingDialog.vue'
 import { screen } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
 import { renderWithProviders } from '@tests/support/render'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// 只验证标题栏动作，不加载日志内容。
+// 标题与动作测试不加载日志内容；仅使用组件 stub 仍会启动异步模块，可能在环境销毁后访问浏览器状态。
 vi.mock('@/views/system/LoggingView.vue', () => ({
   default: { name: 'LoggingView', template: '<div />' },
 }))
@@ -24,12 +24,15 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('PluginLogDialog', () => {
-  it('opens the plugin log and download URLs from accessible title action buttons', async () => {
+describe('LoggingDialog', () => {
+  it.each([
+    ['main program', undefined, /logging\/download\/moviepilot$/, /logging\?length=-1$/],
+    ['plugin', plugin, /logging\/download\/myplugin$/, /logging\?length=-1&logfile=plugins\/myplugin\.log$/],
+  ])('opens the %s log and download URLs from the title actions', async (_name, target, downloadUrl, viewUrl) => {
     const open = vi.spyOn(window, 'open').mockImplementation(() => null)
     const user = userEvent.setup()
-    await renderWithProviders(PluginLogDialog, {
-      props: { plugin },
+    await renderWithProviders(LoggingDialog, {
+      props: { plugin: target },
       global: { stubs: { LoggingView: true, VDialogCloseBtn: true } },
     })
 
@@ -41,8 +44,8 @@ describe('PluginLogDialog', () => {
     await user.click(screen.getByRole('button', { name: '在新窗口中打开' }))
 
     expect(open.mock.calls).toEqual([
-      [expect.stringMatching(/system\/logging\/download\/myplugin$/), '_blank'],
-      [expect.stringMatching(/system\/logging\?length=-1&logfile=plugins\/myplugin\.log$/), '_blank'],
+      [expect.stringMatching(downloadUrl), '_blank', 'noopener'],
+      [expect.stringMatching(viewUrl), '_blank', 'noopener'],
     ])
   })
 })

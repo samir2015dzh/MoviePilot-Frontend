@@ -80,13 +80,6 @@ export class PWALoadingStateManager {
   }
 
   /**
-   * 获取当前加载状态详情
-   */
-  getLoadingStates(): Record<string, boolean> {
-    return Object.fromEntries(this.loadingStates)
-  }
-
-  /**
    * 重置所有加载状态
    */
   reset(): void {

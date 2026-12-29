@@ -49,8 +49,8 @@ describe('shared read snapshots', () => {
     await getSharedData('configuration:refresh', loader)
     loader.mockResolvedValue({ value: 2 })
     const values = await Promise.all([
-      getSharedData('configuration:refresh', loader, undefined, true),
-      getSharedData('configuration:refresh', loader, undefined, true),
+      getSharedData('configuration:refresh', loader, true),
+      getSharedData('configuration:refresh', loader, true),
     ])
     expect(values).toEqual([{ value: 2 }, { value: 2 }])
     expect(loader).toHaveBeenCalledTimes(2)

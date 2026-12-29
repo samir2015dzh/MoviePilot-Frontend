@@ -35,13 +35,18 @@ const overallProgress = ref(0)
 const isChecking = ref(false)
 const checkComplete = ref(false)
 
+// 每一轮检查的编号；关闭页面或重新检查后，上一轮不再继续发请求。
+let checkRun = 0
+
 /** 读取模块目录并启动逐项检查，汇总进度由实际完成的请求推进。 */
 async function getModules() {
+  const run = ++checkRun
   try {
     isChecking.value = true
     overallProgress.value = 0
 
     const result = await api.get<{ modules?: ModuleListItem[] }>('system/modulelist')
+    if (run !== checkRun) return
     const moduleList = result.modules
     if (moduleList) {
       // 初始化模块列表
@@ -56,16 +61,16 @@ async function getModules() {
       }))
 
       // 开始检查
-      await startModuleCheck()
+      await startModuleCheck(run)
     }
   } catch (error) {
     console.error(error)
-    isChecking.value = false
+    if (run === checkRun) isChecking.value = false
   }
 }
 
 /** 顺序检查各模块，完成后保留结果并显示重新检查入口。 */
-async function startModuleCheck() {
+async function startModuleCheck(run: number) {
   const totalModules = modules.value.length
 
   for (let i = 0; i < modules.value.length; i++) {
@@ -77,7 +82,8 @@ async function startModuleCheck() {
     }, module.delay)
 
     // 开始检查
-    await moduleTest(i)
+    await moduleTest(module)
+    if (run !== checkRun) return
 
     // 更新总体进度
     overallProgress.value = ((i + 1) / totalModules) * 100
@@ -85,15 +91,15 @@ async function startModuleCheck() {
 
   // 检查完成
   setTimeout(() => {
+    if (run !== checkRun) return
     isChecking.value = false
     checkComplete.value = true
   }, 500)
 }
 
 /** 将单项检查结果映射为正常、未启用或错误，保留后端失败信息。 */
-async function moduleTest(index: number) {
+async function moduleTest(target: (typeof modules.value)[number]) {
   try {
-    const target = modules.value[index]
     const moduleid = target.id
     target.loading = true
 
@@ -104,7 +110,6 @@ async function moduleTest(index: number) {
     target.name = `${target.name} - ${t('moduleTest.normal')}`
   } catch (error) {
     console.error(error)
-    const target = modules.value[index]
     target.loading = false
     // 未运行的模块后端返回空消息的业务失败，按未启用展示。
     if (isApiBusinessFailure(error) && !getApiBusinessErrorMessage(error)) {
@@ -129,6 +134,10 @@ function recheck() {
 
 // 加载
 onMounted(getModules)
+
+onUnmounted(() => {
+  checkRun += 1
+})
 </script>
 
 <template>

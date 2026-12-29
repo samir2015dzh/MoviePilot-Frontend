@@ -18,7 +18,7 @@ const routeCacheKey = computed(() => {
   <DefaultLayout>
     <router-view v-slot="{ Component }">
       <div class="mp-page-route">
-        <keep-alive :max="24">
+        <keep-alive :max="8">
           <component :is="Component" v-if="route.meta.keepAlive" :key="routeCacheKey" />
         </keep-alive>
         <component :is="Component" v-if="!route.meta.keepAlive" :key="route.fullPath" />

@@ -1,0 +1,20 @@
+// 整个页面的基础样式，登录页等不带导航的页面也要用，所以随入口加载，不放进默认布局。
+html {
+  background: rgb(var(--v-theme-background));
+  min-block-size: 100vh;
+  min-block-size: 100dvh;
+}
+
+body {
+  overflow: visible !important;
+  background: rgb(var(--v-theme-background));
+  overscroll-behavior-y: contain;
+
+  -webkit-overflow-scrolling: touch;
+}
+
+body,
+#app,
+.v-application {
+  min-block-size: 100%;
+}

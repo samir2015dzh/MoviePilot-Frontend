@@ -66,17 +66,6 @@ export function openSharedDialog(
   }
 }
 
-/** 可注入到联邦插件中的公共弹窗打开函数类型。 */
-export type SharedDialogOpenFn = typeof openSharedDialog
-
-// 使用对象参数打开共享弹窗，适合调用方需要传入更多选项的场景。
-export function openSharedDialogWithOptions(component: Component, options: SharedDialogOpenOptions = {}) {
-  return openSharedDialog(component, options.props ?? {}, options.events ?? {}, {
-    closeOn: options.closeOn,
-    replace: options.replace,
-  })
-}
-
 // 关闭指定弹窗；未传 id 时关闭最上层弹窗。
 export function closeSharedDialog(id?: number) {
   if (id === undefined) {
@@ -98,7 +87,7 @@ export function isSharedDialogActive(id: number) {
 }
 
 // 合并更新指定弹窗的 props，供进度弹窗等需要刷新内容的场景使用。
-export function updateSharedDialogProps(id: number, props: Record<string, unknown>) {
+function updateSharedDialogProps(id: number, props: Record<string, unknown>) {
   setDialogStack(
     dialogStack.value.map(entry => (entry.id === id ? { ...entry, props: { ...entry.props, ...props } } : entry)),
   )
@@ -109,7 +98,6 @@ export function useSharedDialog() {
   return {
     dialogs: dialogStack,
     openDialog: openSharedDialog,
-    openDialogWithOptions: openSharedDialogWithOptions,
     closeDialog: closeSharedDialog,
     updateDialogProps: updateSharedDialogProps,
   }

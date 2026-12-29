@@ -57,7 +57,10 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
     // 登录后加载用户相关设置
     async loadUserSettings() {
       try {
-        const result = await api.get<Record<string, unknown>>('system/global/user')
+        const result = await api.get<Record<string, unknown>>('system/global/user', {
+          // 启动时的设置不属于某个页面，用户马上点菜单也不能中断它。
+          skipNavigationCancellation: true,
+        })
         if (result) {
           Object.assign(this.data, result)
         }
@@ -74,17 +77,9 @@ export const useGlobalSettingsStore = defineStore('globalSettings', {
     get(key: string) {
       return this.data[key]
     },
-
-    reset() {
-      replaceSettingsData(this.data, {})
-      this.initialized = false
-      this.loading = false
-    },
   },
 
   getters: {
-    isInitialized: state => state.initialized,
-    isLoading: state => state.loading,
     getData: state => state.data,
     globalSettings: state => state.data,
   },

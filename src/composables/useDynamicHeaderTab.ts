@@ -29,7 +29,7 @@ interface DynamicHeaderTabItem {
   feature?: UserPermissionFeatureKey
 }
 
-/** 由页面实例持有的当前标签注册，兼容旧模块省略 owner。 */
+/** 由页面实例持有的当前标签注册。 */
 interface DynamicHeaderTabConfig {
   ownerId?: string
   items: DynamicHeaderTabItem[]
@@ -39,20 +39,10 @@ interface DynamicHeaderTabConfig {
   onUpdateModelValue?: (value: string) => void
 }
 
-declare global {
-  interface Window {
-    /** 与 inject 相同的跨模块注册，旧插件可省略 owner。 */
-    __VUE_INJECT_DYNAMIC_HEADER_TAB__?: (config: DynamicHeaderTabConfig) => void
-    /** 按路由和 owner 注销，防止旧实例清除新注册。 */
-    __VUE_UNINJECT_DYNAMIC_HEADER_TAB__?: (routePath?: string, ownerId?: string) => void
-  }
-}
-
 /** 提供页面动态头部标签的注册、状态恢复和注销能力。 */
 export function useDynamicHeaderTab() {
   const route = useRoute()
 
-  // 尝试从inject获取
   const registerDynamicHeaderTab = inject<(tab: DynamicHeaderTabConfig) => void>('registerDynamicHeaderTab')
   const unregisterDynamicHeaderTab =
     inject<(routePath?: string, ownerId?: string) => void>('unregisterDynamicHeaderTab')
@@ -98,8 +88,7 @@ export function useDynamicHeaderTab() {
     /** 仅激活且仍属于当前路径的页面能够替换注册，防止 KeepAlive 后台更新抢占导航。 */
     const publish = () => {
       if (!componentActive || tabConfig.routePath !== route.path) return
-      if (registerDynamicHeaderTab) registerDynamicHeaderTab(tabConfig)
-      else if (typeof window !== 'undefined') window.__VUE_INJECT_DYNAMIC_HEADER_TAB__?.(tabConfig)
+      registerDynamicHeaderTab?.(tabConfig)
     }
 
     // 如果启用了PWA状态恢复，监听PWA状态变化并同步到modelValue
@@ -155,11 +144,7 @@ export function useDynamicHeaderTab() {
     /** 离开时先停止响应式重注册，只按自己的 owner 释放当前注册。 */
     const doUnregister = () => {
       componentActive = false
-      if (unregisterDynamicHeaderTab) {
-        unregisterDynamicHeaderTab(tabConfig.routePath, tabConfig.ownerId)
-      } else if (typeof window !== 'undefined') {
-        window.__VUE_UNINJECT_DYNAMIC_HEADER_TAB__?.(tabConfig.routePath, tabConfig.ownerId)
-      }
+      unregisterDynamicHeaderTab?.(tabConfig.routePath, tabConfig.ownerId)
     }
 
     // 页签高度必须在页面首帧布局前确定，避免内容先渲染后再整体下移。

@@ -171,67 +171,6 @@ export class BackgroundManager {
   }
 
   /**
-   * 获取定时器状态
-   */
-  getTimerStatus(id: string): 'running' | 'paused' | 'not-found' {
-    const timerConfig = this.timers.get(id)
-    if (!timerConfig) return 'not-found'
-    return timerConfig.timer ? 'running' : 'paused'
-  }
-
-  /**
-   * 获取所有定时器信息
-   */
-  getTimersInfo(): Array<{
-    id: string
-    interval: number
-    status: 'running' | 'paused'
-    runInBackground: boolean
-    pausedAt?: number
-  }> {
-    return Array.from(this.timers.entries()).map(([id, config]) => ({
-      id,
-      interval: config.interval,
-      status: config.timer ? 'running' : 'paused',
-      runInBackground: config.runInBackground || false,
-      pausedAt: config.pausedAt,
-    }))
-  }
-
-  /**
-   * 检查用户是否活跃
-   */
-  isUserActive(maxInactiveTime = 5 * 60 * 1000): boolean {
-    return Date.now() - appActivityLifecycle.getLastActivityAt() < maxInactiveTime
-  }
-
-  /**
-   * 获取最后活动时间
-   */
-  getLastActivityTime(): number {
-    return appActivityLifecycle.getLastActivityAt()
-  }
-
-  /**
-   * 获取当前状态
-   */
-  getStatus(): {
-    isBackground: boolean
-    isDestroyed: boolean
-    timerCount: number
-    lastActivityTime: number
-    isUserActive: boolean
-  } {
-    return {
-      isBackground: this.isBackground,
-      isDestroyed: this.isDestroyed,
-      timerCount: this.timers.size,
-      lastActivityTime: appActivityLifecycle.getLastActivityAt(),
-      isUserActive: this.isUserActive(),
-    }
-  }
-
-  /**
    * 销毁管理器
    */
   destroy() {
@@ -274,8 +213,4 @@ export function addBackgroundTimer(
 
 export function removeBackgroundTimer(id: string) {
   backgroundManager.removeTimer(id)
-}
-
-export function getBackgroundTimerStatus(id: string) {
-  return backgroundManager.getTimerStatus(id)
 }

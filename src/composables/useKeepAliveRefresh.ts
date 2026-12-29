@@ -1,4 +1,14 @@
-import { nextTick, onActivated, onMounted, toValue, watch, type MaybeRefOrGetter } from 'vue'
+import {
+  nextTick,
+  onActivated,
+  onDeactivated,
+  onMounted,
+  readonly,
+  ref,
+  toValue,
+  watch,
+  type MaybeRefOrGetter,
+} from 'vue'
 
 export interface KeepAliveRefreshContext {
   /** 重新进入页面时已有旧内容可用，刷新应尽量避免切换主 loading 或清空列表。 */
@@ -18,6 +28,23 @@ interface KeepAliveRefreshOptions {
   refreshOnActivated?: boolean
   /** 是否在 tab 从隐藏切回可见时刷新。 */
   refreshOnTabActivated?: boolean
+}
+
+/**
+ * 所在的 keep-alive 页面是否正在显示。
+ * 离开页面只会停用实例而不卸载，轮询要靠它暂停；不在 keep-alive 里时一直为 true。
+ */
+export function usePageActive() {
+  const pageActive = ref(true)
+
+  onActivated(() => {
+    pageActive.value = true
+  })
+  onDeactivated(() => {
+    pageActive.value = false
+  })
+
+  return readonly(pageActive)
 }
 
 /**

@@ -11,7 +11,7 @@ import { getProxyImageUrl } from '@/utils/imageUtils'
 import { useI18n } from 'vue-i18n'
 import { useToast } from 'vue-toastification'
 import { useConfirm } from '@/composables/useConfirm'
-import { useKeepAliveRefresh, type KeepAliveRefreshContext } from '@/composables/useKeepAliveRefresh'
+import { useKeepAliveRefresh, usePageActive, type KeepAliveRefreshContext } from '@/composables/useKeepAliveRefresh'
 import { openSharedDialog } from '@/composables/useSharedDialog'
 import { useDisplay } from 'vuetify'
 import { subscriptionExecutionLabel } from '@/utils/subscriptionExecution'
@@ -663,15 +663,22 @@ function clearExecutionPoll() {
   }
 }
 
+// 离开订阅页后实例仍被缓存，和切走标签一样不再轮询；重新进入由 useKeepAliveRefresh 取数并恢复。
+const pageActive = usePageActive()
+const isPollable = computed(() => props.active && pageActive.value)
+watch(pageActive, active => {
+  if (!active) clearExecutionPoll()
+})
+
 // 高频只读取轻量批次；进度变化、活动卡片或列表错误恢复时才刷新完整订阅列表。
 async function runExecutionPoll() {
   executionPollTimer = undefined
-  if (isUnmounted || !props.active || document.hidden) return
+  if (isUnmounted || !isPollable.value || document.hidden) return
   const batchChanged = await fetchExecutionBatches()
   const cardRefreshDue =
     (hasActiveCardExecution.value || loadError.value) &&
     Date.now() - lastSubscriptionRequestAt >= ACTIVE_CARD_REFRESH_INTERVAL_MS
-  if (!isUnmounted && props.active && !document.hidden && (batchChanged || cardRefreshDue)) {
+  if (!isUnmounted && isPollable.value && !document.hidden && (batchChanged || cardRefreshDue)) {
     void fetchSubscriptions({ silent: true })
   }
   scheduleExecutionPoll()
@@ -695,7 +702,7 @@ async function pollExecutionState() {
 // 页面可见时持续读取轻量批次，使外部入口启动的新批次和接口恢复能够被发现。
 function scheduleExecutionPoll() {
   clearExecutionPoll()
-  if (isUnmounted || !props.active || document.hidden) return
+  if (isUnmounted || !isPollable.value || document.hidden) return
   executionPollTimer = setTimeout(() => {
     void pollExecutionState()
   }, 2500)
@@ -707,7 +714,7 @@ function handleExecutionVisibilityChange() {
     clearExecutionPoll()
     return
   }
-  if (!isUnmounted && props.active) void pollExecutionState()
+  if (!isUnmounted && isPollable.value) void pollExecutionState()
 }
 
 // 页面切换触发的请求取消是正常生命周期，不应展示为业务失败。

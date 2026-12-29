@@ -16,7 +16,7 @@ export interface ConfirmOptions {
   width?: string | number
 }
 
-/** 可注入到联邦插件中的确认弹窗调用入口。 */
+/** 确认弹窗调用入口。 */
 export type ConfirmDialogFn = (options?: ConfirmOptions) => Promise<boolean>
 
 /** 创建主应用确认弹窗并等待用户选择结果。 */

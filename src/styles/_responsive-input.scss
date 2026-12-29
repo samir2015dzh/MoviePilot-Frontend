@@ -2,7 +2,6 @@
 /* stylelint-disable no-duplicate-selectors */
 
 // 小屏录入控件统一为左侧说明、右侧操作的紧凑行；桌面端由适配器直接渲染 Vuetify 原组件。
-// 主站与本地联邦插件壳共用同一份样式契约，避免两端表单行为漂移。
 @mixin responsive-input {
   .app-responsive-input {
     display: grid;
@@ -216,14 +215,6 @@
     min-block-size: 2.75rem;
   }
 
-  .app-responsive-input--range .v-input__control {
-    min-inline-size: 0;
-  }
-
-  .app-responsive-input--range .v-slider {
-    padding-block: 0.375rem;
-  }
-
   .app-responsive-input__native .v-input__details {
     padding-inline: 0.5rem 0;
   }
@@ -283,7 +274,7 @@
           ),
         .v-col-md-12:not([class*='v-col-lg-']):not([class*='v-col-xl-']):not([class*='v-col-xxl-'])
       )
-      > :is(.app-responsive-input--field, .app-responsive-input--range) {
+      > .app-responsive-input--field {
       --app-responsive-input-value-alignment: start;
 
       row-gap: 0.5rem;
@@ -302,7 +293,7 @@
           ),
         .v-col-md-12:not([class*='v-col-lg-']):not([class*='v-col-xl-']):not([class*='v-col-xxl-'])
       )
-      > :is(.app-responsive-input--field, .app-responsive-input--range)
+      > .app-responsive-input--field
       .app-responsive-input__control {
       inline-size: 100%;
     }

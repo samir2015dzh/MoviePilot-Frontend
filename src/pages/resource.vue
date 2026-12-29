@@ -265,7 +265,8 @@ if (savedSortType === 'asc' || savedSortType === 'desc') {
   torrentFilter.sortType.value = savedSortType
 }
 
-const originalDataList = ref<Array<Context>>([]) // 原始搜索结果
+// 结果列表只整体替换，不需要深层代理；几千条结果逐项代理会明显拖慢筛选。
+const originalDataList = shallowRef<Array<Context>>([]) // 原始搜索结果
 
 // 是否有搜索标签
 const hasSearchTags = computed(() => {
@@ -276,16 +277,16 @@ const hasSearchTags = computed(() => {
 const enableFilterAnimation = ref(true)
 
 // 原始数据列表（未筛选）
-const rawDataList = ref<Array<Context>>([])
+const rawDataList = shallowRef<Array<Context>>([])
 
 // 筛选后的数据列表（用于行视图）
-const filteredRowDataList = ref<Array<Context>>([])
+const filteredRowDataList = shallowRef<Array<Context>>([])
 
 // 筛选后的数据列表（用于卡片视图）
 interface SearchTorrent extends Context {
   more?: Array<Context>
 }
-const filteredCardDataList = ref<Array<SearchTorrent>>([])
+const filteredCardDataList = shallowRef<Array<SearchTorrent>>([])
 
 // 是否刷新过
 const isRefreshed = ref(false)

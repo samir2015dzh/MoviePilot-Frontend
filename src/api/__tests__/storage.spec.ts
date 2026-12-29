@@ -41,7 +41,12 @@ describe('storage API adapters', () => {
     await expect(listSavedStorageOptions()).resolves.toEqual(saved)
     await expect(listStorageCatalogOptions()).resolves.toEqual([local])
 
-    expect(mocks.apiGet.mock.calls).toEqual([['storage/options'], ['storage/options'], ['storage/catalog']])
+    expect(mocks.apiGet.mock.calls).toEqual([
+      ['storage/options'],
+      ['storage/options'],
+      // 启动时预载，不随用户点击菜单中断。
+      ['storage/catalog', { skipNavigationCancellation: true }],
+    ])
   })
 
   it('saves only instance metadata and preserves returned ordering and identities', async () => {

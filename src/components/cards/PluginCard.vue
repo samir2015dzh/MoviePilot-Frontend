@@ -13,7 +13,6 @@ import {
 import { useDisplay } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import { openSharedDialog } from '@/composables/useSharedDialog'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { useGlobalSettingsStore, usePluginRuntimeStore } from '@/stores'
 import { reloadPluginRuntime } from '@/api/pluginCapabilities'
 
@@ -22,7 +21,7 @@ const PluginConfigDialog = defineAsyncComponent(() => import('../dialog/PluginCo
 const PluginCapabilitiesDialog = defineAsyncComponent(() => import('../dialog/PluginCapabilitiesDialog.vue'))
 const PluginDataSummaryDialog = defineAsyncComponent(() => import('../dialog/PluginDataSummaryDialog.vue'))
 const PluginDataDialog = defineAsyncComponent(() => import('../dialog/PluginDataDialog.vue'))
-const PluginLogDialog = defineAsyncComponent(() => import('../dialog/PluginLogDialog.vue'))
+const LoggingDialog = defineAsyncComponent(() => import('../dialog/LoggingDialog.vue'))
 const PluginLogLevelDialog = defineAsyncComponent(() => import('../dialog/PluginLogLevelDialog.vue'))
 
 // 输入参数
@@ -113,8 +112,6 @@ const { accentStyle, imageRef, resetAccentColor, updateAccentColor } = usePlugin
 // 提示框
 const $toast = useToast()
 
-const pluginSidebarNavStore = usePluginSidebarNavStore()
-
 // 确认框
 const createConfirm = useConfirm()
 
@@ -203,7 +200,7 @@ function showPluginLogLevel() {
 
 /** 查看当前插件的运行日志。 */
 function showPluginLogs() {
-  openSharedDialog(PluginLogDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
+  openSharedDialog(LoggingDialog, { plugin: props.plugin }, {}, { closeOn: ['close', 'update:modelValue'] })
 }
 
 /** 重新加载当前插件并刷新插件页相关运行事实。 */
@@ -213,7 +210,7 @@ async function reloadPlugin() {
   reloading.value = true
   try {
     await reloadPluginRuntime(props.plugin.id)
-    await Promise.all([pluginRuntimeStore.refreshNow(), pluginSidebarNavStore.ensureSidebarNav(true)])
+    await pluginRuntimeStore.refreshNow()
     $toast.success(t('plugin.reloadSuccess', { name: props.plugin.plugin_name }))
     emit('save')
   } catch (error) {
@@ -296,8 +293,6 @@ async function resetPlugin() {
     await api.get(`plugin/reset/${props.plugin.id}`, { feedback: 'silent' })
     $toast.success(t('plugin.resetSuccess', { name: props.plugin.plugin_name }))
     emit('save')
-    // 生命周期成功后刷新动态导航。
-    void pluginSidebarNavStore.ensureSidebarNav(true)
   } catch (error) {
     $toast.error(
       t('plugin.resetFailed', {

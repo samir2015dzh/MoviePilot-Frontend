@@ -363,7 +363,7 @@ describe('dashboard page initial layout', () => {
     try {
       const view = await renderDashboard()
 
-      expect(globalLoadingStateManager.getLoadingStates()['dashboard-initial-content']).toBe(true)
+      expect(globalLoadingStateManager.isAnyLoading()).toBe(true)
 
       remoteOrder.resolve({ data: { value: [{ id: 'systemInfo', key: '' }] } })
       remoteProfile.resolve({
@@ -375,7 +375,7 @@ describe('dashboard page initial layout', () => {
         },
       })
 
-      await waitFor(() => expect(globalLoadingStateManager.getLoadingStates()['dashboard-initial-content']).toBe(false))
+      await waitFor(() => expect(globalLoadingStateManager.isAnyLoading()).toBe(false))
       expect(screen.getByTestId('dashboard-item')).toHaveAttribute('data-dashboard-id', 'systemInfo')
       view.unmount()
     } finally {

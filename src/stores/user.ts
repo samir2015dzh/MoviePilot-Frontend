@@ -60,13 +60,4 @@ export const useUserStore = defineStore('user', {
       this.setPermissions(DEFAULT_PERMISSIONS)
     },
   },
-
-  getters: {
-    getSuperUser: state => state.superUser,
-    getUserID: state => state.userID,
-    getUserName: state => state.userName,
-    getAvatar: state => state.avatar,
-    getLevel: state => state.level,
-    getPermissions: state => state.permissions,
-  },
 })

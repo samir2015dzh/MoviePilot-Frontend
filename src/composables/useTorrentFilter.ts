@@ -1,6 +1,5 @@
 import type { Context } from '@/api/types'
 import { isUnconfirmedResource } from '@/utils/torrent'
-import { cloneDeepWith } from 'lodash-es'
 import { useI18n } from 'vue-i18n'
 
 // 站点明确标注的字幕类型，选项与资源卡片上的标签保持一致。
@@ -17,15 +16,24 @@ interface GroupedItem {
   originalIndex: number
 }
 
-/** 可恢复的搜索筛选与排序状态，兼容未包含新增维度的旧状态。 */
-export interface FilterState {
-  filterForm: Record<string, string[]>
-  filterOptions: Record<string, string[]>
-  sortField: string
-  sortType: 'asc' | 'desc'
+const filterIcons: Record<string, string> = {
+  site: 'mdi-server-network',
+  season: 'mdi-television-classic',
+  freeState: 'mdi-gift-outline',
+  resolution: 'mdi-monitor-screenshot',
+  videoCode: 'mdi-video-vintage',
+  edition: 'mdi-quality-high',
+  releaseGroup: 'mdi-account-group-outline',
+  webSource: 'mdi-television-play',
+  subtitle: 'mdi-subtitles-outline',
 }
 
-/** 统一管理列表和卡片视图的级联筛选、分组、排序及状态恢复。 */
+/** 筛选维度的图标，筛选条和两个筛选弹窗共用。 */
+export function getFilterIcon(key: string) {
+  return filterIcons[key] || 'mdi-filter-variant'
+}
+
+/** 统一管理列表和卡片视图的级联筛选、分组和排序。 */
 export function useTorrentFilter() {
   const { t } = useI18n()
 
@@ -326,7 +334,8 @@ export function useTorrentFilter() {
         if (matchData.length > 0) {
           matchCount += matchData.length
           const firstItem = matchData[0]
-          const firstData = cloneDeepWith(firstItem.data) as SearchTorrent
+          // 只新增 more，不改动搜索结果本身，浅拷贝就够；整条深拷贝在大列表里要几百毫秒。
+          const firstData: SearchTorrent = { ...firstItem.data }
           if (matchData.length > 1) firstData.more = matchData.slice(1).map(x => x.data)
           filteredData.push(firstData)
           groupIndicesMap.set(
@@ -403,26 +412,6 @@ export function useTorrentFilter() {
     })
   }
 
-  // 计算已选择的过滤条件数量
-  const getFilterCount = computed(() => {
-    let count = 0
-    for (const key in filterForm) {
-      count += filterForm[key].length
-    }
-    return count
-  })
-
-  // 计算已选择的过滤条件
-  const getSelectedFilters = computed(() => {
-    const filters: Record<string, string[]> = {}
-    for (const key in filterForm) {
-      if (filterForm[key].length > 0) {
-        filters[key] = [...filterForm[key]]
-      }
-    }
-    return filters
-  })
-
   /** 移除单个过滤条件 */
   function removeFilter(key: string, value: string) {
     const index = filterForm[key].indexOf(value)
@@ -448,32 +437,6 @@ export function useTorrentFilter() {
     filterForm[key] = [...filterOptions[key]]
   }
 
-  /** 给定过滤类型返回不同图标 */
-  function getFilterIcon(key: string) {
-    const icons: Record<string, string> = {
-      site: 'mdi-server-network',
-      season: 'mdi-television-classic',
-      freeState: 'mdi-gift-outline',
-      resolution: 'mdi-monitor-screenshot',
-      videoCode: 'mdi-video-vintage',
-      edition: 'mdi-quality-high',
-      releaseGroup: 'mdi-account-group-outline',
-      webSource: 'mdi-television-play',
-      subtitle: 'mdi-subtitles-outline',
-    }
-    return icons[key] || 'mdi-filter-variant'
-  }
-
-  /** 处理排序图标点击 */
-  const handleSortIconClick = () => {
-    sortType.value = sortType.value === 'asc' ? 'desc' : 'asc'
-  }
-
-  /** 获取筛选后的原始索引列表 */
-  function getFilteredIndices() {
-    return filteredIndices.value
-  }
-
   /** 检查是否有活动的筛选条件 */
   function hasActiveFilters() {
     for (const key in filterForm) {
@@ -482,40 +445,6 @@ export function useTorrentFilter() {
       }
     }
     return false
-  }
-
-  /** 获取当前筛选条件 */
-  function getFilterForm() {
-    const filters: Record<string, string[]> = {}
-    for (const key in filterForm) {
-      filters[key] = [...filterForm[key]]
-    }
-    return filters
-  }
-
-  /** 复制筛选条件，兼容旧版中字维度以及缺少新维度的快照。 */
-  function setFilterForm(filters: Record<string, string[]>) {
-    for (const key in filterForm) {
-      const values = filters[key] ?? (key === 'subtitle' ? filters.chineseSubtitle : undefined)
-      filterForm[key] = values ? [...values] : []
-    }
-  }
-
-  /** 获取完整的筛选状态 */
-  function getFilterState(): FilterState {
-    return {
-      filterForm: getFilterForm(),
-      filterOptions: { ...filterOptions },
-      sortField: sortField.value,
-      sortType: sortType.value,
-    }
-  }
-
-  /** 设置完整的筛选状态 */
-  function setFilterState(state: FilterState) {
-    setFilterForm(state.filterForm)
-    sortField.value = state.sortField
-    sortType.value = state.sortType
   }
 
   return {
@@ -529,9 +458,6 @@ export function useTorrentFilter() {
     // 标题映射
     filterTitles,
     sortTitles,
-    // 计算属性
-    getFilterCount,
-    getSelectedFilters,
     // 筛选方法
     filterRowData,
     filterCardData,
@@ -540,15 +466,6 @@ export function useTorrentFilter() {
     clearAllFilters,
     clearFilter,
     selectAll,
-    getFilterIcon,
-    handleSortIconClick,
-    // 状态管理方法
-    getFilteredIndices,
     hasActiveFilters,
-    getFilterForm,
-    setFilterForm,
-    getFilterState,
-    setFilterState,
-    sortSeasonOptions,
   }
 }

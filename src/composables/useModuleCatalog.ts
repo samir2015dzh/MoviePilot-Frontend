@@ -21,7 +21,10 @@ export function loadModuleCatalog(force = false): Promise<void> {
   let loaded = false
 
   moduleCatalogLoadPromise = api
-    .get<{ modules?: ModuleCatalogInfo[] }>('system/module-catalog', { timeout: 8000 })
+    .get<{ modules?: ModuleCatalogInfo[] }>('system/module-catalog', {
+      skipNavigationCancellation: true,
+      timeout: 8000,
+    })
     .then(result => {
       moduleCatalog.value = Array.isArray(result?.modules) ? result.modules : []
       loaded = true

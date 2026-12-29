@@ -100,13 +100,6 @@ describe('API application wiring', () => {
     expect(loader).toHaveBeenCalledTimes(2)
   })
 
-  it('向 window 暴露插件最终 payload 客户端，而内部默认导出数据客户端', async () => {
-    const module = await import('@/api')
-
-    expect(window.MoviePilotAPI).toBe(module.pluginApi)
-    expect(module.default).not.toBe(module.pluginApi)
-  })
-
   it('通过 i18n 实例解析请求层 fallback 文案', async () => {
     const module = await import('@/api')
     module.default.defaults.adapter = async config => ({

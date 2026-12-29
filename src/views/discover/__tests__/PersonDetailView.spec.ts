@@ -76,6 +76,18 @@ describe('PersonDetailView', () => {
     },
   )
 
+  it('shows the error state instead of loading forever when the request fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    mocks.apiGet.mockRejectedValue(new Error('timeout'))
+
+    await renderWithProviders(PersonDetailView, {
+      props: { personid: '3806582', source: 'themoviedb' },
+      global: { stubs: { MediaCardListView: MediaCardListViewStub, VImg: VImgStub } },
+    })
+
+    expect(await screen.findByText('出错啦！')).toBeInTheDocument()
+  })
+
   it('falls back to image.tmdb.org before global settings load and reacts when TMDB_IMAGE_DOMAIN arrives', async () => {
     mocks.apiGet.mockResolvedValue({
       id: 3806582,

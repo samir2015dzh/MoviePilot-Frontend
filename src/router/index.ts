@@ -1,12 +1,11 @@
 import { createRouter, createWebHashHistory, type RouteLocationNormalized } from 'vue-router'
 import { configureNProgress } from '@/api/nprogress'
-import { useAuthStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
+import { useAuthStore, useUserStore } from '@/stores'
 import { setNavigatingState as setRequestNavigatingState } from '@/utils/requestOptimizer'
 import { getInitializationState } from '@/utils/initialization'
 import { loadMediaSources } from '@/composables/useMediaSources'
 import { getMediaSourceCatalog, isMediaSourceCatalogLoaded } from '@/utils/mediaId'
 import {
-  buildPluginPermissionFeatureKey,
   buildUserPermissionContext,
   hasItemPermission,
   PERMISSION_FEATURE,
@@ -140,14 +139,6 @@ const router = createRouter({
           },
         },
         {
-          path: '/plugin-app/:pluginId/:navKey?',
-          name: 'plugin-app',
-          component: () => import('../pages/plugin/app.vue'),
-          meta: {
-            requiresAuth: true,
-          },
-        },
-        {
           path: '/setting',
           component: () => import('../pages/setting.vue'),
           meta: {
@@ -251,30 +242,13 @@ function isMediaSourceRouteAvailable(): boolean {
   return getMediaSourceCatalog().value.length > 0
 }
 
-/** 解析普通页面或插件页面声明的权限约束，供导航守卫统一校验。 */
-async function getRoutePermission(to: RouteLocationNormalized): Promise<PermissionProtectedItem> {
-  if (to.meta.permission) {
-    return {
-      permission: to.meta.permission as UserPermissionKey,
-      feature: to.meta.feature as string | undefined,
-    }
-  }
-
-  if (to.name !== 'plugin-app') {
-    return {}
-  }
-
-  const pluginId = String(to.params.pluginId || '')
-  const navKey = String(to.params.navKey || 'main')
-  const pluginSidebarNavStore = usePluginSidebarNavStore()
-  await pluginSidebarNavStore.ensureSidebarNav()
-
-  const navItem = pluginSidebarNavStore.items.find(item => item.plugin_id === pluginId && item.nav_key === navKey)
-  if (!navItem) return {}
+/** 解析页面声明的权限约束，供导航守卫统一校验。 */
+function getRoutePermission(to: RouteLocationNormalized): PermissionProtectedItem {
+  if (!to.meta.permission) return {}
 
   return {
-    permission: (navItem.permission || undefined) as UserPermissionKey | undefined,
-    feature: buildPluginPermissionFeatureKey(pluginId, navKey),
+    permission: to.meta.permission as UserPermissionKey,
+    feature: to.meta.feature as string | undefined,
   }
 }
 

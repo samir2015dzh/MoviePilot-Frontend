@@ -8,7 +8,6 @@ const srcDir = resolve(root, 'src')
 
 // 暂存含历史 ESLint suppression 的旧文件棘轮清单，禁止新增任何未迁入 --mp-*-fg 的原始语义前景色。
 const LEGACY_RAW_SEMANTIC_FG_ALLOWLIST = new Set([
-  'src/@core/scss/_components.scss', // .v-slider-thumb__label::before 实心气泡三角指示箭头
   'src/components/dialog/SiteStatisticsDialog.vue',
   'src/layouts/default/components/UserNotification.vue',
   'src/views/system/ModuleTestView.vue',
@@ -24,7 +23,7 @@ const SURFACE_CONTAINER_TAGS = new Set([
   'VNavigationDrawer',
   'VExpansionPanel',
 ])
-const SURFACE_CONTAINER_CLASS_PATTERN = /\b(app-filter-bar|app-surface|app-surface-static)\b/u
+const SURFACE_CONTAINER_CLASS_PATTERN = /\b(app-surface|app-surface-static)\b/u
 
 /** 线性移除模板中的 HTML 注释，避免复杂正则回溯。 */
 function stripHtmlComments(input: string): string {
@@ -44,8 +43,8 @@ function stripHtmlComments(input: string): string {
   return result
 }
 
-/** 解析模板嵌套栈，确认每个 VChipGroup / VSlider 都确实位于有衬底容器祖先节点内部。 */
-function hasUnbackedFilterOrSlider(content: string): boolean {
+/** 解析模板嵌套栈，确认每个 VChipGroup 都确实位于有衬底容器祖先节点内部。 */
+function hasUnbackedChipGroup(content: string): boolean {
   const openIdx = content.indexOf('<template')
   const closeIdx = content.lastIndexOf('</template>')
   if (openIdx === -1 || closeIdx === -1 || closeIdx <= openIdx) return false
@@ -82,7 +81,7 @@ function hasUnbackedFilterOrSlider(content: string): boolean {
       continue
     }
 
-    if ((tag === 'VChipGroup' || tag === 'VSlider') && surfaceDepth === 0) {
+    if (tag === 'VChipGroup' && surfaceDepth === 0) {
       return true
     }
 
@@ -132,7 +131,7 @@ describe('跨明暗可读性与表面契约守卫', () => {
     expect(violations).toEqual([])
   })
 
-  it('视图与页面中的 VChipGroup 与 VSlider 必须落在阅读衬底或卡片容器内，禁止直接裸放于页面画布之上', () => {
+  it('视图与页面中的 VChipGroup 必须落在阅读衬底或卡片容器内，禁止直接裸放于页面画布之上', () => {
     const files = [
       ...collectSourceFiles(resolve(srcDir, 'views'), ['.vue']),
       ...collectSourceFiles(resolve(srcDir, 'pages'), ['.vue']),
@@ -141,7 +140,7 @@ describe('跨明暗可读性与表面契约守卫', () => {
     const nakedViews: string[] = []
     for (const file of files) {
       const content = readFileSync(resolve(root, file), 'utf8')
-      if (hasUnbackedFilterOrSlider(content)) {
+      if (hasUnbackedChipGroup(content)) {
         nakedViews.push(file)
       }
     }
@@ -180,6 +179,14 @@ describe('跨明暗可读性与表面契约守卫', () => {
       const content = readFileSync(resolve(root, file), 'utf8')
       expect(content, file).not.toContain('backdrop-filter')
       expect(content, file).not.toMatch(/--glass-|data-theme=|data-glass-/u)
+    }
+  })
+
+  it(':global() 后面不能再接后代选择器，否则编译后样式会漏到整个页面', () => {
+    for (const file of collectSourceFiles(srcDir, ['.vue'])) {
+      const content = readFileSync(file, 'utf8')
+      // 允许一层嵌套括号，例如 :global(.a:has(.b))
+      expect(content, relative(root, file)).not.toMatch(/:global\((?:[^()]|\([^()]*\))*\)[ \t]+[^\s,{]/u)
     }
   })
 })

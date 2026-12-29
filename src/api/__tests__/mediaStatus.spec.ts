@@ -154,45 +154,4 @@ describe('visible media status batches', () => {
     expect((await retry).map(status => status.subscribed)).toEqual([true, false])
     expect(mocks.post.mock.calls[1][1]).toEqual([expect.objectContaining({ media_id: '2' })])
   })
-
-  it('bounds legacy fan-out and spends the same time budget on queued and active reads', async () => {
-    mocks.post.mockRejectedValue({ response: { status: 404 } })
-    const releases: Array<() => void> = []
-    mocks.get.mockImplementation(async () => {
-      await new Promise<void>(resolve => releases.push(resolve))
-      return {}
-    })
-    const results = Promise.allSettled(Array.from({ length: 9 }, (_, id) => getMediaStatus(movie(id + 1))))
-    await vi.advanceTimersByTimeAsync(10)
-    expect(releases).toHaveLength(6)
-    await vi.advanceTimersByTimeAsync(8000)
-    releases.forEach(release => release())
-    await vi.advanceTimersByTimeAsync(10)
-    expect(mocks.get).toHaveBeenCalledTimes(6)
-    expect((await results).filter(item => item.status === 'rejected').length).toBeGreaterThanOrEqual(6)
-  })
-
-  it('falls back to bounded old endpoints only when the batch endpoint is absent', async () => {
-    mocks.post.mockRejectedValue({ response: { status: 404 } })
-    mocks.get.mockImplementation(async path =>
-      path === 'mediaserver/exists' ? { item: { id: 'old-library', server: 'Emby-客厅' } } : { id: 7 },
-    )
-    const pending = getMediaStatus(movie(1))
-    await vi.advanceTimersByTimeAsync(10)
-    await expect(pending).resolves.toEqual({
-      item_id: 'old-library',
-      server: 'Emby-客厅',
-      subscribed: true,
-      seasons: {},
-      legacy: true,
-    })
-    expect(mocks.get).toHaveBeenCalledTimes(2)
-    invalidateSharedData()
-    mocks.post.mockRejectedValueOnce({ response: { status: 503 } })
-    const failure = getMediaStatus(movie(2))
-    const assertion = expect(failure).rejects.toMatchObject({ response: { status: 503 } })
-    await vi.advanceTimersByTimeAsync(10)
-    await assertion
-    expect(mocks.get).toHaveBeenCalledTimes(2)
-  })
 })

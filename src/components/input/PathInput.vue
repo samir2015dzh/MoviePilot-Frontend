@@ -2,6 +2,7 @@
 import api from '@/api'
 import { FileItem } from '@/api/types'
 import { useI18n } from 'vue-i18n'
+import { VTreeview } from 'vuetify/labs/VTreeview'
 
 const { t } = useI18n()
 

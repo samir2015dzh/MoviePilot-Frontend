@@ -3,8 +3,7 @@
 // 网页深浅配色统一消费明度自适应语义前景与柔和染色底，避免浅色琥珀发白、深色暗紫与暗红糊底。
 @mixin semantic-tonal {
   html[data-color-scheme] {
-    .v-btn.v-btn--variant-tonal.text-primary,
-    .v-btn.theme-horizontal-nav__item.v-btn--variant-tonal {
+    .v-btn.v-btn--variant-tonal.text-primary {
       border-color: var(--mp-primary-border) !important;
       background-color: var(--mp-primary-soft) !important;
       color: var(--mp-primary-fg) !important;

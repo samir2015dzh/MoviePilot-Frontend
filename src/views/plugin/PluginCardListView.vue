@@ -14,7 +14,7 @@ import { usePWA } from '@/composables/usePWA'
 import { useDynamicHeaderTab } from '@/composables/useDynamicHeaderTab'
 import { useKeepAliveRefresh, type KeepAliveRefreshContext } from '@/composables/useKeepAliveRefresh'
 import { openSharedDialog } from '@/composables/useSharedDialog'
-import { usePluginRuntimeStore, usePluginSidebarNavStore, useUserStore } from '@/stores'
+import { usePluginRuntimeStore, useUserStore } from '@/stores'
 import { buildUserPermissionContext, hasPermission } from '@/utils/permission'
 
 // 国际化
@@ -23,7 +23,6 @@ const { t } = useI18n()
 const route = useRoute()
 const userStore = useUserStore()
 const pluginRuntimeStore = usePluginRuntimeStore()
-const pluginSidebarNavStore = usePluginSidebarNavStore()
 
 /**
  * 用户保存的插件展示顺序（user/config/PluginOrder）。
@@ -287,7 +286,6 @@ async function togglePlugin(item: Plugin, enabled: boolean) {
     else $toast.success(t(enabled ? 'plugin.enableSuccess' : 'plugin.disableSuccess', { name }))
     if (latest?.runtime_status === 'active' && !latest.state) pluginActions.value[item.id] = 'settings'
     void pluginRuntimeStore.refreshNow()
-    void pluginSidebarNavStore.ensureSidebarNav(true)
   } catch (error) {
     console.error(error)
     $toast.error(
@@ -605,8 +603,7 @@ useDynamicButton({
   padding-block-end: var(--mp-bottom-clearance, var(--app-fab-clearance, 5.5rem));
 }
 
-.plugin-card-list-view--app-shell,
-:global(.layout-wrapper.layout-app-shell) .plugin-card-list-view--fab-clearance {
+.plugin-card-list-view--app-shell {
   padding-block-end: 1rem;
 }
 

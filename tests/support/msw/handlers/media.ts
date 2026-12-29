@@ -1,18 +1,19 @@
+import type { MediaStatusQuery, MediaStatusResult } from '@/api/mediaStatus'
 import type { MediaInfo, MediaSeason, NotExistMediaInfo, TmdbEpisode } from '@/api/types'
 import { HttpResponse, http, type JsonBodyType } from 'msw'
-import { apiFailureJson, apiJson } from '../response'
+import { apiJson } from '../response'
 
 const API_BASE_URL = 'http://localhost/api/v1/'
 
 export const mediaApiUrls = {
   details: (mediaId: string) => new URL(`media/${mediaId}`, API_BASE_URL).href,
   episodeGroups: (tmdbId: number) => new URL(`media/groups/${tmdbId}`, API_BASE_URL).href,
-  exists: new URL('mediaserver/exists', API_BASE_URL).href,
   existsRemote: new URL('mediaserver/exists_remote', API_BASE_URL).href,
   groupSeasons: (episodeGroup: string) => new URL(`media/group/seasons/${episodeGroup}`, API_BASE_URL).href,
   list: (sourcePath: string) => new URL(sourcePath.replace(/^\//, ''), API_BASE_URL).href,
   notExists: new URL('mediaserver/notexists', API_BASE_URL).href,
   seasons: new URL('media/seasons', API_BASE_URL).href,
+  status: new URL('media/status', API_BASE_URL).href,
 }
 
 function dataResponse(body: JsonBodyType, status: number) {
@@ -20,15 +21,23 @@ function dataResponse(body: JsonBodyType, status: number) {
   return apiJson(body, { status })
 }
 
-export function mediaExistsHandler(
-  response: { data?: Record<string, unknown>; message?: string; success: boolean },
-  status = 200,
-  onRequest: (url: URL) => void | Promise<void> = () => {},
+/** 媒体状态批量接口：同一批的每个条目都返回 status 指定的状态，未指定的字段按未订阅、未入库处理。 */
+export function mediaStatusHandler(
+  status: Partial<MediaStatusResult> | ((query: MediaStatusQuery) => Partial<MediaStatusResult>) = {},
+  httpStatus = 200,
+  onRequest: (queries: MediaStatusQuery[]) => void = () => {},
 ) {
-  return http.get(mediaApiUrls.exists, async ({ request }) => {
-    await onRequest(new URL(request.url))
-    if (!response.success) return apiFailureJson(response.message ?? '', response.data ?? null, { status })
-    return apiJson(response.data ?? null, { status })
+  return http.post(mediaApiUrls.status, async ({ request }) => {
+    const queries = (await request.json()) as MediaStatusQuery[]
+    onRequest(queries)
+    if (httpStatus >= 400) return new HttpResponse(null, { status: httpStatus })
+    return apiJson(
+      queries.map(query => ({
+        subscribed: false,
+        seasons: {},
+        ...(typeof status === 'function' ? status(query) : status),
+      })),
+    )
   })
 }
 

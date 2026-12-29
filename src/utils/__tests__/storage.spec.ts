@@ -1,10 +1,4 @@
-import {
-  findStorage,
-  firstStorageInstances,
-  resolveStorageReference,
-  splitStorageUri,
-  storageReference,
-} from '@/utils/storage'
+import { findStorage, resolveStorageReference, splitStorageUri, storageReference } from '@/utils/storage'
 import { describe, expect, it } from 'vitest'
 
 describe('storage instance references', () => {
@@ -13,12 +7,6 @@ describe('storage instance references', () => {
     { id: 'storage-second', type: 'nas', name: '同名' },
     { type: 'legacy-plugin', name: '旧插件' },
   ]
-
-  it('preserves only the configured first instance of each type for legacy consumers', () => {
-    expect(firstStorageInstances(storages)).toEqual([storages[0], storages[2]])
-    expect(firstStorageInstances([...storages].reverse())).toEqual([storages[2], storages[1]])
-    expect(storages).toHaveLength(3)
-  })
 
   it('prefers exact identities, resolves a type to the first configured item, and preserves unknown references', () => {
     expect(storageReference(storages[0])).toBe('storage-first')

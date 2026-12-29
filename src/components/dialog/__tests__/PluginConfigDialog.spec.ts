@@ -1,9 +1,8 @@
-import type { PluginHostSDK } from '@/sdk/plugin'
 import type { Plugin } from '@/api/types'
 import PluginConfigDialog from '@/components/dialog/PluginConfigDialog.vue'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
-import { defineComponent, h, inject, type Component, type PropType } from 'vue'
+import { defineComponent, h, type PropType } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => {
@@ -14,39 +13,12 @@ const mocks = vi.hoisted(() => {
     api: { get: apiGet, put: apiPut },
     apiGet,
     apiPut,
-    ensureSidebarNav: vi.fn(),
-    loadRemoteComponent: vi.fn(),
-    openSharedDialog: vi.fn(),
-    nativeSubscribe: vi.fn(),
-    createConfirm: vi.fn(),
     toast: { error: vi.fn(), success: vi.fn() },
   }
 })
 
 vi.mock('@/api', () => ({
-  createPluginInstanceApi: () => mocks.api,
-  pluginApi: mocks.api,
   default: mocks.api,
-}))
-
-vi.mock('@/utils/federationLoader', () => ({
-  loadRemoteComponent: mocks.loadRemoteComponent,
-}))
-
-vi.mock('@/composables/usePluginNativeSubscribe', () => ({
-  usePluginNativeSubscribe: () => mocks.nativeSubscribe,
-}))
-
-vi.mock('@/composables/useConfirm', () => ({
-  useConfirm: () => mocks.createConfirm,
-}))
-
-vi.mock('@/composables/useSharedDialog', () => ({
-  openSharedDialog: mocks.openSharedDialog,
-}))
-
-vi.mock('@/stores/pluginSidebarNav', () => ({
-  usePluginSidebarNavStore: () => ({ ensureSidebarNav: mocks.ensureSidebarNav }),
 }))
 
 vi.mock('vue-toastification', () => ({
@@ -96,20 +68,6 @@ const FormRenderStub = defineComponent({
   setup: props => () => h('div', { 'data-testid': 'form-render' }, `${props.config.component}:${props.model.enabled}`),
 })
 
-type RemoteCapture = {
-  hostSdk: PluginHostSDK | undefined
-  injectedSdk: unknown
-  subscriptionManager: unknown
-  injectedManager: unknown
-  api: unknown
-  initialConfig: Record<string, unknown>
-  injectedNativeSubscribe: unknown
-  injectedToast: unknown
-  injectedDialog: unknown
-  injectedConfirm: unknown
-  nativeSubscribe: unknown
-}
-
 function createDeferred<T>() {
   let reject!: (reason?: unknown) => void
   let resolve!: (value: T | PromiseLike<T>) => void
@@ -119,42 +77,6 @@ function createDeferred<T>() {
   })
 
   return { promise, reject, resolve }
-}
-
-function createRemoteConfig(captures: RemoteCapture[]): Component {
-  return defineComponent({
-    name: 'RemoteConfigFixture',
-    props: {
-      api: Object,
-      initialConfig: { type: Object as PropType<Record<string, unknown>>, required: true },
-      nativeSubscribe: Function,
-      hostSdk: { type: Object as PropType<PluginHostSDK> },
-      subscriptionManager: Function,
-    },
-    emits: ['close', 'layout', 'save', 'switch'],
-    setup(props, { emit }) {
-      captures.push({
-        hostSdk: props.hostSdk,
-        injectedSdk: inject('moviepilot:sdk'),
-        subscriptionManager: props.subscriptionManager,
-        injectedManager: inject('moviepilot:subscriptionManager'),
-        api: props.api,
-        initialConfig: props.initialConfig,
-        injectedNativeSubscribe: inject('moviepilot:nativeSubscribe'),
-        injectedToast: inject('moviepilot:toast'),
-        injectedDialog: inject('moviepilot:dialog'),
-        injectedConfirm: inject('moviepilot:confirm'),
-        nativeSubscribe: props.nativeSubscribe,
-      })
-      return () =>
-        h('section', { 'data-testid': 'remote-config' }, [
-          h('button', { onClick: () => emit('layout', { maxWidth: '72rem' }), type: 'button' }, '调整布局'),
-          h('button', { onClick: () => emit('save', { enabled: false }), type: 'button' }, '远程保存'),
-          h('button', { onClick: () => emit('switch'), type: 'button' }, '切换数据'),
-          h('button', { onClick: () => emit('close'), type: 'button' }, '关闭远程配置'),
-        ])
-    },
-  })
 }
 
 async function renderDialog(stubs: Record<string, unknown> = {}) {
@@ -177,11 +99,6 @@ describe('PluginConfigDialog', () => {
   beforeEach(() => {
     mocks.apiGet.mockReset()
     mocks.apiPut.mockReset()
-    mocks.ensureSidebarNav.mockReset().mockResolvedValue(undefined)
-    mocks.loadRemoteComponent.mockReset()
-    mocks.openSharedDialog.mockReset()
-    mocks.nativeSubscribe.mockReset()
-    mocks.createConfirm.mockReset()
     mocks.toast.error.mockReset()
     mocks.toast.success.mockReset()
     vi.spyOn(console, 'error').mockImplementation(() => {})
@@ -255,76 +172,15 @@ describe('PluginConfigDialog', () => {
     expect(result.emitted().close).toHaveLength(1)
   })
 
-  it('passes the same host capabilities through props and provide and forwards remote events', async () => {
-    const captures: RemoteCapture[] = []
-    mocks.apiGet.mockResolvedValue({ model: { enabled: true }, render_mode: 'vue' })
-    mocks.apiPut.mockResolvedValue({ success: true })
-    mocks.loadRemoteComponent.mockResolvedValue(createRemoteConfig(captures))
-
-    const result = await renderDialog()
-
-    expect(await screen.findByTestId('remote-config')).toBeInTheDocument()
-    expect(mocks.loadRemoteComponent).toHaveBeenCalledWith('DemoPlugin', 'Config')
-    expect(captures).toHaveLength(1)
-    expect(captures[0]).toMatchObject({ initialConfig: { enabled: true } })
-    expect(captures[0].api).toMatchObject({ get: mocks.apiGet, put: mocks.apiPut })
-    expect(captures[0].nativeSubscribe).toBe(mocks.nativeSubscribe)
-    expect(captures[0].injectedNativeSubscribe).toBe(mocks.nativeSubscribe)
-    expect(captures[0].injectedToast).toBe(mocks.toast)
-    expect(captures[0].injectedDialog).toBe(mocks.openSharedDialog)
-    expect(captures[0].injectedConfirm).toBe(mocks.createConfirm)
-    expect(captures[0].hostSdk).toBe(captures[0].injectedSdk)
-    expect(captures[0].hostSdk?.supports('subscription.manage.edit')).toBe(true)
-    expect(captures[0].subscriptionManager).toBe(captures[0].injectedManager)
-    expect(captures[0].subscriptionManager).toBe(captures[0].hostSdk?.subscriptions?.manage)
-
-    await fireEvent.click(screen.getByRole('button', { name: '调整布局' }))
-    expect(screen.getByRole('dialog')).toHaveAttribute('data-max-width', '72rem')
-    await fireEvent.click(screen.getByRole('button', { name: '远程保存' }))
-    await waitFor(() =>
-      expect(mocks.apiPut).toHaveBeenCalledWith('plugin/DemoPlugin', { enabled: false }, { feedback: 'silent' }),
-    )
-    await fireEvent.click(screen.getByRole('button', { name: '切换数据' }))
-    await fireEvent.click(screen.getByRole('button', { name: '关闭远程配置' }))
-
-    expect(result.emitted().switch).toHaveLength(1)
-    expect(result.emitted().close).toHaveLength(1)
-  })
-
-  it('renders the async error component when the remote Config rejects', async () => {
-    mocks.apiGet.mockResolvedValue({ model: {}, render_mode: 'vue' })
-    mocks.loadRemoteComponent.mockRejectedValue(new Error('remote unavailable'))
-
-    await renderDialog()
-
-    expect(await screen.findByText('无法加载组件，请稍后再试')).toBeInTheDocument()
-    mocks.loadRemoteComponent.mockResolvedValue(createRemoteConfig([]))
-    await fireEvent.click(screen.getByRole('button', { name: '重新加载' }))
-    expect(await screen.findByTestId('remote-config')).toBeInTheDocument()
-    expect(mocks.apiGet).toHaveBeenCalledOnce()
-  })
-
-  it('renders the precompiled loading state while the remote Config is pending', async () => {
-    const remote = createDeferred<Component>()
-    mocks.apiGet.mockResolvedValue({ model: {}, render_mode: 'vue' })
-    mocks.loadRemoteComponent.mockReturnValue(remote.promise)
-
-    await renderDialog()
-
-    expect(await screen.findByTestId('remote-component-loading')).toBeInTheDocument()
-  })
-
-  it('keeps configuration save successful when the sidebar refresh fails', async () => {
+  it('saves the configuration, notifies the parent and closes the progress dialog', async () => {
     mocks.apiGet.mockResolvedValue({ conf: [], model: { enabled: true }, render_mode: 'vuetify' })
     mocks.apiPut.mockResolvedValue({ success: true })
-    mocks.ensureSidebarNav.mockRejectedValue(new Error('sidebar unavailable'))
 
     const result = await renderDialog()
     await fireEvent.click(await screen.findByRole('button', { name: '保存' }))
 
     await waitFor(() => {
       expect(mocks.apiPut).toHaveBeenCalledWith('plugin/DemoPlugin', { enabled: true }, { feedback: 'silent' })
-      expect(mocks.ensureSidebarNav).toHaveBeenCalledWith(true)
       expect(result.emitted().save).toHaveLength(1)
     })
     expect(mocks.toast.success).toHaveBeenCalledOnce()
@@ -344,7 +200,6 @@ describe('PluginConfigDialog', () => {
 
     await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledOnce())
     expect(result.emitted().save).toBeUndefined()
-    expect(mocks.ensureSidebarNav).not.toHaveBeenCalled()
     expect(screen.queryByTestId('save-progress')).not.toBeInTheDocument()
   })
 })

@@ -1,26 +1,16 @@
 <script setup lang="ts">
-import { providePluginHostSDK } from '@/composables/usePluginHostSDK'
-import { h, resolveComponent, type Component } from 'vue'
-import { createPluginInstanceApi } from '@/api'
+import { h, type Component } from 'vue'
+import { VSkeletonLoader } from 'vuetify/components/VSkeletonLoader'
 import { DashboardItem } from '@/api/types'
 import DashboardRender from '@/components/render/DashboardRender.vue'
 import { isNullOrEmptyObject } from '@/@core/utils'
-import { loadRemoteComponent } from '@/utils/federationLoader'
-import RemoteComponentError from './RemoteComponentError.vue'
 
 // 内置仪表盘组件按需加载的单文件组件模块。
 type DashboardComponentModule = { default: Component }
 type DashboardComponentLoader = () => Promise<DashboardComponentModule>
 
-const DashboardSkeleton = {
-  // 创建无需模板编译的仪表板加载骨架。
-  setup() {
-    const SkeletonLoader = resolveComponent('VSkeletonLoader')
-
-    // 用 render 函数避免 runtime-only Vue 为异步 loadingComponent 解析模板。
-    return () => h(SkeletonLoader, { type: 'card' })
-  },
-}
+/** 用渲染函数画骨架，异步组件的加载占位不能依赖运行时模板编译。 */
+const DashboardSkeleton = () => h(VSkeletonLoader, { type: 'card' })
 
 const asyncDashboardOptions = {
   loadingComponent: DashboardSkeleton,
@@ -97,74 +87,14 @@ const emit = defineEmits(['update:refreshStatus', 'loaded'])
 const isDashboardElementLoaded = ref(false)
 
 let isDashboardElementUnmounted = false
-let pluginDashboardComponentLoadPromise: Promise<Component> | null = null
 let dashboardLoadGeneration = 0
 
-// 插件UI渲染模式 ('vuetify' 或 'vue')
+// 插件UI渲染模式，后端只会给 'vuetify'
 const pluginRenderMode = computed(() => props.config?.render_mode || 'vuetify')
-
-// 仪表盘远程组件共享源码，但所有插件动态 API 保持实例级隔离。
-const scopedPluginApi = computed(() => createPluginInstanceApi(props.config?.id || '', props.config?.source_plugin_id))
-
-// 统一 SDK 与兼容注入共用同一组宿主服务。
-const hostSdk = providePluginHostSDK({
-  surface: 'dashboard',
-  pluginId: () => props.config?.id,
-  sourcePluginId: () => props.config?.source_plugin_id,
-  api: () => scopedPluginApi.value,
-})
-const nativeSubscribe = hostSdk.subscriptions.create
-const subscriptionManager = hostSdk.subscriptions.manage
-
-// 插件节点身份变化时重建异步组件，使失败后的远程模块可以再次加载。
-const pluginDashboardIdentity = computed(
-  () => `${props.config?.id ?? ''}:${props.config?.key ?? ''}:${pluginRenderMode.value}`,
-)
-
-// 加载 Vue 模式的插件仪表盘远程组件，并缓存当前节点的加载 Promise。
-function loadPluginDashboardComponent(pluginId: string) {
-  if (!pluginDashboardComponentLoadPromise) {
-    const loadPromise = loadRemoteComponent(pluginId, 'Dashboard')
-    const guardedPromise = loadPromise.catch(error => {
-      if (pluginDashboardComponentLoadPromise === guardedPromise) {
-        pluginDashboardComponentLoadPromise = null
-      }
-      throw error
-    })
-    pluginDashboardComponentLoadPromise = guardedPromise
-  }
-
-  return pluginDashboardComponentLoadPromise
-}
-
-// 每个插件节点身份使用独立异步组件，避免 Vue 复用前一个 remote 的成功解析结果。
-const dynamicPluginComponent = computed(() => {
-  const pluginId = props.config?.id
-  const identity = pluginDashboardIdentity.value
-
-  return defineAsyncComponent({
-    loader: async () => {
-      try {
-        if (!pluginId) throw new Error(`插件ID不存在: ${identity}`)
-        return await loadPluginDashboardComponent(pluginId)
-      } catch (error) {
-        console.error('加载远程组件失败:', error)
-        throw error
-      }
-    },
-    loadingComponent: DashboardSkeleton,
-    errorComponent: RemoteComponentError,
-  })
-})
 
 // 判断当前配置是否对应内置异步仪表盘组件。
 function isBuiltInDashboardElement() {
   return !!props.config?.id && !!builtInDashboardComponentLoaders[props.config.id]
-}
-
-// 判断当前配置是否需要等待插件 Vue 远程组件加载。
-function isVuePluginDashboardElement() {
-  return !isBuiltInDashboardElement() && pluginRenderMode.value === 'vue' && !isNullOrEmptyObject(props.config)
 }
 
 // 向页面层上报当前仪表盘节点已完成首次组件加载。
@@ -182,8 +112,6 @@ async function waitForDashboardElementLoaded(generation: number) {
   try {
     if (isBuiltInDashboardElement() && props.config?.id) {
       await loadBuiltInDashboardComponent(props.config.id)
-    } else if (isVuePluginDashboardElement() && props.config?.id) {
-      await loadPluginDashboardComponent(props.config.id)
     }
 
     await nextTick()
@@ -195,20 +123,8 @@ async function waitForDashboardElementLoaded(generation: number) {
 }
 
 watch(
-  () => [props.config?.id, props.config?.key, pluginRenderMode.value],
-  (_identity, previousIdentity) => {
-    const pluginIdentityChanged =
-      previousIdentity &&
-      (pluginRenderMode.value === 'vue' || previousIdentity[2] === 'vue') &&
-      previousIdentity.some((value, index) => value !== _identity[index])
-    if (pluginIdentityChanged) {
-      isDashboardElementLoaded.value = false
-      pluginDashboardComponentLoadPromise = null
-    }
-
-    const generation = ++dashboardLoadGeneration
-    void waitForDashboardElementLoaded(generation)
-  },
+  () => [props.config?.id, props.config?.key],
+  () => void waitForDashboardElementLoaded(++dashboardLoadGeneration),
   { immediate: true },
 )
 
@@ -230,23 +146,7 @@ onUnmounted(() => {
   <DashboardSystemInfo v-else-if="config?.id === 'systemInfo'" :allow-refresh="props.allowRefresh" />
   <!-- 插件仪表板 -->
   <template v-else-if="!isNullOrEmptyObject(props.config)">
-    <!-- Vue 渲染模式 -->
-    <div v-if="pluginRenderMode === 'vue'" class="dashboard-plugin-vue-renderer">
-      <component
-        :key="pluginDashboardIdentity"
-        :is="dynamicPluginComponent"
-        :config="props.config"
-        :allow-refresh="props.allowRefresh"
-        :api="scopedPluginApi"
-        :host-sdk="hostSdk"
-        :subscription-manager="subscriptionManager"
-        :plugin-id="props.config?.id"
-        :source-plugin-id="props.config?.source_plugin_id"
-        :native-subscribe="nativeSubscribe"
-      />
-    </div>
-    <!-- Vuetify 渲染模式 -->
-    <template v-else-if="pluginRenderMode === 'vuetify'">
+    <template v-if="pluginRenderMode === 'vuetify'">
       <!-- 无边框 -->
       <div v-if="props.config?.attrs.border === false">
         <VCard>
@@ -284,15 +184,3 @@ onUnmounted(() => {
     </VCard>
   </template>
 </template>
-
-<style scoped>
-/* stylelint-disable selector-pseudo-class-no-unknown */
-
-.dashboard-plugin-vue-renderer {
-  display: flex;
-  flex-direction: column;
-  block-size: 100%;
-  inline-size: 100%;
-  min-block-size: 0;
-}
-</style>

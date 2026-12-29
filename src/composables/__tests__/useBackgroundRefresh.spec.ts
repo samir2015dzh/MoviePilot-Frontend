@@ -1,6 +1,6 @@
 import { useBackground } from '@/composables/useBackground'
 import { flushPromises, mount, type VueWrapper } from '@vue/test-utils'
-import { defineComponent, h, nextTick, ref } from 'vue'
+import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -47,56 +47,20 @@ function mountComposable<T>(createComposable: () => T) {
   return { result, wrapper }
 }
 
-describe('useBackground useTimer', () => {
-  beforeEach(() => {
-    mocks.addBackgroundTimer.mockReset()
-    mocks.removeBackgroundTimer.mockReset()
+/** 把组合函数放进 keep-alive 页面，返回切换页面的开关。 */
+function mountInKeepAlive(createComposable: () => unknown) {
+  const visible = ref(true)
+  const Page = defineComponent({
+    name: 'KeptPage',
+    setup() {
+      createComposable()
+      return () => h('div')
+    },
   })
+  wrappers.push(mount(() => h(KeepAlive, null, { default: () => (visible.value ? h(Page) : null) })))
 
-  afterEach(() => {
-    for (const wrapper of wrappers.splice(0)) wrapper.unmount()
-  })
-
-  it('在组件挂载后注册带完整选项的后台定时器', async () => {
-    const callback = vi.fn()
-    mountComposable(() =>
-      useBackground().useTimer('timer-a', callback, 1000, {
-        runInBackground: true,
-        skipInitialRun: true,
-      }),
-    )
-
-    await nextTick()
-
-    expect(mocks.addBackgroundTimer).toHaveBeenCalledOnce()
-    expect(mocks.addBackgroundTimer).toHaveBeenCalledWith('timer-a', callback, 1000, {
-      runInBackground: true,
-      skipInitialRun: true,
-    })
-  })
-
-  it('在组件卸载时移除后台定时器', async () => {
-    const { wrapper } = mountComposable(() => useBackground().useTimer('timer-b', vi.fn(), 2000))
-    await nextTick()
-    mocks.removeBackgroundTimer.mockClear()
-
-    wrapper.unmount()
-
-    expect(mocks.removeBackgroundTimer).toHaveBeenCalledOnce()
-    expect(mocks.removeBackgroundTimer).toHaveBeenCalledWith('timer-b')
-  })
-
-  it('暴露手动移除定时器的操作', async () => {
-    const { result } = mountComposable(() => useBackground().useTimer('timer-c', vi.fn(), 3000))
-    await nextTick()
-    mocks.removeBackgroundTimer.mockClear()
-
-    result.remove()
-
-    expect(mocks.removeBackgroundTimer).toHaveBeenCalledOnce()
-    expect(mocks.removeBackgroundTimer).toHaveBeenCalledWith('timer-c')
-  })
-})
+  return visible
+}
 
 describe('useBackground useDataRefresh', () => {
   beforeEach(() => {
@@ -202,6 +166,39 @@ describe('useBackground useDataRefresh', () => {
 
     expect(loadData).toHaveBeenCalledOnce()
     result.stop()
+
+    initialLoad.resolve()
+    await settle()
+
+    expect(mocks.addBackgroundTimer).not.toHaveBeenCalled()
+  })
+
+  it('离开 keep-alive 页面后停止轮询，回来时补一次数据并恢复', async () => {
+    const loadData = vi.fn().mockResolvedValue(undefined)
+    const visible = mountInKeepAlive(() => useBackground().useDataRefresh('data-kept', loadData, 1000, true))
+    await settle()
+    expect(loadData).toHaveBeenCalledOnce()
+    expect(mocks.addBackgroundTimer).toHaveBeenCalledOnce()
+
+    visible.value = false
+    await settle()
+    expect(mocks.removeBackgroundTimer).toHaveBeenCalledWith('data-kept')
+    expect(mocks.addBackgroundTimer).toHaveBeenCalledOnce()
+
+    visible.value = true
+    await settle()
+    expect(loadData).toHaveBeenCalledTimes(2)
+    expect(mocks.addBackgroundTimer).toHaveBeenCalledTimes(2)
+  })
+
+  it('首轮加载未完成就离开页面时，完成后不注册定时器', async () => {
+    const initialLoad = deferred()
+    const visible = mountInKeepAlive(() =>
+      useBackground().useDataRefresh('data-kept-race', () => initialLoad.promise, 1000, true),
+    )
+    await nextTick()
+    visible.value = false
+    await nextTick()
 
     initialLoad.resolve()
     await settle()
@@ -323,5 +320,21 @@ describe('useBackground useConditionalDataRefresh', () => {
     wrapper.unmount()
     expect(mocks.removeBackgroundTimer).toHaveBeenCalledOnce()
     expect(mocks.removeBackgroundTimer).toHaveBeenCalledWith('conditional-error')
+  })
+
+  it('离开 keep-alive 页面后停止轮询，条件仍成立时回来恢复', async () => {
+    const visible = mountInKeepAlive(() =>
+      useBackground().useConditionalDataRefresh('conditional-kept', vi.fn(), ref(true), 1000, false),
+    )
+    await settle()
+    expect(mocks.addBackgroundTimer).toHaveBeenCalledOnce()
+
+    visible.value = false
+    await settle()
+    expect(mocks.removeBackgroundTimer).toHaveBeenCalledWith('conditional-kept')
+
+    visible.value = true
+    await settle()
+    expect(mocks.addBackgroundTimer).toHaveBeenCalledTimes(2)
   })
 })

@@ -14,7 +14,7 @@ const background = vi.hoisted(() => ({
 }))
 vi.mock('@/composables/useBackground', () => ({
   useBackground: () => ({
-    useDelayedSSE: (_url: string, receive: (event: MessageEvent) => void) => {
+    useSSE: (_url: string, receive: (event: MessageEvent) => void) => {
       background.receive = receive
       return { isConnected: (background.connected = ref(false)) }
     },

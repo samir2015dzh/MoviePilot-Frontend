@@ -68,7 +68,7 @@ export interface DataApiClient extends Omit<
   ): Promise<R>
 }
 
-/** 插件与联邦组件接收 endpoint 最终 payload，方法签名不暴露 AxiosResponse 外壳。 */
+/** 接收 endpoint 最终 payload，方法签名不暴露 AxiosResponse 外壳。 */
 export type PluginApiClient = DataApiClient
 
 /** 请求层使用的反馈出口，由应用入口接到全局 Toast。 */
@@ -237,7 +237,7 @@ function installResponseInterceptors(
 
       const payload: unknown = response.data
       if (!isApiResponse(payload)) {
-        // 联邦插件自行声明 API 响应；非宿主 envelope 必须原样交给插件调用方。
+        // 插件自定义端点不一定用宿主 envelope，必须原样交给调用方。
         if (responseMode === 'envelope') {
           hooks?.markServerOnline?.()
           return payload

@@ -11,15 +11,9 @@ import {
 } from '@/utils/permission'
 import { useLaunchLoading } from '@/composables/useLaunchLoading'
 import { usePWA } from '@/composables/usePWA'
-import {
-  dynamicButtonRegistry,
-  type DynamicButtonRegister,
-  type DynamicButtonUnregister,
-} from '@/composables/dynamicButtonRegistry'
+import { dynamicButtonRegistry } from '@/composables/dynamicButtonRegistry'
 import type { DynamicButtonMenuItem } from '@/composables/useDynamicButton'
 import { buildFooterMenus } from '@/utils/footerNavigation'
-
-const { register: registerSharedDynamicButton, unregister: unregisterSharedDynamicButton } = dynamicButtonRegistry
 
 // 是否显示的输入参数
 const props = defineProps({
@@ -80,7 +74,7 @@ watch(
     // 路由离开后立即撤销旧命令；新页面可在同一状态窗口直接替换它。
     const registration = dynamicButtonRegistry.registration.value
     if (registration?.button.routePath && registration.button.routePath !== newPath) {
-      unregisterSharedDynamicButton(registration.ownerId ?? undefined)
+      dynamicButtonRegistry.unregister(registration.ownerId)
     }
   },
   { immediate: false },
@@ -88,55 +82,6 @@ watch(
 
 // 动态按钮相关
 const dynamicButton = computed(() => dynamicButtonRegistry.registration.value?.button ?? null)
-
-/** 注册动态按钮并补齐旧 global bridge 未携带的路由归属。 */
-const registerDynamicButton: DynamicButtonRegister = (button, ownerId) => {
-  registerSharedDynamicButton(
-    {
-      ...button,
-      routePath: button.routePath ?? route.path,
-    },
-    ownerId,
-  )
-}
-
-/** 仅注销仍由指定页面持有的动态按钮；无 owner 时保留旧 bridge 的清空语义。 */
-const unregisterDynamicButton: DynamicButtonUnregister = ownerId => {
-  unregisterSharedDynamicButton(ownerId)
-}
-
-// 添加全局注册方法，解决注入不可用的问题
-if (typeof window !== 'undefined') {
-  // 确保在浏览器环境中
-  window.__VUE_INJECT_DYNAMIC_BUTTON__ = registerDynamicButton
-  window.__VUE_UNINJECT_DYNAMIC_BUTTON__ = unregisterDynamicButton
-}
-
-// 提供给其他组件使用
-provide('registerDynamicButton', registerDynamicButton)
-provide('unregisterDynamicButton', unregisterDynamicButton)
-provide('dynamicButton', dynamicButton)
-
-// 在组件销毁时清理
-onUnmounted(() => {
-  if (typeof window === 'undefined') return
-
-  const ownsRegisterBridge = window.__VUE_INJECT_DYNAMIC_BUTTON__ === registerDynamicButton
-  const ownsUnregisterBridge = window.__VUE_UNINJECT_DYNAMIC_BUTTON__ === unregisterDynamicButton
-
-  // 旧 Footer 可能晚于新 Footer 销毁，只有仍拥有完整 bridge 的实例才能清理共享注册。
-  if (ownsRegisterBridge && ownsUnregisterBridge) {
-    const registration = dynamicButtonRegistry.registration.value
-    if (registration) unregisterSharedDynamicButton(registration.ownerId ?? undefined)
-  }
-
-  if (ownsRegisterBridge) {
-    delete window.__VUE_INJECT_DYNAMIC_BUTTON__
-  }
-  if (ownsUnregisterBridge) {
-    delete window.__VUE_UNINJECT_DYNAMIC_BUTTON__
-  }
-})
 
 const isDynamicButtonOnCurrentRoute = computed(
   () => !dynamicButton.value?.routePath || dynamicButton.value.routePath === route.path,

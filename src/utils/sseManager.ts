@@ -99,12 +99,6 @@ export class SSEManager {
       return
     }
 
-    if (attemptCount > this.options.maxReconnectAttempts) {
-      this.reconnectAttempts = this.options.maxReconnectAttempts
-      this.setConnectionStatus('closed')
-      return
-    }
-
     if (this.isConnecting) {
       return
     }
@@ -166,24 +160,24 @@ export class SSEManager {
       return
     }
 
-    if (attemptCount > this.options.maxReconnectAttempts) {
-      this.reconnectAttempts = this.options.maxReconnectAttempts
-      this.setConnectionStatus('closed')
-      return
-    }
-
     this.clearReconnectTimer()
-    this.reconnectAttempts = attemptCount
+
+    // 快速重试用完后显示为已断开，但仍按最长间隔继续尝试，服务恢复后不必刷新页面。
+    const exhausted = attemptCount > this.options.maxReconnectAttempts
+    if (exhausted) this.setConnectionStatus('closed')
+    this.reconnectAttempts = exhausted ? this.options.maxReconnectAttempts : attemptCount
 
     // 失败越多等待越久，避免网络波动时短时间内打满连接。
-    const reconnectDelay = Math.min(
-      this.options.reconnectDelay * this.options.reconnectBackoffMultiplier ** Math.max(0, attemptCount - 1),
-      this.options.maxReconnectDelay,
-    )
+    const reconnectDelay = exhausted
+      ? this.options.maxReconnectDelay
+      : Math.min(
+          this.options.reconnectDelay * this.options.reconnectBackoffMultiplier ** Math.max(0, attemptCount - 1),
+          this.options.maxReconnectDelay,
+        )
 
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null
-      this.reconnectSSE(attemptCount)
+      this.reconnectSSE(this.reconnectAttempts)
     }, reconnectDelay)
   }
 
@@ -330,13 +324,6 @@ export class SSEManager {
   }
 
   /**
-   * 获取连接URL
-   */
-  get connectionUrl(): string {
-    return this.url
-  }
-
-  /**
    * 强制重新连接
    */
   forceReconnect() {
@@ -348,27 +335,6 @@ export class SSEManager {
       this.reconnectSSE(0)
     }
   }
-
-  /**
-   * 检查是否有活跃的监听器
-   */
-  get hasActiveListeners(): boolean {
-    return this.listeners.size > 0
-  }
-
-  /**
-   * 获取当前重连次数
-   */
-  get currentReconnectAttempts(): number {
-    return this.reconnectAttempts
-  }
-
-  /**
-   * 检查是否达到最大重连次数
-   */
-  get hasReachedMaxAttempts(): boolean {
-    return this.reconnectAttempts >= this.options.maxReconnectAttempts
-  }
 }
 
 /**
@@ -379,21 +345,6 @@ class SSEManagerSingleton {
 
   private getIndependentManagerKey(url: string, listenerId: string): string {
     return `${url}::${listenerId}`
-  }
-
-  /**
-   * 获取或创建SSE管理器
-   * @param url SSE连接URL
-   * @param options SSE选项
-   * @returns SSE管理器实例
-   */
-  getManager(url: string, options?: ConstructorParameters<typeof SSEManager>[1]): SSEManager {
-    // 使用完整的URL作为key，确保不同路径的SSE连接不会复用
-    const managerKey = url
-    if (!this.managers.has(managerKey)) {
-      this.managers.set(managerKey, new SSEManager(url, options))
-    }
-    return this.managers.get(managerKey)!
   }
 
   /**
@@ -417,17 +368,6 @@ class SSEManagerSingleton {
   }
 
   /**
-   * 关闭指定URL的管理器
-   */
-  closeManager(url: string) {
-    const manager = this.managers.get(url)
-    if (manager) {
-      manager.destroy()
-      this.managers.delete(url)
-    }
-  }
-
-  /**
    * 关闭独立管理器
    */
   closeIndependentManager(url: string, listenerId: string) {
@@ -437,14 +377,6 @@ class SSEManagerSingleton {
       manager.destroy()
       this.managers.delete(managerKey)
     }
-  }
-
-  /**
-   * 关闭所有管理器
-   */
-  closeAllManagers() {
-    this.managers.forEach(manager => manager.destroy())
-    this.managers.clear()
   }
 }
 

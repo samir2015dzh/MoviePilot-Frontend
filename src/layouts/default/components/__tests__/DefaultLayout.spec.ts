@@ -1,13 +1,7 @@
 import DefaultLayout from '@/layouts/default/components/DefaultLayout.vue'
 import { flushPromises, shallowMount } from '@vue/test-utils'
-import type { PluginSidebarNavItem } from '@/api/types'
 import { nextTick, type Component } from 'vue'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-interface SidebarStoreMock {
-  ensureSidebarNav: ReturnType<typeof vi.fn>
-  items: PluginSidebarNavItem[]
-}
 
 interface RuntimeStoreMock {
   reconciliation: number
@@ -22,7 +16,6 @@ interface UserStoreMock {
 
 const mocks = vi.hoisted(() => ({
   emptyComponent: { template: '<div><slot /></div>' },
-  ensureSidebarNav: vi.fn(),
   loadUserSettings: vi.fn(),
   navLink: {
     name: 'VerticalNavLink',
@@ -39,7 +32,6 @@ const mocks = vi.hoisted(() => ({
     template: '<div data-testid="quick-access" :data-visible="visible ? \'true\' : \'false\'" />',
   },
   runtimeStore: undefined as RuntimeStoreMock | undefined,
-  sidebarStore: undefined as SidebarStoreMock | undefined,
   startPluginRuntime: vi.fn(),
   stopPluginRuntime: vi.fn(),
   userStore: undefined as UserStoreMock | undefined,
@@ -62,10 +54,6 @@ vi.mock('@/layouts/default/components/UserProfile.vue', () => ({ default: mocks.
 
 vi.mock('@/stores', async () => {
   const { reactive } = await import('vue')
-  mocks.sidebarStore = reactive({
-    ensureSidebarNav: mocks.ensureSidebarNav,
-    items: [] as PluginSidebarNavItem[],
-  })
   mocks.runtimeStore = reactive({
     reconciliation: 0,
     start: mocks.startPluginRuntime,
@@ -88,14 +76,15 @@ vi.mock('@/stores', async () => {
       loadUserSettings: mocks.loadUserSettings,
     }),
     usePluginRuntimeStore: () => mocks.runtimeStore,
-    usePluginSidebarNavStore: () => mocks.sidebarStore,
     useUserStore: () => mocks.userStore,
   }
 })
 
 vi.mock('@/router/i18n-menu', () => ({
-  getNavMenus: () => [{ header: 'menu.start', title: 'Built-in dashboard', to: '/dashboard' }],
-  pluginSidebarSectionToHeaderKey: (section: string) => `menu.${section}`,
+  getNavMenus: () => [
+    { header: 'menu.start', title: 'Built-in dashboard', to: '/dashboard' },
+    { header: 'menu.organize', title: 'File manager', to: '/filemanager', permission: 'manage' },
+  ],
 }))
 vi.mock('@/composables/usePWA', () => ({ usePWA: () => ({ appMode: { value: false } }) }))
 vi.mock('vue-i18n', async importOriginal => ({
@@ -114,14 +103,11 @@ vi.mock('vuetify', async importOriginal => ({
 
 describe('DefaultLayout', () => {
   beforeEach(() => {
-    mocks.ensureSidebarNav.mockReset()
-    mocks.ensureSidebarNav.mockResolvedValue(undefined)
     mocks.loadUserSettings.mockReset()
     mocks.loadUserSettings.mockResolvedValue(undefined)
     mocks.startPluginRuntime.mockReset()
     mocks.stopPluginRuntime.mockReset()
     mocks.runtimeStore!.reconciliation = 0
-    mocks.sidebarStore!.items = []
     mocks.userStore!.permissions = {
       admin: false,
       features: {},
@@ -132,14 +118,7 @@ describe('DefaultLayout', () => {
     mocks.userStore!.superUser = false
   })
 
-  it('renders built-in menus while sidebar loading is still pending and stops the runtime on unmount', async () => {
-    let resolveSidebarNav!: () => void
-    mocks.ensureSidebarNav.mockImplementation(
-      () =>
-        new Promise<void>(resolve => {
-          resolveSidebarNav = resolve
-        }),
-    )
+  it('renders built-in menus and stops the runtime on unmount', async () => {
     const wrapper = shallowMount(DefaultLayout, {
       global: {
         renderStubDefaultSlot: true,
@@ -159,9 +138,6 @@ describe('DefaultLayout', () => {
     wrapper.unmount()
 
     expect(mocks.stopPluginRuntime).toHaveBeenCalled()
-
-    resolveSidebarNav()
-    await flushPromises()
   })
 
   it('does not poll the superuser runtime endpoint for an ordinary authenticated user', async () => {
@@ -208,48 +184,7 @@ describe('DefaultLayout', () => {
     wrapper.unmount()
   })
 
-  it('replaces plugin links when the shared snapshot refreshes after mount', async () => {
-    mocks.sidebarStore!.items = [
-      {
-        icon: 'mdi-puzzle-outline',
-        nav_key: 'main',
-        order: 1,
-        plugin_id: 'old',
-        section: 'system',
-        title: 'Old plugin',
-      },
-    ]
-    const wrapper = shallowMount(DefaultLayout, {
-      global: {
-        renderStubDefaultSlot: true,
-        stubs: {
-          IconBtn: mocks.emptyComponent as Component,
-          RouterLink: mocks.emptyComponent as Component,
-          VerticalNavLayout: mocks.verticalNavLayout,
-          VerticalNavLink: mocks.navLink,
-        },
-      },
-    })
-    await flushPromises()
-    expect(wrapper.text()).toContain('Old plugin')
-
-    mocks.sidebarStore!.items = [
-      {
-        icon: 'mdi-puzzle-outline',
-        nav_key: 'main',
-        order: 1,
-        plugin_id: 'new',
-        section: 'system',
-        title: 'New plugin',
-      },
-    ]
-    await nextTick()
-
-    expect(wrapper.text()).toContain('New plugin')
-    expect(wrapper.text()).not.toContain('Old plugin')
-  })
-
-  it('refreshes plugin navigation for the first runtime reconciliation and later generations', async () => {
+  it('reloads user settings for the first runtime reconciliation and later generations', async () => {
     mocks.userStore!.superUser = true
     const wrapper = shallowMount(DefaultLayout, {
       global: {
@@ -265,43 +200,21 @@ describe('DefaultLayout', () => {
     await flushPromises()
 
     expect(mocks.startPluginRuntime).toHaveBeenCalled()
-    mocks.ensureSidebarNav.mockClear()
 
     mocks.runtimeStore!.reconciliation = 1
     await nextTick()
-    expect(mocks.ensureSidebarNav).toHaveBeenCalledWith(true)
     expect(mocks.loadUserSettings).toHaveBeenCalled()
-    mocks.ensureSidebarNav.mockClear()
     mocks.loadUserSettings.mockClear()
 
     mocks.runtimeStore!.reconciliation = 2
     await nextTick()
-    expect(mocks.ensureSidebarNav).toHaveBeenCalledWith(true)
     expect(mocks.loadUserSettings).toHaveBeenCalled()
 
     wrapper.unmount()
     expect(mocks.stopPluginRuntime).toHaveBeenCalledTimes(1)
   })
 
-  it('rebuilds plugin links when permissions change after mount', async () => {
-    mocks.sidebarStore!.items = [
-      {
-        icon: 'mdi-puzzle-outline',
-        nav_key: 'main',
-        order: 1,
-        plugin_id: 'visible',
-        section: 'system',
-        title: 'Visible plugin',
-      },
-      {
-        icon: 'mdi-puzzle-outline',
-        nav_key: 'main',
-        order: 2,
-        plugin_id: 'hidden',
-        section: 'system',
-        title: 'Hidden plugin',
-      },
-    ]
+  it('rebuilds the menus when permissions change after mount', async () => {
     const wrapper = shallowMount(DefaultLayout, {
       global: {
         renderStubDefaultSlot: true,
@@ -315,15 +228,15 @@ describe('DefaultLayout', () => {
     })
     await flushPromises()
 
-    expect(wrapper.text()).toContain('Visible plugin')
-    expect(wrapper.text()).toContain('Hidden plugin')
+    expect(wrapper.text()).toContain('Built-in dashboard')
+    expect(wrapper.text()).not.toContain('File manager')
 
     mocks.userStore!.permissions = {
       ...mocks.userStore!.permissions,
-      features: { 'plugin.hidden.main': false },
+      manage: true,
     }
     await nextTick()
 
-    expect(wrapper.text()).not.toContain('Hidden plugin')
+    expect(wrapper.text()).toContain('File manager')
   })
 })

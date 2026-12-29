@@ -5,13 +5,6 @@ import ZH_CN from 'dayjs/locale/zh-cn'
 dayjs.extend(relativeTime)
 dayjs.locale(ZH_CN)
 
-// 格式化下载量显示，超过1000显示为x.xk格式
-export function formatDownloadCount(num: number): string {
-  if (!num || num < 1000) return num?.toLocaleString() || '0'
-
-  return `${(num / 1000).toFixed(1)}k`
-}
-
 // 格式化为Sxx
 export const formatSeason = (value: string) => (value ? `S${value.padStart(2, '0')}` : '')
 

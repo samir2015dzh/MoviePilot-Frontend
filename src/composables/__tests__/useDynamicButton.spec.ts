@@ -1,7 +1,7 @@
 import { dynamicButtonRegistry } from '@/composables/dynamicButtonRegistry'
 import { useDynamicButton } from '@/composables/useDynamicButton'
 import { mount } from '@vue/test-utils'
-import { defineComponent, h, nextTick, provide, ref, type Ref } from 'vue'
+import { defineComponent, h, KeepAlive, nextTick, ref, type Ref } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -15,17 +15,8 @@ vi.mock('vue-router', async importOriginal => ({
 
 const wrappers: ReturnType<typeof mount>[] = []
 
-function mountWithRegistry(page: ReturnType<typeof defineComponent>) {
-  const Host = defineComponent({
-    setup() {
-      provide('registerDynamicButton', dynamicButtonRegistry.register)
-      provide('unregisterDynamicButton', dynamicButtonRegistry.unregister)
-
-      return () => h(page)
-    },
-  })
-
-  const wrapper = mount(Host)
+function mountPage(page: ReturnType<typeof defineComponent>) {
+  const wrapper = mount(page)
   wrappers.push(wrapper)
   return wrapper
 }
@@ -48,53 +39,11 @@ beforeEach(() => {
 afterEach(() => {
   for (const wrapper of wrappers.splice(0)) wrapper.unmount()
   dynamicButtonRegistry.unregister()
-  delete window.__VUE_INJECT_DYNAMIC_BUTTON__
-  delete window.__VUE_UNINJECT_DYNAMIC_BUTTON__
-  vi.useRealTimers()
 })
 
 describe('useDynamicButton', () => {
-  it('does not let a pending shared handoff overwrite a newer global registration', async () => {
-    vi.useFakeTimers()
-    wrappers.push(mount(createPage('mdi-old')))
-    const register = vi.fn(dynamicButtonRegistry.register)
-    window.__VUE_INJECT_DYNAMIC_BUTTON__ = register
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__ = dynamicButtonRegistry.unregister
-    wrappers.push(mount(createPage('mdi-new')))
-    const newOwner = dynamicButtonRegistry.registration.value?.ownerId
-
-    await vi.runAllTimersAsync()
-
-    expect(register).toHaveBeenCalledTimes(1)
-    expect(dynamicButtonRegistry.registration.value).toMatchObject({ button: { icon: 'mdi-new' }, ownerId: newOwner })
-  })
-
-  it('hands its own shared registration to a bridge that becomes available after mount', async () => {
-    vi.useFakeTimers()
-    wrappers.push(mount(createPage('mdi-old')))
-    const ownerId = dynamicButtonRegistry.registration.value?.ownerId
-    const register = vi.fn(dynamicButtonRegistry.register)
-    window.__VUE_INJECT_DYNAMIC_BUTTON__ = register
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__ = dynamicButtonRegistry.unregister
-
-    await vi.runAllTimersAsync()
-
-    expect(register).toHaveBeenCalledWith(expect.objectContaining({ icon: 'mdi-old' }), ownerId)
-    expect(dynamicButtonRegistry.registration.value?.ownerId).toBe(ownerId)
-  })
-
-  it('does not hand a departed route command to a late bridge', async () => {
-    vi.useFakeTimers()
-    wrappers.push(mount(createPage('mdi-old')))
-    mocks.route.path = '/new'
-    const register = vi.fn()
-    window.__VUE_INJECT_DYNAMIC_BUTTON__ = register
-    await vi.runAllTimersAsync()
-    expect(register).not.toHaveBeenCalled()
-  })
-
-  it('registers immediately through the shared registry before Footer mounts', () => {
-    const wrapper = mountWithRegistry(createPage('mdi-old'))
+  it('registers on mount and clears on unmount', () => {
+    const wrapper = mountPage(createPage('mdi-old'))
 
     expect(dynamicButtonRegistry.registration.value).toMatchObject({
       button: { icon: 'mdi-old', routePath: '/old' },
@@ -112,9 +61,6 @@ describe('useDynamicButton', () => {
     const NewPage = createPage('mdi-new')
     const Host = defineComponent({
       setup() {
-        provide('registerDynamicButton', dynamicButtonRegistry.register)
-        provide('unregisterDynamicButton', dynamicButtonRegistry.unregister)
-
         return () => h('div', [showOld.value ? h(OldPage) : null, showNew.value ? h(NewPage) : null])
       },
     })
@@ -138,7 +84,7 @@ describe('useDynamicButton', () => {
 
   it('updates icon without changing the page owner', async () => {
     const icon = ref('mdi-old')
-    const wrapper = mountWithRegistry(createPage(icon))
+    const wrapper = mountPage(createPage(icon))
     const ownerId = dynamicButtonRegistry.registration.value?.ownerId
 
     icon.value = 'mdi-new'
@@ -152,23 +98,21 @@ describe('useDynamicButton', () => {
     wrapper.unmount()
   })
 
-  it('passes an owner to the compatible global bridge and unregisters it', () => {
-    const register = vi.fn()
-    const unregister = vi.fn()
-    window.__VUE_INJECT_DYNAMIC_BUTTON__ = register
-    window.__VUE_UNINJECT_DYNAMIC_BUTTON__ = unregister
+  it('withdraws the button while the page is kept alive in the background', async () => {
+    const active = ref(true)
+    const icon = ref('mdi-old')
+    const Page = createPage(icon)
+    mountPage(defineComponent({ setup: () => () => h(KeepAlive, () => (active.value ? h(Page) : h('i'))) }))
+    expect(dynamicButtonRegistry.registration.value?.button.icon).toBe('mdi-old')
 
-    const Page = createPage('mdi-legacy')
-    const wrapper = mount(Page)
-    wrappers.push(wrapper)
+    active.value = false
+    await nextTick()
+    icon.value = 'mdi-new'
+    await nextTick()
+    expect(dynamicButtonRegistry.registration.value).toBeNull()
 
-    expect(register).toHaveBeenCalledWith(
-      expect.objectContaining({ icon: 'mdi-legacy', routePath: '/old' }),
-      expect.any(String),
-    )
-
-    wrapper.unmount()
-
-    expect(unregister).toHaveBeenCalledWith(expect.any(String))
+    active.value = true
+    await nextTick()
+    expect(dynamicButtonRegistry.registration.value?.button.icon).toBe('mdi-new')
   })
 })

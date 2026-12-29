@@ -610,6 +610,29 @@ describe('TransferQueueDialog', () => {
     expect(screen.getByText('完成')).toBeInTheDocument()
   })
 
+  it('keeps at most three progress streams and rotates them so every running file shows progress', async () => {
+    vi.useFakeTimers()
+    const paths = [1, 2, 3, 4, 5].map(index => `/downloads/parallel-${index}.mkv`)
+    const queue = () => paths.map((path, index) => createQueueItem({ id: 7600 + index, path, title: `并行 ${index}` }))
+    mocks.apiGet.mockImplementation(async () => queue())
+    const openStreams = () => mocks.progressControllers.filter(item => !item.stop.mock.calls.length)
+
+    await renderDialog()
+    await flushPromises()
+    expect(openStreams()).toHaveLength(3)
+
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(openStreams()).toHaveLength(3)
+    expect(mocks.progressControllers).toHaveLength(5)
+
+    // 每轮只换下等待中的两个，三轮内五个文件都再次轮到。
+    await vi.advanceTimersByTimeAsync(3000)
+    await flushPromises()
+    expect(openStreams()).toHaveLength(3)
+    expect(mocks.progressControllers).toHaveLength(7)
+  })
+
   it('stops every running file progress stream when the dialog unmounts with a non-empty queue', async () => {
     mocks.apiGet.mockResolvedValue(createQueue('仍在整理', '/downloads/running.mkv'))
 

@@ -837,7 +837,7 @@ export interface Plugin {
   has_page?: boolean
   // 页面打开状态
   page_open?: boolean
-  // 共享代码和联邦资源的源插件 ID
+  // 共享代码的源插件 ID
   source_plugin_id?: string
 }
 
@@ -880,17 +880,6 @@ export interface PluginInstanceLogLevelUpdateRequest {
   expires_at?: string | null
 }
 
-// 插件侧栏全页导航项（与后端 PluginSidebarNavItem 对齐）
-export interface PluginSidebarNavItem {
-  plugin_id: string
-  nav_key: string
-  title: string
-  icon: string
-  section: 'start' | 'subscribe' | 'organize' | 'system'
-  permission?: 'subscribe' | 'search' | 'manage' | 'admin' | null
-  order: number
-}
-
 // 渲染结构
 export interface RenderProps {
   component: string
@@ -920,8 +909,6 @@ export interface DashboardItem {
   elements: RenderProps[]
   // 渲染方式
   render_mode?: string
-  // 共享联邦资源的源插件 ID
-  source_plugin_id?: string
 }
 
 /** 单页搜索的来源结果；前端持有页号，续页原样回传 source 和上一成功页摘要。 */

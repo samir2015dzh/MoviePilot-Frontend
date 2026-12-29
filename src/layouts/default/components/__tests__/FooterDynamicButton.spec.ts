@@ -14,7 +14,6 @@ describe('Footer dynamic Dock continuity', () => {
     expect(footerSource).toContain(':disabled="!showDynamicButton"')
     expect(footerSource).toContain(':tabindex="showDynamicButton ? undefined : -1"')
     expect(footerSource).toContain('visibleDynamicButtonMenuItems.value.includes(item)')
-    expect(footerSource).toContain('ownsRegisterBridge && ownsUnregisterBridge')
   })
 
   it('animates only Dock accessory width and keeps the collapsed accessory layout', () => {

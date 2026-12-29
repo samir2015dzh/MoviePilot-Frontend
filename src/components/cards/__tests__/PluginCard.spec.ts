@@ -1,7 +1,6 @@
 import type { Plugin } from '@/api/types'
 import PluginCard from '@/components/cards/PluginCard.vue'
 import { usePluginRuntimeStore } from '@/stores/pluginRuntime'
-import { usePluginSidebarNavStore } from '@/stores/pluginSidebarNav'
 import { normalizePluginAccentColor } from '@/utils/accentColor'
 import { renderWithProviders } from '@tests/support/render'
 import { fireEvent, screen, waitFor } from '@testing-library/vue'
@@ -97,11 +96,9 @@ describe('PluginCard lifecycle actions', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined)
   })
 
-  it('resets plugin data only after confirmation and refreshes navigation on success', async () => {
+  it('resets plugin data only after confirmation', async () => {
     mocks.apiGet.mockResolvedValue({ success: true })
-    const { container, emitted, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
-    const sidebarStore = usePluginSidebarNavStore(pinia)
-    vi.mocked(sidebarStore.ensureSidebarNav).mockResolvedValue(undefined)
+    const { container, emitted } = await renderWithProviders(PluginCard, { props: { plugin } })
 
     await fireEvent.click(container.querySelector<HTMLButtonElement>('.plugin-card__menu')!)
     await fireEvent.click(await screen.findByText('重置'))
@@ -111,7 +108,6 @@ describe('PluginCard lifecycle actions', () => {
       expect.objectContaining({ content: expect.stringContaining('演示插件') }),
     )
     expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 已重置')
-    expect(sidebarStore.ensureSidebarNav).toHaveBeenCalledWith(true)
     expect(emitted().save).toHaveLength(1)
   })
 
@@ -238,20 +234,17 @@ describe('PluginCard lifecycle actions', () => {
     )
   })
 
-  it('reloads an installed plugin and refreshes runtime, list and dynamic navigation facts', async () => {
+  it('reloads an installed plugin and refreshes runtime and list facts', async () => {
     mocks.reloadPluginRuntime.mockResolvedValueOnce(undefined)
     const { container, emitted, pinia } = await renderWithProviders(PluginCard, { props: { plugin } })
     const runtimeStore = usePluginRuntimeStore(pinia)
-    const sidebarStore = usePluginSidebarNavStore(pinia)
     vi.spyOn(runtimeStore, 'refreshNow').mockResolvedValue(undefined)
-    vi.mocked(sidebarStore.ensureSidebarNav).mockResolvedValue(undefined)
 
     await openAdvancedActions(container)
     await fireEvent.click(await screen.findByText('重新加载'))
 
     await waitFor(() => expect(mocks.reloadPluginRuntime).toHaveBeenCalledWith('DemoPlugin'))
     expect(runtimeStore.refreshNow).toHaveBeenCalledOnce()
-    expect(sidebarStore.ensureSidebarNav).toHaveBeenCalledWith(true)
     expect(mocks.toastSuccess).toHaveBeenCalledWith('插件 演示插件 已重新加载')
     expect(emitted().save).toHaveLength(1)
   })

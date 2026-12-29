@@ -1,6 +1,6 @@
 /* stylelint-disable no-descending-specificity */
 
-// 弹窗、弹出层与底部抽屉的共享进出过渡动画，供主站与本地联邦插件壳共用。
+// 弹窗、弹出层与底部抽屉的共享进出过渡动画。
 @mixin overlay-transitions {
   .mp-dialog-transition-enter-active,
   .mp-dialog-transition-leave-active,

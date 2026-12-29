@@ -43,19 +43,18 @@ export interface DynamicButton {
   menuItems?: DynamicButtonMenuItem[]
 }
 
-/** 页面实例的跨模块所有权标识，避免旧实例注销新实例命令。 */
+/** 页面实例的所有权标识，避免旧实例注销新实例命令。 */
 export type DynamicButtonOwnerId = string
-/** 替换当前按钮；旧外部模块可省略 owner 以保持兼容。 */
-export type DynamicButtonRegister = (button: DynamicButton, ownerId?: DynamicButtonOwnerId) => void
-/** 有 owner 时只清除自身注册；省略 owner 保留旧桥接接口的全清语义。 */
+/** 替换当前按钮。 */
+export type DynamicButtonRegister = (button: DynamicButton, ownerId: DynamicButtonOwnerId) => void
+/** 有 owner 时只清除自身注册；省略则全部清除。 */
 export type DynamicButtonUnregister = (ownerId?: DynamicButtonOwnerId) => void
 
 /** 当前操作及其持有者的原子快照。 */
 export interface DynamicButtonRegistration {
   /** 当前有效的页面按钮。 */
   button: DynamicButton
-  /** null 表示未声明所有者的兼容接口。 */
-  ownerId: DynamicButtonOwnerId | null
+  ownerId: DynamicButtonOwnerId
 }
 
 /** 生命周期交接时仍保留同一响应式容器的命令注册表。 */
@@ -73,10 +72,7 @@ export function createDynamicButtonRegistry(): DynamicButtonRegistry {
   const registration = shallowRef<DynamicButtonRegistration | null>(null)
 
   const register: DynamicButtonRegister = (button, ownerId) => {
-    registration.value = {
-      button,
-      ownerId: ownerId ?? null,
-    }
+    registration.value = { button, ownerId }
   }
 
   const unregister: DynamicButtonUnregister = ownerId => {
@@ -94,12 +90,3 @@ export function createDynamicButtonRegistry(): DynamicButtonRegistry {
 
 /** 主应用中 Footer 与页面共用的单一注册表，不建立额外等待队列。 */
 export const dynamicButtonRegistry = createDynamicButtonRegistry()
-
-declare global {
-  interface Window {
-    /** 跨模块联邦的按钮注册桥接入口。 */
-    __VUE_INJECT_DYNAMIC_BUTTON__?: DynamicButtonRegister
-    /** 跨模块联邦的所有权注销入口。 */
-    __VUE_UNINJECT_DYNAMIC_BUTTON__?: DynamicButtonUnregister
-  }
-}

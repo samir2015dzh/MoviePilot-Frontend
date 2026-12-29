@@ -1,11 +1,11 @@
+import type { MediaStatusQuery } from '@/api/mediaStatus'
 import type { MediaInfo } from '@/api/types'
 import MediaCard from '@/components/cards/MediaCard.vue'
 import { clearCachedMediaSubscribeStatuses } from '@/utils/mediaStatusCache'
 import { clearMediaPosterPresentationCache, wasMediaPosterRevealed } from '@/utils/mediaPosterPresentationCache'
 import { fireEvent, waitFor } from '@testing-library/vue'
 import { createMediaInfo } from '@tests/support/factories/media'
-import { mediaExistsHandler } from '@tests/support/msw/handlers/media'
-import { querySubscribeByMediaHandler, subscribeListHandler } from '@tests/support/msw/handlers/subscribe'
+import { mediaStatusHandler } from '@tests/support/msw/handlers/media'
 import { server } from '@tests/support/msw/server'
 import { renderWithProviders } from '@tests/support/render'
 import { HttpResponse, http } from 'msw'
@@ -222,7 +222,7 @@ function installSearchHandlers(
 describe('MediaCard', () => {
   beforeEach(() => {
     invalidateSharedData()
-    server.use(http.post(`${API_BASE_URL}media/status`, () => new HttpResponse(null, { status: 404 })))
+    server.use(mediaStatusHandler())
     intersectionObservers = []
     clearCachedMediaSubscribeStatuses()
     clearMediaPosterPresentationCache()
@@ -276,10 +276,7 @@ describe('MediaCard', () => {
 
   it('reflects the original subscribed heart state and unsubscribe action', async () => {
     const media = createMediaInfo({ tmdb_id: 9596, type: '电影' })
-    server.use(
-      querySubscribeByMediaHandler('9596', { id: 96 }),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-    )
+    server.use(mediaStatusHandler({ subscribed: true }))
     const { container } = await renderCard(media)
     getStatusObservers()[0]?.trigger()
     await fireEvent.mouseEnter(getHoverArea(container))
@@ -287,36 +284,27 @@ describe('MediaCard', () => {
     expect(getActionButtons(container)[1]).toHaveAccessibleName('取消订阅')
   })
 
-  it('loads exact subscribe and exists status only after entering the viewport', async () => {
+  it('loads the exact status only after entering the viewport', async () => {
     const media = createMediaInfo({ season: 2, title: '视口状态剧集', tmdb_id: 9101, type: '电视剧' })
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    const existsRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler('9101', { id: 71, season: 2 }, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: { id: 'library-item' } }, success: true }, 200, existsRequest),
-    )
+    const statusRequest = vi.fn<(queries: MediaStatusQuery[]) => void>()
+    server.use(mediaStatusHandler({ item_id: 'library-item', subscribed: true }, 200, statusRequest))
 
     const { container } = await renderCard(media)
-    expect(subscribeRequest).not.toHaveBeenCalled()
-    expect(existsRequest).not.toHaveBeenCalled()
+    expect(statusRequest).not.toHaveBeenCalled()
 
     getStatusObservers()[0]?.trigger()
 
-    await waitFor(() => {
-      expect(subscribeRequest).toHaveBeenCalledOnce()
-      expect(existsRequest).toHaveBeenCalledOnce()
-    })
-    expect(subscribeRequest.mock.calls[0][0].searchParams.get('season')).toBe('2')
-    expect(subscribeRequest.mock.calls[0][0].searchParams.get('title')).toBe('视口状态剧集')
-    expect(subscribeRequest.mock.calls[0][0].searchParams.get('media_source')).toBe('themoviedb')
-    expect(Object.fromEntries(existsRequest.mock.calls[0][0].searchParams)).toEqual({
-      media_id: '9101',
-      media_source: 'themoviedb',
-      mtype: '电视剧',
-      season: '2',
-      title: '视口状态剧集',
-      year: '2026',
-    })
+    await waitFor(() => expect(statusRequest).toHaveBeenCalledOnce())
+    expect(statusRequest.mock.calls[0][0]).toEqual([
+      {
+        media_id: '9101',
+        media_source: 'themoviedb',
+        mtype: '电视剧',
+        season: 2,
+        title: '视口状态剧集',
+        year: '2026',
+      },
+    ])
     await fireEvent.mouseEnter(getHoverArea(container))
     await waitFor(() => expect(getActionButtons(container).at(-1)).toHaveClass('text-error'))
     expect(getStatusObservers()[0]?.disconnect).toHaveBeenCalledOnce()
@@ -324,12 +312,8 @@ describe('MediaCard', () => {
 
   it('coalesces status requests for duplicate cards while updating both card states', async () => {
     const media = createMediaInfo({ title: '重复媒体', tmdb_id: 9102 })
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    const existsRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler('9102', { id: 72 }, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: {} }, success: true }, 200, existsRequest),
-    )
+    const statusRequest = vi.fn()
+    server.use(mediaStatusHandler({ subscribed: true }, 200, statusRequest))
 
     const Harness = {
       components: { MediaCard },
@@ -345,8 +329,7 @@ describe('MediaCard', () => {
     for (const area of container.querySelectorAll('.media-card-hover-area')) await fireEvent.mouseEnter(area)
 
     await waitFor(() => {
-      expect(subscribeRequest).toHaveBeenCalledOnce()
-      expect(existsRequest).toHaveBeenCalledOnce()
+      expect(statusRequest).toHaveBeenCalledOnce()
       expect(container.querySelectorAll('.media-card .v-card-text button.text-error')).toHaveLength(2)
     })
   })
@@ -424,24 +407,21 @@ describe('MediaCard', () => {
     }
   })
 
-  it('keeps the local-exists marker hidden when the exists request reports a business failure', async () => {
+  it('keeps the local-exists marker hidden when the status request fails', async () => {
     const media = createMediaInfo({ title: '存在查询失败电影', tmdb_id: 9103 })
-    const existsRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler('9103', {}),
-      mediaExistsHandler({ data: {}, message: '查询失败', success: false }, 200, existsRequest),
-    )
+    const statusRequest = vi.fn()
+    server.use(mediaStatusHandler({ item_id: 'library-item' }, 503, statusRequest))
 
     const { container } = await renderCard(media)
     getStatusObservers()[0]?.trigger()
 
-    await waitFor(() => expect(existsRequest).toHaveBeenCalledOnce())
+    await waitFor(() => expect(statusRequest).toHaveBeenCalledOnce())
     await waitFor(() => expect(console.error).toHaveBeenCalled())
     expect(container.querySelector('.exist-icon-badge')).toBeNull()
   })
 
   it.each([
-    ['TMDB', createMediaInfo({ season: 3, tmdb_id: 9201, type: '电视剧' }), '9201', '3'],
+    ['TMDB', createMediaInfo({ season: 3, tmdb_id: 9201, type: '电视剧' }), '9201', 3],
     [
       'Douban',
       createMediaInfo({
@@ -452,7 +432,7 @@ describe('MediaCard', () => {
         tmdb_id: undefined,
       }),
       'db-9202',
-      null,
+      undefined,
     ],
     [
       'Migu',
@@ -464,27 +444,26 @@ describe('MediaCard', () => {
         type: '电视剧',
       }),
       '9203',
-      '1',
+      1,
     ],
     [
       'Bilibili',
       createMediaInfo({ media_id: 'item-9204', media_source: 'bilibili', tmdb_id: undefined }),
       'item-9204',
-      null,
+      undefined,
     ],
   ])('queries the current %s media identifier and season', async (_source, media, mediaId, season) => {
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    server.use(
-      querySubscribeByMediaHandler(mediaId, {}, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-    )
+    const statusRequest = vi.fn<(queries: MediaStatusQuery[]) => void>()
+    server.use(mediaStatusHandler({}, 200, statusRequest))
 
     await renderCard(media)
     getStatusObservers()[0]?.trigger()
 
-    await waitFor(() => expect(subscribeRequest).toHaveBeenCalledOnce())
-    expect(subscribeRequest.mock.calls[0][0].searchParams.get('season')).toBe(season)
-    expect(subscribeRequest.mock.calls[0][0].searchParams.get('media_source')).toBe(media.media_source)
+    await waitFor(() => expect(statusRequest).toHaveBeenCalledOnce())
+    const [query] = statusRequest.mock.calls[0][0]
+    expect(query.media_id).toBe(mediaId)
+    expect(query.media_source).toBe(media.media_source)
+    expect(query.season).toBe(season)
   })
 
   it('skips status requests for collections and releases observer and touch listeners on unmount', async () => {
@@ -492,19 +471,14 @@ describe('MediaCard', () => {
       ...window.matchMedia(''),
       matches: true,
     })
-    const subscribeRequest = vi.fn<(url: URL) => void>()
-    const existsRequest = vi.fn<(url: URL) => void>()
+    const statusRequest = vi.fn()
     const addListener = vi.spyOn(document, 'addEventListener')
     const removeListener = vi.spyOn(document, 'removeEventListener')
-    server.use(
-      querySubscribeByMediaHandler('9301', {}, 200, subscribeRequest),
-      mediaExistsHandler({ data: { item: {} }, success: true }, 200, existsRequest),
-    )
+    server.use(mediaStatusHandler({}, 200, statusRequest))
 
     const { unmount } = await renderCard(createMediaInfo({ collection_id: 44, tmdb_id: 9301 }))
     expect(getStatusObservers()).toHaveLength(0)
-    expect(subscribeRequest).not.toHaveBeenCalled()
-    expect(existsRequest).not.toHaveBeenCalled()
+    expect(statusRequest).not.toHaveBeenCalled()
     expect(addListener).toHaveBeenCalledWith('pointerdown', expect.any(Function))
 
     unmount()
@@ -653,28 +627,9 @@ describe('MediaCard', () => {
 
   it('preserves loaded TV seasons when the same media receives a new poster', async () => {
     const media = reactive(createMediaInfo({ season: 2, title: '多季剧集', tmdb_id: 9551, type: '电视剧' }))
-    const subscribeListRequest = vi.fn<(url: URL) => void>()
+    const statusRequest = vi.fn()
     server.use(
-      querySubscribeByMediaHandler('9551', { id: 81, season: 2 }),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-      subscribeListHandler(
-        [
-          { best_version: 0, id: 81, media_id: '9551', media_source: 'themoviedb', season: 3, type: '电视剧' },
-          {
-            best_version: 1,
-            best_version_full: 1,
-            id: 82,
-            media_id: '9551',
-            media_source: 'themoviedb',
-            season: 1,
-            type: '电视剧',
-          },
-          { id: 83, media_id: '9999', media_source: 'themoviedb', season: 4, type: '电视剧' },
-          { id: 84, media_id: '9551', media_source: 'themoviedb', type: '电影' },
-        ],
-        200,
-        subscribeListRequest,
-      ),
+      mediaStatusHandler({ subscribed: true, seasons: { 1: 'best_version_full', 3: 'normal' } }, 200, statusRequest),
       http.get(new URL('system/setting/public/DefaultTvSubscribeConfig', API_BASE_URL).href, () =>
         apiJson({ value: { best_version: 0 } }),
       ),
@@ -692,103 +647,19 @@ describe('MediaCard', () => {
       subscribedSeasonModes: { 1: 'best_version_full', 3: 'normal' },
       subscribedSeasons: [1, 3],
     })
-    expect(subscribeListRequest).toHaveBeenCalledOnce()
+    expect(statusRequest).toHaveBeenCalledOnce()
 
     media.poster_path = '/original/updated.jpg'
     mocks.openSharedDialog.mockClear()
     await fireEvent.click(getActionButtons(container).at(-1) as HTMLButtonElement)
 
     await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    expect(subscribeListRequest).toHaveBeenCalledOnce()
+    expect(statusRequest).toHaveBeenCalledOnce()
     const [, updatedDialogProps] = mocks.openSharedDialog.mock.calls[0] as [unknown, Record<string, unknown>]
     expect(updatedDialogProps).toMatchObject({
       subscribedSeasonModes: { 1: 'best_version_full', 3: 'normal' },
       subscribedSeasons: [1, 3],
     })
-  })
-
-  it('matches a fixed extension media source when collecting subscribed TV seasons', async () => {
-    const media = createMediaInfo({
-      media_id: 'series-9553',
-      media_source: 'bilibili',
-      season: 2,
-      tmdb_id: undefined,
-      type: '电视剧',
-    })
-    server.use(
-      querySubscribeByMediaHandler('series-9553', { id: 91, season: 2 }),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-      subscribeListHandler([
-        { id: 91, media_id: 'series-9553', media_source: 'bilibili', season: 2, type: '电视剧' },
-        { id: 92, media_id: 'other', media_source: 'bilibili', season: 5, type: '电视剧' },
-      ]),
-      http.get(new URL('system/setting/public/DefaultTvSubscribeConfig', API_BASE_URL).href, () =>
-        apiJson({ value: {} }),
-      ),
-    )
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getActionButtons(container).at(-1)).toHaveClass('text-error'))
-    await fireEvent.click(getActionButtons(container).at(-1) as HTMLButtonElement)
-
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    const [, dialogProps] = mocks.openSharedDialog.mock.calls[0] as [unknown, Record<string, unknown>]
-    expect(dialogProps).toMatchObject({ subscribedSeasons: [2] })
-  })
-
-  it.each([
-    [
-      'structured TMDB identity',
-      createMediaInfo({
-        media_id: 'series-9554',
-        season: 2,
-        media_source: 'themoviedb',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-      'series-9554',
-      [
-        { id: 93, media_id: 'series-9554', media_source: 'themoviedb', season: 4, type: '电视剧' },
-        { id: 94, media_id: 'other', media_source: 'themoviedb', season: 5, type: '电视剧' },
-      ],
-      [4],
-    ],
-    [
-      'Douban identity',
-      createMediaInfo({
-        douban_id: '154588',
-        media_id: '154588',
-        season: 2,
-        media_source: 'douban',
-        tmdb_id: undefined,
-        type: '电视剧',
-      }),
-      '154588',
-      [
-        { id: 95, media_id: '154588', media_source: 'douban', season: 1, type: '电视剧' },
-        { id: 96, media_id: '154589', media_source: 'douban', season: 3, type: '电视剧' },
-      ],
-      [1],
-    ],
-  ])('matches %s when collecting subscribed TV seasons', async (_label, media, mediaId, subscribes, expected) => {
-    server.use(
-      querySubscribeByMediaHandler(mediaId, { id: 93, season: 2 }),
-      mediaExistsHandler({ data: { item: {} }, success: true }),
-      subscribeListHandler(subscribes),
-      http.get(new URL('system/setting/public/DefaultTvSubscribeConfig', API_BASE_URL).href, () =>
-        apiJson({ value: {} }),
-      ),
-    )
-    const { container } = await renderCard(media)
-    getStatusObservers()[0]?.trigger()
-    await fireEvent.mouseEnter(getHoverArea(container))
-    await waitFor(() => expect(getActionButtons(container).at(-1)).toHaveClass('text-error'))
-    await fireEvent.click(getActionButtons(container).at(-1) as HTMLButtonElement)
-
-    await waitFor(() => expect(mocks.openSharedDialog).toHaveBeenCalledOnce())
-    const [, dialogProps] = mocks.openSharedDialog.mock.calls[0] as [unknown, Record<string, unknown>]
-    expect(dialogProps).toMatchObject({ subscribedSeasons: expected })
   })
 
   it('updates image badges on load and shows the typed placeholder after an image error', async () => {

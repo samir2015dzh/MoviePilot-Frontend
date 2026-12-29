@@ -34,12 +34,18 @@ const isImageLoaded = ref(false)
 
 // 调用API查询详情
 async function getPersonDetail() {
-  if (personProps.personid) {
+  if (!personProps.personid) return
+
+  try {
     if (personProps.source === 'themoviedb') {
       personDetail.value = await api.get(`tmdb/person/${personProps.personid}`)
     } else if (personProps.source === 'douban') {
       personDetail.value = await api.get(`douban/person/${personProps.personid}`)
     }
+  } catch (error) {
+    console.error(error)
+  } finally {
+    // 失败也要结束加载状态，否则页面一直转圈，看不到出错提示。
     isRefreshed.value = true
   }
 }
