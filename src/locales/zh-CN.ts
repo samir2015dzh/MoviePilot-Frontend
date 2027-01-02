@@ -56,6 +56,7 @@ export default {
     },
   },
   subscriptionActivity: {
+    priorityLevels: '逐档匹配',
     loadDayMore: '加载当天更多活动',
     dayEmpty: '当天暂无订阅活动',
     dayEnd: '当天没有更多订阅活动',
