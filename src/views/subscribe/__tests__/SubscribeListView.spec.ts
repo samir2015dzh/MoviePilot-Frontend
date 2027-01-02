@@ -8,7 +8,7 @@ import {
   cancelSubscriptionExecutionBatchHandler,
   saveSubscribeOrderConfigHandler,
   subscribeApiUrls,
-  subscribeListHandler,
+  subscribePageHandler,
   subscriptionExecutionBatchesHandler,
   subscribeOrderConfigHandler,
   subscribeSourceDirectoryHandlers,
@@ -16,6 +16,7 @@ import {
   type SubscribeMediaType,
 } from '@tests/support/msw/handlers/subscribe'
 import { server } from '@tests/support/msw/server'
+import { http, HttpResponse } from 'msw'
 import { renderWithProviders } from '@tests/support/render'
 import { flushPromises } from '@vue/test-utils'
 import { defineComponent, h, KeepAlive, nextTick, ref, watch, type PropType } from 'vue'
@@ -139,6 +140,25 @@ const NoDataFoundStub = defineComponent({
   template: '<section data-testid="no-data">{{ errorTitle }} {{ errorDescription }}</section>',
 })
 
+const VInfiniteScrollStub = defineComponent({
+  name: 'VInfiniteScroll',
+  props: {
+    items: { type: Array, default: () => [] },
+    margin: { type: [Number, String], default: 0 },
+    mode: { type: String, default: 'intersect' },
+    side: { type: String, default: 'end' },
+  },
+  emits: ['load'],
+  template: `
+    <div data-testid="infinite-scroll">
+      <slot />
+      <button type="button" data-testid="infinite-load-trigger" @click="$emit('load', { done: () => {} })">
+        trigger-infinite-load
+      </button>
+    </div>
+  `,
+})
+
 interface BatchState {
   allSelected: boolean
   enabled: boolean
@@ -249,9 +269,14 @@ interface RenderListOptions {
 
 async function renderList(options: RenderListOptions = {}) {
   const type = options.type ?? '电影'
+  const customOrderIds = Array.isArray(options.orderValue)
+    ? options.orderValue
+        .map(entry => (typeof entry === 'object' && entry && 'id' in entry ? Number(entry.id) : Number(entry)))
+        .filter(id => Number.isFinite(id))
+    : []
   server.use(
     subscribeOrderConfigHandler(type, options.orderValue, options.orderStatus ?? 200, options.onOrderRequest),
-    subscribeListHandler(options.listResponse ?? [], options.listStatus ?? 200, options.onListRequest),
+    subscribePageHandler(options.listResponse ?? [], options.listStatus ?? 200, options.onListRequest, customOrderIds),
     subscriptionExecutionBatchesHandler(
       options.batchResponse ?? [],
       options.batchStatus ?? 200,
@@ -283,6 +308,7 @@ async function renderList(options: RenderListOptions = {}) {
         NoDataFound: NoDataFoundStub,
         ProgressiveCardGrid: ProgressiveCardGridStub,
         SubscribeCard: SubscribeCardStub,
+        VInfiniteScroll: VInfiniteScrollStub,
         draggable: DraggableStub,
       },
     },
@@ -369,7 +395,10 @@ describe('SubscribeListView loading and filtering', () => {
     expect(screen.queryByText('Other movie')).not.toBeInTheDocument()
     expect(screen.queryByText('Own TV')).not.toBeInTheDocument()
     expect(orderRequested.mock.calls[0][0].href).toBe(subscribeApiUrls.orderConfig('电影'))
-    expect(listRequested.mock.calls[0][0].href).toBe(subscribeApiUrls.list)
+    expect(listRequested.mock.calls[0][0].origin + listRequested.mock.calls[0][0].pathname).toBe(subscribeApiUrls.page)
+    expect(listRequested.mock.calls[0][0].searchParams.get('page')).toBe('1')
+    expect(listRequested.mock.calls[0][0].searchParams.get('count')).toBe('24')
+    expect(listRequested.mock.calls[0][0].searchParams.get('type')).toBe('电影')
     expect(screen.getByTestId('sort-by-state')).toHaveTextContent('date')
   })
 
@@ -548,7 +577,7 @@ describe('SubscribeListView loading and filtering', () => {
     await waitFor(() => expect(initialListRequested).toHaveBeenCalledOnce())
     expect(await screen.findByText('请求失败，请稍后重试')).toBeInTheDocument()
 
-    server.use(subscribeListHandler([movie(1, '列表已恢复')], 200, recoveredListRequested))
+    server.use(subscribePageHandler([movie(1, '列表已恢复')], 200, recoveredListRequested))
     vi.useFakeTimers()
     await vi.advanceTimersByTimeAsync(15_000)
     hidden.set(false)
@@ -571,7 +600,7 @@ describe('SubscribeListView loading and filtering', () => {
     expect(listRequested).toHaveBeenCalledOnce()
     expect(screen.getByText('请求失败，请稍后重试')).toBeInTheDocument()
 
-    server.use(subscribeListHandler([movie(1, '无活动任务时已恢复')], 200, recoveredListRequested))
+    server.use(subscribePageHandler([movie(1, '无活动任务时已恢复')], 200, recoveredListRequested))
     await vi.advanceTimersByTimeAsync(15_000)
     await flushAsync()
 
@@ -581,47 +610,55 @@ describe('SubscribeListView loading and filtering', () => {
   })
 
   it('polls an unchanged active batch without reloading a large subscription list', async () => {
-    const hidden = mockDocumentHidden(true)
-    const listRequested = vi.fn()
-    const batchRequested = vi.fn()
-    const activeExecution = {
-      batch_id: 'batch-1',
-      can_cancel: true,
-      phase: 'queued',
-      source: 'scheduler',
-      state: 'queued',
-      task_id: 'task-1',
-      updated_at: '2026-09-01T00:01:00+00:00',
-    }
-    const subscriptions = Array.from({ length: 120 }, (_, index) =>
-      movie(index + 1, `批量订阅 ${index + 1}`, { execution_status: activeExecution }),
-    )
-    const stableBatch = executionBatch({ source: 'scheduler', total_count: subscriptions.length })
-    await renderList({
-      batchResponse: sequenceResponse([[stableBatch], [stableBatch], [stableBatch]]),
-      listResponse: subscriptions,
-      onBatchRequest: batchRequested,
-      onListRequest: listRequested,
-    })
+    const scrollHeightSpy = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1400)
+    const innerHeightDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    try {
+      const hidden = mockDocumentHidden(true)
+      const listRequested = vi.fn()
+      const batchRequested = vi.fn()
+      const activeExecution = {
+        batch_id: 'batch-1',
+        can_cancel: true,
+        phase: 'queued',
+        source: 'scheduler',
+        state: 'queued',
+        task_id: 'task-1',
+        updated_at: '2026-09-01T00:01:00+00:00',
+      }
+      const subscriptions = Array.from({ length: 120 }, (_, index) =>
+        movie(index + 1, `批量订阅 ${index + 1}`, { execution_status: activeExecution }),
+      )
+      const stableBatch = executionBatch({ source: 'scheduler', total_count: subscriptions.length })
+      await renderList({
+        batchResponse: sequenceResponse([[stableBatch], [stableBatch], [stableBatch]]),
+        listResponse: subscriptions,
+        onBatchRequest: batchRequested,
+        onListRequest: listRequested,
+      })
 
-    expect(await screen.findByText('批量订阅 1')).toBeInTheDocument()
-    expect(listRequested).toHaveBeenCalledOnce()
-    expect(batchRequested).toHaveBeenCalledOnce()
-    await flushAsync()
-
-    vi.useFakeTimers()
-    hidden.set(false)
-    document.dispatchEvent(new Event('visibilitychange'))
-    await flushAsync()
-    expect(batchRequested).toHaveBeenCalledTimes(2)
-    expect(listRequested).toHaveBeenCalledOnce()
-
-    for (let index = 0; index < 4; index += 1) {
-      await vi.advanceTimersByTimeAsync(2500)
+      expect(await screen.findByText('批量订阅 1')).toBeInTheDocument()
+      expect(listRequested).toHaveBeenCalledOnce()
+      expect(batchRequested).toHaveBeenCalledOnce()
       await flushAsync()
+
+      vi.useFakeTimers()
+      hidden.set(false)
+      document.dispatchEvent(new Event('visibilitychange'))
+      await flushAsync()
+      expect(batchRequested).toHaveBeenCalledTimes(2)
+      expect(listRequested).toHaveBeenCalledOnce()
+
+      for (let index = 0; index < 4; index += 1) {
+        await vi.advanceTimersByTimeAsync(2500)
+        await flushAsync()
+      }
+      expect(batchRequested).toHaveBeenCalledTimes(6)
+      expect(listRequested).toHaveBeenCalledOnce()
+    } finally {
+      scrollHeightSpy.mockRestore()
+      if (innerHeightDescriptor) Object.defineProperty(window, 'innerHeight', innerHeightDescriptor)
     }
-    expect(batchRequested).toHaveBeenCalledTimes(6)
-    expect(listRequested).toHaveBeenCalledOnce()
   })
 
   it('reloads subscriptions when batch progress changes during polling', async () => {
@@ -778,7 +815,7 @@ describe('SubscribeListView loading and filtering', () => {
     const batchRequested = vi.fn()
     server.use(
       subscribeOrderConfigHandler('电影'),
-      subscribeListHandler([movie(1, '缓存页面订阅')]),
+      subscribePageHandler([movie(1, '缓存页面订阅')]),
       subscriptionExecutionBatchesHandler([executionBatch()], 200, batchRequested),
       ...subscribeSourceDirectoryHandlers(),
     )
@@ -1050,16 +1087,25 @@ describe('SubscribeListView loading and filtering', () => {
       expect(displayedNames()).toEqual(['Best running', 'Best paused', 'Best pending'])
 
       await rerender({ statusFilter: 'paused' })
-      expect(displayedNames()).toEqual(['Paused', 'Best paused'])
+      await waitFor(() => expect(displayedNames()).toEqual(['Paused', 'Best paused']))
 
       await rerender({ statusFilter: 'pending' })
-      expect(displayedNames()).toEqual(['Pending', 'Best pending'])
+      await waitFor(() => expect(displayedNames()).toEqual(['Pending', 'Best pending']))
 
       await rerender({ statusFilter: 'all' })
-      expect(displayedNames()).toEqual(['Running', 'Paused', 'Pending', 'Best running', 'Best paused', 'Best pending'])
+      await waitFor(() =>
+        expect(displayedNames()).toEqual([
+          'Running',
+          'Paused',
+          'Pending',
+          'Best running',
+          'Best paused',
+          'Best pending',
+        ]),
+      )
 
       await rerender({ keyword: 'Best', statusFilter: 'paused' })
-      expect(displayedNames()).toEqual(['Best paused'])
+      await waitFor(() => expect(displayedNames()).toEqual(['Best paused']))
     },
   )
 
@@ -1175,7 +1221,7 @@ describe('SubscribeListView loading and filtering', () => {
     await screen.findByText('Cached movie')
 
     await rerender({ active: false })
-    server.use(subscribeListHandler([], 500, failedRequest))
+    server.use(subscribePageHandler([], 500, failedRequest))
     await rerender({ active: true })
 
     await waitFor(() => expect(failedRequest).toHaveBeenCalledOnce())
@@ -1184,7 +1230,7 @@ describe('SubscribeListView loading and filtering', () => {
     expect(screen.queryByTestId('loading-banner')).not.toBeInTheDocument()
 
     await rerender({ active: false })
-    server.use(subscribeListHandler([movie(2, 'Recovered movie')], 200, recoveredRequest))
+    server.use(subscribePageHandler([movie(2, 'Recovered movie')], 200, recoveredRequest))
     await rerender({ active: true })
 
     await waitFor(() => expect(recoveredRequest).toHaveBeenCalledOnce())
@@ -1484,5 +1530,211 @@ describe('SubscribeListView batch operations', () => {
     await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith('成功启用 1 个订阅'))
     expect(mocks.toastError).toHaveBeenCalledWith('启用失败 1 个订阅')
     await waitFor(() => expect(batchState()).toMatchObject({ enabled: false, selectedCount: 0 }))
+  })
+})
+
+describe('SubscribeListView pagination, auto-fill, server search/sort, sort mode and batch mode', () => {
+  it('auto-loads pages to fill an underfilled viewport and loads next page on scroll', async () => {
+    const requestedPages: number[] = []
+    const allMovies = Array.from({ length: 70 }, (_, idx) =>
+      movie(idx + 1, `影片 ${idx + 1}`, { date: `2026-01-${String(1 + (idx % 28)).padStart(2, '0')} 00:00:00` }),
+    )
+    const scrollHeightSpy = vi.spyOn(document.body, 'scrollHeight', 'get').mockImplementation(() => {
+      // 第 1 页 24 条未满 1000px 视口，自动续载第 2 页后超出视口并停止。
+      return requestedPages.length < 2 ? 500 : 1400
+    })
+    const innerHeightDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 1000 })
+    try {
+      await renderList({
+        listResponse: allMovies,
+        onListRequest: url => {
+          requestedPages.push(Number(url.searchParams.get('page')))
+        },
+      })
+      await waitFor(() => expect(requestedPages).toEqual([1, 2]))
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(48))
+      await flushAsync()
+
+      // 滚动触底继续加载第 3 页
+      await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+      await waitFor(() => expect(requestedPages).toEqual([1, 2, 3]))
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(70))
+    } finally {
+      scrollHeightSpy.mockRestore()
+      if (innerHeightDescriptor) Object.defineProperty(window, 'innerHeight', innerHeightDescriptor)
+    }
+  })
+
+  it('restores unchanged blocks and removes a deleted tail on subsequent polls', async () => {
+    vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(4000)
+    vi.useFakeTimers()
+    const movies = Array.from({ length: 48 }, (_, i) => movie(i + 1, 'Film ' + i))
+    await renderList({
+      listResponse: movies,
+      batchResponse: sequenceResponse([
+        [],
+        [executionBatch()],
+        [executionBatch({ processed_count: 1 })],
+        [executionBatch({ processed_count: 2 })],
+      ]),
+    })
+    await flushAsync()
+    await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+    await flushAsync()
+    const requested: (string | null)[] = []
+    const pages = [
+      { items: movies, block_versions: ['a', 'b'], total: 48 },
+      { items: [movie(25, 'Updated')], block_versions: ['a', 'c'], total: 25 },
+      { items: [], block_versions: ['a'], total: 24 },
+    ]
+    server.use(
+      http.get(subscribeApiUrls.page, ({ request }) => {
+        requested.push(new URL(request.url).searchParams.get('blocks'))
+        return HttpResponse.json({
+          success: true,
+          message: '',
+          data: { ...pages.shift(), page: 1, count: 48, has_more: false },
+        })
+      }),
+    )
+    for (const length of [48, 25, 24]) {
+      await vi.advanceTimersByTimeAsync(2500)
+      await flushAsync()
+      expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(length)
+      expect(card(1)).toBeInTheDocument()
+      if (length === 25) expect(card(25)).toHaveTextContent('Updated')
+    }
+    expect(requested).toEqual(['v1', 'v1.a.b', 'v1.a.c'])
+  })
+
+  it('refreshes all nine loaded pages and resumes at item 217', async () => {
+    vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(4000)
+    vi.useFakeTimers()
+    const movies = Array.from({ length: 241 }, (_, i) => movie(i + 1, 'Film ' + i, { date: '2026-01-01' }))
+    const calls: string[] = []
+    await renderList({
+      batchResponse: sequenceResponse([[], [executionBatch({ processed_count: 1 })]]),
+      listResponse: movies,
+      onListRequest: url => calls.push(url.searchParams.get('page') + '/' + url.searchParams.get('count')),
+    })
+    await flushAsync()
+    for (let i = 1; i < 9; i++) {
+      await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+      await flushAsync()
+    }
+    expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(216)
+    await vi.advanceTimersByTimeAsync(2500)
+    await flushAsync()
+    expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(216)
+    await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+    await flushAsync()
+    expect(calls.slice(-3)).toEqual(['1/192', '9/24', '10/24'])
+    expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(240)
+    expect(card(201)).toBeInTheDocument()
+    expect(card(217)).toBeInTheDocument()
+  })
+
+  it('allows another scroll after a filter change invalidates an outstanding page', async () => {
+    vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(4000)
+    const movies = Array.from({ length: 60 }, (_, i) => movie(i + 1, 'Film ' + i, { state: 'S' }))
+    const pages: string[] = []
+    let finish!: (items: Subscribe[]) => void
+    const pending = new Promise<Subscribe[]>(resolve => {
+      finish = resolve
+    })
+    const { rerender } = await renderList({
+      listResponse: url => {
+        const key = (url.searchParams.get('status') || 'all') + url.searchParams.get('page')
+        pages.push(key)
+        return key === 'all2' ? pending : movies
+      },
+    })
+    await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(24))
+    await flushAsync()
+    await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+    await waitFor(() => expect(pages).toEqual(['all1', 'all2']))
+    await rerender({ statusFilter: 'paused' })
+    await waitFor(() => expect(pages).toEqual(['all1', 'all2', 'paused1']))
+    finish(movies)
+    await flushAsync()
+    await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+    await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(48))
+    expect(pages).toEqual(['all1', 'all2', 'paused1', 'paused2'])
+  })
+
+  it('preserves unloaded custom order ids when saving drag sort on paginated subscriptions', async () => {
+    const allMovies = Array.from({ length: 30 }, (_, idx) => movie(idx + 1, `电影 ${idx + 1}`))
+    const initialOrder = allMovies.map(item => ({ id: item.id }))
+    const savedOrders: unknown[] = []
+    const scrollHeightSpy = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1400)
+    const innerHeightDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    try {
+      server.use(
+        saveSubscribeOrderConfigHandler('电影', { success: true }, 200, body => {
+          savedOrders.push(body)
+        }),
+      )
+      await renderList({
+        listResponse: allMovies,
+        orderValue: initialOrder,
+        sortBy: 'custom',
+        sortMode: true,
+      })
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(24))
+      await fireEvent.click(screen.getByRole('button', { name: 'reverse-order' }))
+      await waitFor(() => expect(savedOrders).toHaveLength(1))
+      const saved = savedOrders[0] as { id: number }[]
+      // 前 24 条按拖拽倒序保存，后 6 条未加载项的原顺序完整保留在末尾。
+      expect(saved).toHaveLength(30)
+      expect(saved.slice(0, 24).map(item => item.id)).toEqual(Array.from({ length: 24 }, (_, idx) => 24 - idx))
+      expect(saved.slice(24).map(item => item.id)).toEqual([25, 26, 27, 28, 29, 30])
+    } finally {
+      scrollHeightSpy.mockRestore()
+      if (innerHeightDescriptor) Object.defineProperty(window, 'innerHeight', innerHeightDescriptor)
+    }
+  })
+
+  it('keeps multi-select selections intact as additional pages load', async () => {
+    const allMovies = Array.from({ length: 30 }, (_, idx) =>
+      movie(idx + 1, `批次电影 ${idx + 1}`, { date: `2026-01-${String(1 + (idx % 28)).padStart(2, '0')} 00:00:00` }),
+    )
+    const scrollHeightSpy = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1400)
+    const innerHeightDescriptor = Object.getOwnPropertyDescriptor(window, 'innerHeight')
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 800 })
+    try {
+      await renderList({ listResponse: allMovies })
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(24))
+      await fireEvent.click(screen.getByRole('button', { name: 'host-enter-batch' }))
+      const firstCardSelect = screen.getAllByRole('button', { name: /^select-/ })[0]
+      await fireEvent.click(firstCardSelect)
+      expect(batchState()).toMatchObject({ enabled: true, selectedCount: 1, totalCount: 30 })
+
+      await fireEvent.click(screen.getByTestId('infinite-load-trigger'))
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(30))
+      expect(batchState()).toMatchObject({ enabled: true, selectedCount: 1, totalCount: 30 })
+    } finally {
+      scrollHeightSpy.mockRestore()
+      if (innerHeightDescriptor) Object.defineProperty(window, 'innerHeight', innerHeightDescriptor)
+    }
+  })
+
+  it('selects every matching subscription, including pages that are not loaded yet', async () => {
+    const allMovies = Array.from({ length: 60 }, (_, idx) => movie(idx + 1, `全选电影 ${idx + 1}`))
+    const scrollHeightSpy = vi.spyOn(document.body, 'scrollHeight', 'get').mockReturnValue(1400)
+    try {
+      await renderList({ listResponse: allMovies })
+      await waitFor(() => expect(screen.getAllByTestId(/^subscribe-card-/)).toHaveLength(24))
+      await fireEvent.click(screen.getByRole('button', { name: 'host-enter-batch' }))
+      await fireEvent.click(screen.getByRole('button', { name: 'host-toggle-select-all' }))
+      await waitFor(() =>
+        expect(batchState()).toMatchObject({ enabled: true, selectedCount: 60, totalCount: 60, allSelected: true }),
+      )
+      await fireEvent.click(screen.getByRole('button', { name: 'host-toggle-select-all' }))
+      expect(batchState()).toMatchObject({ selectedCount: 0, allSelected: false })
+    } finally {
+      scrollHeightSpy.mockRestore()
+    }
   })
 })

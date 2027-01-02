@@ -10,6 +10,7 @@ import DownloaderCard from '@/components/cards/DownloaderCard.vue'
 import MediaServerCard from '@/components/cards/MediaServerCard.vue'
 import DatabaseBackupPanel from '@/components/system/DatabaseBackupPanel.vue'
 import TransferHistoryMaintenancePanel from '@/components/system/TransferHistoryMaintenancePanel.vue'
+import ScrapingArtworkPanel, { type ScrapingArtwork } from '@/views/setting/ScrapingArtworkPanel.vue'
 import { copyToClipboard } from '@/@core/utils/navigator'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
@@ -164,6 +165,10 @@ const scrapingConfig = [
 
 // 刮削策略设置
 type ScrapingPolicy = 'skip' | 'missingOnly' | 'overwrite'
+
+// 图片偏好；后端不支持时为 undefined，不显示也不保存
+const scrapingArtwork = ref<ScrapingArtwork>()
+let savedScrapingArtwork = ''
 
 const ScrapingPolicies = ref<Record<string, ScrapingPolicy>>(
   Object.fromEntries(scrapingConfig.flatMap(section => section.items.map(item => [item.key, 'missingOnly']))),
@@ -540,7 +545,8 @@ async function saveAdvancedSettings() {
   // 同时保存高级设置和刮削开关设置
   const advancedSettings: Record<string, unknown> = { ...SystemSettings.value.Advanced }
   const advancedResult = await saveSystemSetting(advancedSettings)
-  const scrapingResult = await saveScrapingSwitchs()
+  const switchsResult = await saveScrapingSwitchs()
+  const scrapingResult = (await saveScrapingArtwork()) && switchsResult
 
   if (advancedResult) {
     await Promise.all([refreshModuleCatalog(), loadMediaSources(true)])
@@ -725,6 +731,33 @@ async function saveScrapingSwitchs() {
   }
 }
 
+/** 读取图片偏好；读不到时隐藏这一栏，避免用空值盖掉已有设置。 */
+async function loadScrapingArtwork() {
+  try {
+    const result = await api.get<{ value?: ScrapingArtwork | null }>('system/setting/ScrapingArtwork')
+    scrapingArtwork.value = result.value ?? {}
+    savedScrapingArtwork = JSON.stringify(scrapingArtwork.value)
+  } catch (error) {
+    scrapingArtwork.value = undefined
+    console.log(error)
+  }
+}
+
+/** 保存图片偏好；没有改动时不请求。 */
+async function saveScrapingArtwork() {
+  const current = JSON.stringify(scrapingArtwork.value)
+  if (!scrapingArtwork.value || current === savedScrapingArtwork) return true
+  try {
+    await api.post('system/setting/ScrapingArtwork', scrapingArtwork.value, { feedback: 'silent' })
+    savedScrapingArtwork = current
+    return true
+  } catch (error) {
+    console.log(error)
+    $toast.error(t('setting.system.artwork.saveError'))
+    return false
+  }
+}
+
 // 加载数据
 /** 成组加载当前面板数据，刷新时保留原有重新读取语义。 */
 async function loadPageData(refresh = false) {
@@ -735,6 +768,7 @@ async function loadPageData(refresh = false) {
     loadSystemSettings(refresh),
     loadGithubTokenConfigured(),
     loadScrapingSwitchs(),
+    loadScrapingArtwork(),
     loadModuleSettings(),
   ])
 }
@@ -1330,6 +1364,7 @@ useSilentSettingRefresh(
                         </VRow>
                       </VExpansionPanelText>
                     </VExpansionPanel>
+                    <ScrapingArtworkPanel v-if="scrapingArtwork" v-model="scrapingArtwork" />
                   </VExpansionPanels>
                 </VCol>
               </VRow>

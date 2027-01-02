@@ -164,6 +164,7 @@ const mediaServersFixture = [
 let downloadersSetting: Array<Record<string, unknown>>
 let mediaServersSetting: Array<Record<string, unknown>>
 let scrapingSetting: Record<string, boolean | string>
+let artworkSetting: Record<string, unknown> | undefined
 
 const BASIC_SETTING_KEYS = ['API_TOKEN', 'APP_DOMAIN']
 
@@ -233,6 +234,8 @@ function mockLoadedSettings() {
       return { success: true, data: { value: structuredClone(mediaServersSetting) } }
     if (endpoint === 'system/setting/ScrapingSwitchs')
       return { success: true, data: { value: structuredClone(scrapingSetting) } }
+    if (endpoint === 'system/setting/ScrapingArtwork' && artworkSetting !== undefined)
+      return { success: true, data: { value: structuredClone(artworkSetting) } }
     throw new Error(`Unexpected GET ${endpoint}`)
   })
 }
@@ -404,6 +407,7 @@ describe('AccountSettingSystem', () => {
     downloadersSetting = structuredClone(downloadersFixture)
     mediaServersSetting = structuredClone(mediaServersFixture)
     scrapingSetting = {}
+    artworkSetting = undefined
     mocks.openSharedDialog.mockImplementation(() => createDialogController())
     mocks.apiPost.mockResolvedValue({ success: true })
     mockLoadedSettings()
@@ -757,6 +761,32 @@ describe('AccountSettingSystem', () => {
       expect.objectContaining({ movie_backdrop: 'missingOnly', movie_thumb: 'skip' }),
     )
     expect(findPost('system/setting/ScrapingSwitchs')?.[1]).not.toHaveProperty(key)
+  })
+
+  it('saves only the artwork preferences that were changed', async () => {
+    artworkSetting = { sources: { movie_poster: 'fanart' }, names: { movie_logo: ['source'] } }
+    await renderSettings()
+    const dialog = await openAdvancedTab('媒体')
+    await fireEvent.click(dialog.getByRole('button', { name: '图片偏好' }))
+    await fireEvent.click(await dialog.findByLabelText('背景图优先选没有文字的'))
+    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(findPost('system/setting/ScrapingArtwork')?.[1]).toEqual({
+      sources: { movie_poster: 'fanart' },
+      names: { movie_logo: ['source'] },
+      preferences: { textless_backdrop: true },
+    })
+  })
+
+  it('hides the artwork preferences on backends without them', async () => {
+    await renderSettings()
+    const dialog = await openAdvancedTab('媒体')
+    expect(dialog.queryByRole('button', { name: '图片偏好' })).not.toBeInTheDocument()
+    await fireEvent.click(dialog.getByRole('button', { name: '保存' }))
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(findPost('system/setting/ScrapingArtwork')).toBeUndefined()
   })
 
   it('keeps compatible defaults for new image settings on older backends', async () => {
