@@ -214,6 +214,19 @@ export interface Subscribe {
   execution_status?: SubscriptionExecutionStatus
 }
 
+/** 在服务端筛选、搜索与排序的订阅分页。 */
+export interface SubscribePage {
+  /** 每 24 条记录一个版本；请求带了版本时，`items` 只含版本变了的记录。 */
+  block_versions?: string[]
+  items: Subscribe[]
+  total: number
+  page: number
+  count: number
+  has_more: boolean
+  /** 有权看到的全部订阅的来源，不受筛选影响。 */
+  usernames?: string[]
+}
+
 /** 订阅删除成功后的机器可判断结果。 */
 export interface SubscribeDeletionResult {
   // 数据库删除事务已提交
